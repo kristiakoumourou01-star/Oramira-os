@@ -216,14 +216,14 @@ function TimeGrid({ columns, onSlot, onEvent, onMove }: { columns: GridColumn[];
     onMove(it, iso).finally(() => setMoved((m) => { const { [it.id]: _x, ...rest } = m; return rest; }));
   };
   return (
-    <div className="overflow-x-auto rounded-2xl border border-stone-line bg-white shadow-[0_1px_2px_rgba(17,49,36,0.04)]">
-      <div className="grid min-w-[640px]" style={{ gridTemplateColumns: `56px repeat(${columns.length}, minmax(0,1fr))` }}>
+    <div className="overflow-x-auto rounded-2xl border border-stone-line bg-white shadow-[0_1px_2px_rgba(17,49,36,0.04)] sm:overflow-visible">
+      <div className="grid min-w-[640px] sm:min-w-0" style={{ gridTemplateColumns: `56px repeat(${columns.length}, minmax(0,1fr))` }}>
         {/* header row */}
-        <div className="sticky top-0 z-30 border-b border-stone-line/70 bg-white" />
+        <div className="sticky top-0 z-30 rounded-tl-2xl border-b border-stone-line/70 bg-white sm:top-14" />
         {columns.map((c) => {
           const isToday = sameDay(c.date, now);
           return (
-            <div key={c.key} className={`sticky top-0 z-30 border-b px-2 py-2.5 text-center ${isToday ? 'border-b-2 border-b-forest bg-[color-mix(in_srgb,rgb(var(--c-forest))_12%,white)]' : 'border-stone-line/70 bg-white'}`}>
+            <div key={c.key} className={`sticky top-0 z-30 border-b px-2 py-2.5 text-center sm:top-14 ${isToday ? 'border-b-2 border-b-forest bg-[color-mix(in_srgb,rgb(var(--c-forest))_12%,white)]' : 'border-stone-line/70 bg-white'}`}>
               <p className={`truncate text-[11px] font-semibold uppercase tracking-[0.12em] ${isToday ? 'text-forest' : 'text-charcoal-600/55'}`}>{c.label}</p>
               {isToday && <p className="text-[10px] font-semibold text-forest">Σήμερα</p>}
               {c.sublabel && <p className={`mx-auto mt-1 flex h-9 w-9 items-center justify-center rounded-full text-lg font-semibold ${isToday ? 'bg-forest text-white shadow-sm' : 'text-charcoal'}`}>{c.sublabel}</p>}
@@ -256,7 +256,11 @@ function TimeGrid({ columns, onSlot, onEvent, onMove }: { columns: GridColumn[];
                   <span className="absolute -left-1.5 -top-[5px] h-2.5 w-2.5 rounded-full bg-signal-danger ring-2 ring-white" />
                 </div>
               )}
-              {c.items.filter((it) => !moved[it.id]).map((it) => <EventBlock key={`${c.key}-${it.source}-${it.id}`} item={it} onClick={() => onEvent(it)} draggable={!!onMove && movable(it)} onDragStart={() => setDragging(it)} onDragEnd={() => setDragging(null)} />)}
+              {(() => {
+                const its = c.items.filter((it) => !moved[it.id]);
+                const lay = laneLayout(its);
+                return its.map((it) => <EventBlock key={`${c.key}-${it.source}-${it.id}`} item={it} lane={lay.get(it)} onClick={() => onEvent(it)} draggable={!!onMove && movable(it)} onDragStart={() => setDragging(it)} onDragEnd={() => setDragging(null)} />);
+              })()}
               {columns.length > 0 && Object.entries(moved).map(([id, iso]) => {
                 const all = columns.flatMap((x) => x.items); const it = all.find((x) => x.id === id);
                 return it && sameDay(new Date(iso), c.date) ? <EventBlock key={`mv-${id}`} item={{ ...it, start: iso }} onClick={() => {}} /> : null;
@@ -269,11 +273,29 @@ function TimeGrid({ columns, onSlot, onEvent, onMove }: { columns: GridColumn[];
   );
 }
 
+/** Ραντεβού που επικαλύπτονται μπαίνουν δίπλα-δίπλα (στήλες), όχι το ένα πάνω στο άλλο. */
+function laneLayout(items: CalendarItem[]): Map<CalendarItem, { lane: number; lanes: number }> {
+  const span = (it: CalendarItem) => { const s = new Date(it.start).getTime(); return [s, s + Math.max(30, it.durationMin) * 60000] as const; };
+  const sorted = [...items].sort((a, b) => span(a)[0] - span(b)[0]);
+  const out = new Map<CalendarItem, { lane: number; lanes: number }>();
+  let cluster: CalendarItem[] = []; let laneEnds: number[] = []; let clusterEnd = -Infinity;
+  const flush = () => { for (const it of cluster) out.set(it, { lane: out.get(it)!.lane, lanes: laneEnds.length }); cluster = []; laneEnds = []; };
+  for (const it of sorted) {
+    const [st, en] = span(it);
+    if (st >= clusterEnd && cluster.length) flush();
+    let lane = laneEnds.findIndex((e) => e <= st);
+    if (lane < 0) { lane = laneEnds.length; laneEnds.push(en); } else laneEnds[lane] = en;
+    out.set(it, { lane, lanes: 1 }); cluster.push(it); clusterEnd = Math.max(clusterEnd === -Infinity ? en : clusterEnd, en);
+  }
+  if (cluster.length) flush();
+  return out;
+}
+
 function minsToPx(min: number): number {
   const clamped = Math.max(DAY_START * 60, Math.min(DAY_END * 60, min));
   return ((clamped - DAY_START * 60) / 60) * HOUR_PX;
 }
-function EventBlock({ item, onClick, draggable, onDragStart, onDragEnd }: { item: CalendarItem; onClick: () => void; draggable?: boolean; onDragStart?: () => void; onDragEnd?: () => void }) {
+function EventBlock({ item, lane, onClick, draggable, onDragStart, onDragEnd }: { item: CalendarItem; lane?: { lane: number; lanes: number }; onClick: () => void; draggable?: boolean; onDragStart?: () => void; onDragEnd?: () => void }) {
   const d = new Date(item.start);
   const startMin = d.getHours() * 60 + d.getMinutes();
   const top = minsToPx(startMin);
@@ -285,8 +307,8 @@ function EventBlock({ item, onClick, draggable, onDragStart, onDragEnd }: { item
       draggable={draggable}
       onDragStart={draggable ? (e) => { e.dataTransfer.effectAllowed = 'move'; onDragStart?.(); } : undefined}
       onDragEnd={draggable ? onDragEnd : undefined}
-      className={`absolute left-1 right-1 z-20 ${draggable ? 'cursor-grab active:cursor-grabbing' : ''} overflow-hidden rounded-lg border-0 border-l-[3px] px-2 py-1 text-left text-[11px] leading-tight shadow-[0_2px_8px_-3px_rgba(17,49,36,0.25)] transition hover:-translate-y-px hover:shadow-[0_6px_14px_-6px_rgba(17,49,36,0.35)] ${s.chip}`}
-      style={{ top, height, ...(item.color ? { borderLeftColor: item.color, borderLeftWidth: 3 } : {}) }}
+      className={`absolute z-20 ${draggable ? 'cursor-grab active:cursor-grabbing' : ''} overflow-hidden rounded-lg border-0 border-l-[3px] px-2 py-1 text-left text-[11px] leading-tight shadow-[0_2px_8px_-3px_rgba(17,49,36,0.25)] transition hover:-translate-y-px hover:shadow-[0_6px_14px_-6px_rgba(17,49,36,0.35)] ${s.chip}`}
+      style={{ top, height, left: `calc(${((lane?.lane ?? 0) / (lane?.lanes ?? 1)) * 100}% + 4px)`, width: `calc(${100 / (lane?.lanes ?? 1)}% - 8px)`, ...(item.color ? { borderLeftColor: item.color, borderLeftWidth: 3 } : {}) }}
       title={item.title}
     >
       <span className="block truncate font-semibold">{item.title}</span>
