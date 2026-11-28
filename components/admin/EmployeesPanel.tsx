@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Columns3, Search, X, Pencil, FileText, Eye, Upload, Users, UserMinus, CalendarClock, Plane, Phone, Mail } from 'lucide-react';
+import { Columns3, Search, X, Pencil, FileText, IdCard, Upload, Users, UserMinus, CalendarClock, Plane, Phone, Mail } from 'lucide-react';
 import { PopSelect } from '@/components/ui/PopSelect';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { PhoneInput } from '@/components/ui/PhoneInput';
@@ -147,7 +147,7 @@ export function EmployeesPanel({ rows, actions, toolbar, canEdit, canEditDocs, m
                     {has('docs') && <td>{hr.docs.length}</td>}
                     <td onClick={(e) => e.stopPropagation()}>
                       <span className="flex justify-end gap-0.5">
-                        <button type="button" onClick={() => setView(r)} title="Προβολή καρτέλας" aria-label="Προβολή καρτέλας" className={iconBtn}><Eye size={15} /></button>
+                        <button type="button" onClick={() => setView(r)} title="Προβολή καρτέλας" aria-label="Προβολή καρτέλας" className={iconBtn}><IdCard size={15} /></button>
                         {canEdit && <button type="button" onClick={() => setEdit(r)} title="Επεξεργασία καρτέλας" aria-label="Επεξεργασία καρτέλας" className={iconBtn}><Pencil size={15} /></button>}
                         {actions(r.id)}
                       </span>
