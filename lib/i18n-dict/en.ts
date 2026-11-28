@@ -5594,4 +5594,5 @@ export const EN: Record<string, string> = {
 "Τα email φεύγουν από τον λογαριασμό Gmail / Google Workspace της εταιρείας, με αυτό το όνομα· οι απαντήσεις έρχονται σε αυτή τη διεύθυνση.": "Emails go out from the company's Gmail / Google Workspace account with this name; replies come to this address.",
 "Ετικέτα «Retargeting» (για διαφημίσεις)": "“Retargeting” tag (for ads)",
 "🔥 Νέο lead χωρίς υπεύθυνο": "🔥 New lead without an owner",
+"Δείτε την εφαρμογή όπως τη βλέπει": "See the app as they see it",
 };

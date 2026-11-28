@@ -474,13 +474,17 @@ export function UsersAdmin({
             roleLabel: roleChoiceLabel(u.customRole && roles.custom.some((c) => c.id === u.customRole) ? `custom:${u.customRole}` : u.role, roles) }))}
           toolbar={<>
             <button type="button" onClick={() => setShowInvite(true)} className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-stone-line px-2.5 text-[13px] text-charcoal hover:border-forest/30"><Mail size={14} strokeWidth={1.75} /> Πρόσκληση</button>
-            <a href="/settings/view-as" className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-stone-line px-2.5 text-[13px] text-charcoal hover:border-forest/30" title="Δείτε την εφαρμογή όπως τη βλέπει ένας υπάλληλος"><Eye size={14} strokeWidth={1.75} /> Προβολή ως</a>
             <button type="button" onClick={() => setShowCreate(true)} className="inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-forest px-2.5 text-[14px] font-medium text-white hover:bg-forest/90"><UserPlus size={15} strokeWidth={1.75} /> Νέος υπάλληλος</button>
           </>}
           actions={(id) => {
             const u = users.find((x) => x.id === id)!;
             if (u.id === currentUserId) return null;
             return (
+              <span className="inline-flex items-center gap-0.5">
+              {canImpersonate && u.is_active && (
+                <button type="button" disabled={isPending} onClick={() => viewAs(u.id)} title="Δείτε την εφαρμογή όπως τη βλέπει" aria-label="Προβολή ως"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-charcoal-600 transition hover:bg-forest/10 hover:text-forest"><Eye size={16} /></button>
+              )}
               <MoreMenu disabled={isPending} items={[
                 { label: 'Αλλαγή ρόλου', icon: ShieldCheck, onClick: () => setRoleFor(u) },
                 ...(u.role !== 'admin' ? [{ label: 'Δικαιώματα', icon: ShieldCheck, onClick: () => setPermsFor(u) }] : []),
@@ -491,6 +495,7 @@ export function UsersAdmin({
                 { label: u.is_active ? 'Απενεργοποίηση πρόσβασης' : 'Ενεργοποίηση πρόσβασης', icon: u.is_active ? UserX : UserCheck, danger: u.is_active,
                   onClick: () => { if (!u.is_active || window.confirm(`Απενεργοποίηση του χρήστη «${u.full_name ?? ''}»; Δεν θα μπορεί να συνδεθεί μέχρι να τον ενεργοποιήσετε ξανά.`)) run(() => setUserActive(u.id, !u.is_active)); } },
               ]} />
+              </span>
             );
           }}
         />
