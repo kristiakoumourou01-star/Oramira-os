@@ -88,6 +88,29 @@ export function DealsBoard({ leads: initial, cfg, rawCfg, canEditStages = false,
   const [editStages, setEditStages] = useState(false);
   // Ο πίνακας κυλά δεξιά/αριστερά: (α) όσο σέρνετε deal κοντά στην άκρη, (β) σέρνοντας τον κενό χώρο.
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Το ταμπλό έχει δικό του κατακόρυφο scroll (για να μένουν σταθεροί οι τίτλοι των σταδίων).
+  // Μέχρι να φτάσει το ταμπλό στην κορυφή της οθόνης, η ρόδα του ποντικιού κυλά τη σελίδα.
+  useEffect(() => {
+    const el = scrollRef.current; if (!el) return;
+    const pageScroller = (): HTMLElement => {
+      let p = el.parentElement;
+      while (p && !(p.scrollHeight > p.clientHeight && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement;
+      return (p ?? document.scrollingElement ?? document.documentElement) as HTMLElement;
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const page = pageScroller();
+      const top = el.getBoundingClientRect().top;
+      const headerH = 72;
+      if (e.deltaY > 0 && top > headerH + 1 && page.scrollTop + page.clientHeight < page.scrollHeight - 1) {
+        e.preventDefault(); page.scrollTop += Math.min(e.deltaY, top - headerH);
+      } else if (e.deltaY < 0 && el.scrollTop <= 0) {
+        e.preventDefault(); page.scrollTop += e.deltaY;
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [view]);
   const edge = useRef<{ v: number; raf: number | null }>({ v: 0, raf: null });
   const stopEdge = () => { edge.current.v = 0; if (edge.current.raf) cancelAnimationFrame(edge.current.raf); edge.current.raf = null; };
   const edgeScroll = (clientX: number) => {
@@ -293,7 +316,7 @@ export function DealsBoard({ leads: initial, cfg, rawCfg, canEditStages = false,
       <p className="text-sm text-charcoal-600"><span className="font-semibold text-charcoal">{formatCurrency(total)}</span> · {open.length} deals <span className="text-charcoal-600/60">· σταθμισμένη {formatCurrency(Math.round(weighted))}</span>{msg && <span className="ml-3 text-forest">{msg}</span>}</p>
 
       {view === 'board' && (
-        <div ref={scrollRef} className="-mx-1 max-h-[calc(100vh-96px)] overflow-auto overscroll-contain px-1 pb-24"
+        <div ref={scrollRef} className="-mx-1 max-h-[calc(100vh-80px)] overflow-auto px-1 pb-24"
           onDragOver={(e) => { if (drag) edgeScroll(e.clientX); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) stopEdge(); }} onDrop={stopEdge}
           onPointerDown={onPanDown} onPointerMove={onPanMove} onPointerUp={onPanUp} onPointerCancel={onPanUp}>
           <div className="flex min-h-[calc(100vh-330px)] min-w-max gap-3">

@@ -130,11 +130,11 @@ function Row({ r, sec, grid, agents, onOpen, onDone, onMoved }: { r: FollowUpIte
       <div className={grid ? 'flex flex-wrap items-center gap-3 p-3' : 'flex items-center gap-3 px-4 py-3'}>
         <button type="button" disabled={pending} onClick={markDone} title="Έγινε" aria-label="Έγινε"
           className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-stone-300 text-transparent transition hover:border-forest hover:bg-forest hover:text-white"><Check size={14} /></button>
-        <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left" title="Άνοιγμα καρτέλας">
+        <button type="button" onClick={onOpen} className={`flex min-w-0 flex-1 items-center gap-3 text-left ${grid ? 'basis-[calc(100%-3rem)]' : ''}`} title="Άνοιγμα καρτέλας">
           <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${sec === 'overdue' ? 'bg-rose-100 text-signal-danger' : 'bg-forest/10 text-forest'}`}><I size={14} /></span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[14px] font-semibold text-charcoal" data-no-tr>{r.name}</span>
-            <span className="block truncate text-xs text-charcoal-600/80">
+            <span className={`block text-xs text-charcoal-600/80 ${grid ? 'line-clamp-2' : 'truncate'}`}>
               <span className={sec === 'overdue' ? 'font-medium text-signal-danger' : ''}>{when}</span>
               <span> · </span>{r.note ? <span data-no-tr>{r.note}</span> : <span>{activityLabel(r.type)}</span>}
               {r.leadStatus && <><span> · </span><span>{STATUS_EL[r.leadStatus] ?? r.leadStatus}</span></>}
@@ -142,7 +142,7 @@ function Row({ r, sec, grid, agents, onOpen, onDone, onMoved }: { r: FollowUpIte
             </span>
           </span>
         </button>
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className={`flex shrink-0 items-center gap-0.5 ${grid ? 'w-full justify-end border-t border-stone-line pt-2' : ''}`}>
           {tel && <a href={`tel:${tel}`} className="inline-flex h-8 items-center gap-1 rounded-[10px] bg-forest px-2.5 text-[12px] font-medium text-white hover:bg-forest/90" title="Κλήση"><Phone size={13} /><span className="hidden sm:inline">Κλήση</span></a>}
           {tel && <a href={`https://wa.me/${tel.replace('+', '')}`} target="_blank" rel="noreferrer" className="hidden h-8 w-8 items-center justify-center rounded-full text-charcoal-600 hover:bg-stone-100 hover:text-forest md:flex" title="WhatsApp" aria-label="WhatsApp"><MessageCircle size={15} /></a>}
           <div className="relative">
