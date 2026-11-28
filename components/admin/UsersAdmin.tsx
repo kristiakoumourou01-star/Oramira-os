@@ -474,6 +474,7 @@ export function UsersAdmin({
             roleLabel: roleChoiceLabel(u.customRole && roles.custom.some((c) => c.id === u.customRole) ? `custom:${u.customRole}` : u.role, roles) }))}
           toolbar={<>
             <button type="button" onClick={() => setShowInvite(true)} className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-stone-line px-2.5 text-[13px] text-charcoal hover:border-forest/30"><Mail size={14} strokeWidth={1.75} /> Πρόσκληση</button>
+            <a href="/settings/view-as" className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-stone-line px-2.5 text-[13px] text-charcoal hover:border-forest/30" title="Δείτε την εφαρμογή όπως τη βλέπει ένας υπάλληλος"><Eye size={14} strokeWidth={1.75} /> Προβολή ως</a>
             <button type="button" onClick={() => setShowCreate(true)} className="inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-forest px-2.5 text-[14px] font-medium text-white hover:bg-forest/90"><UserPlus size={15} strokeWidth={1.75} /> Νέος υπάλληλος</button>
           </>}
           actions={(id) => {
