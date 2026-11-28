@@ -55,3 +55,21 @@ export function toLocalInput(iso: string): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+
+/**
+ * «Χωρίς συγκεκριμένη ώρα»: η μέρα αποθηκεύεται στις 23:59 (τοπική ώρα), ώστε να
+ * μένει στο «Σήμερα» όλη τη μέρα και να μη γίνεται καθυστερημένο πριν περάσει η μέρα.
+ */
+export function dayOnly(date: Date | string): string {
+  const d = typeof date === 'string' ? new Date(`${date}T12:00:00`) : new Date(date);
+  d.setHours(23, 59, 0, 0);
+  return d.toISOString();
+}
+export function isDayOnly(iso: string): boolean {
+  const d = new Date(iso);
+  return d.getHours() === 23 && d.getMinutes() === 59;
+}
+export function tomorrowDayOnly(now = new Date()): string {
+  const d = new Date(now); d.setDate(d.getDate() + 1);
+  return dayOnly(d);
+}

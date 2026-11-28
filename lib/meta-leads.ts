@@ -2,7 +2,7 @@ import { intakeInboundLead } from '@/lib/intake';
 
 const BUDGET_KEYS = /budget|price|invest|spend|afford|finance|προϋπολογ|бюджет/i;
 const TIMELINE_KEYS = /timeline|timeframe|when|move|ready|purchase|buy.*when|how soon|πότε|когда/i;
-const META_KEYS = /^(campaign|campaign_name|adset|adset_name|ad|ad_name|form|form_name|page|page_name|platform|leadgen_id|lead_id|id|created_time|key|is_organic)$/i;
+const META_KEYS = /^(created_time|date_created|datecreated|campaign|campaign_name|adset|adset_name|ad|ad_name|form|form_name|page|page_name|platform|leadgen_id|lead_id|id|created_time|key|is_organic)$/i;
 
 /** "€250,000", "300k", "1.2m" → 250000 / 300000 / 1200000. */
 function parseAmount(token: string): number | null {
@@ -68,5 +68,40 @@ export async function intakeMetaLead(body: Record<string, any>) {
     email, phone, budgetMin, budgetMax, timeline,
     message: [...head, ...extras].join('\n') || undefined,
   });
+  // Η ώρα που συμπληρώθηκε η φόρμα στο Facebook (όχι η ώρα που πέρασε στο CRM).
+  const when = parseWhen(pickAny('created_time', 'date_created', 'dateCreated'));
+  if (when && res.leadId) await setLeadTime(res.leadId, when);
   return { ok: true as const, ...res };
+}
+
+function parseWhen(v?: string): string | null {
+  if (!v) return null;
+  const t = Date.parse(v);
+  return Number.isFinite(t) && t <= Date.now() + 60_000 ? new Date(t).toISOString() : null;
+}
+
+async function setLeadTime(leadId: string, iso: string) {
+  const { createSupabaseServiceRoleClient } = await import('@/lib/supabase/server');
+  await (createSupabaseServiceRoleClient() as any).from('leads').update({ created_at: iso }).eq('id', leadId).eq('source', 'meta');
+}
+
+/**
+ * Μόνο διόρθωση ώρας για leads που έχουν ήδη περάσει (χωρίς νέο lead, χωρίς μηνύματα):
+ * βρίσκει την επαφή από email / τηλέφωνο και βάζει στο lead Meta την ώρα της φόρμας.
+ */
+export async function fixMetaLeadTime(body: Record<string, any>) {
+  const email = String(body.email ?? '').toLowerCase().trim();
+  const phone = String(body.phone_number ?? body.phone ?? '').trim();
+  const when = parseWhen(body.created_time ?? body.date_created ?? body.dateCreated);
+  if (!when || (!email && !phone)) return { ok: false as const, error: 'missing data' };
+  const { createSupabaseServiceRoleClient } = await import('@/lib/supabase/server');
+  const db = createSupabaseServiceRoleClient() as any;
+  const { data: c } = email
+    ? await db.from('contacts').select('id').ilike('email', email).limit(1).maybeSingle()
+    : await db.from('contacts').select('id').eq('phone', phone).limit(1).maybeSingle();
+  if (!c) return { ok: false as const, error: 'not found' };
+  const { data: l } = await db.from('leads').select('id').eq('contact_id', c.id).eq('source', 'meta').order('created_at', { ascending: false }).limit(1).maybeSingle();
+  if (!l) return { ok: false as const, error: 'no meta lead' };
+  await db.from('leads').update({ created_at: when }).eq('id', l.id);
+  return { ok: true as const, leadId: l.id };
 }

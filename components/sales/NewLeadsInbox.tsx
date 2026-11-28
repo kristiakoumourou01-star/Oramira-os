@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Phone, Mail, Building2, Wallet, Clock, PhoneOff, Search, UserPlus, Inbox, RotateCcw, MessageSquareText, CalendarClock } from 'lucide-react';
+import { Phone, Mail, Wallet, Clock, PhoneOff, Search, UserPlus, Inbox, ChevronDown } from 'lucide-react';
 import { claimLead, assignNewLead } from '@/app/actions/lead-claim';
 import { dayKey, type NewLead } from '@/lib/sales-hub-shared';
 import { formatCurrency } from '@/lib/format';
@@ -22,6 +22,28 @@ function ago(iso: string): string {
   if (m < 1440) return `πριν ${Math.floor(m / 60)} ώρες`;
   return `πριν ${Math.floor(m / 1440)} μέρες`;
 }
+/** Γραμμές «Ερώτηση: απάντηση» του lead → λίστα· η διαφήμιση χωριστά. */
+const LABEL: Record<string, string> = { Timeline: 'Πότε θέλει να ξεκινήσει', Budget: 'Προϋπολογισμός' };
+const HIDE = /^(Καμπάνια|Φόρμα|Έργο \/ ακίνητο)$/;
+function pretty(v: string) {
+  const t = v.trim();
+  return /^[a-z0-9]+(_[a-z0-9]+)+$/i.test(t) ? t.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : t;
+}
+function parseAnswers(message: string | null): { ad: string | null; answers: { q: string; a: string }[] } {
+  let ad: string | null = null;
+  const answers: { q: string; a: string }[] = [];
+  for (const line of (message ?? '').split(/\n| · /)) {
+    const i = line.indexOf(': ');
+    if (i < 1) { if (line.trim()) answers.push({ q: 'Μήνυμα', a: line.trim() }); continue; }
+    const q = line.slice(0, i).trim(); const a = line.slice(i + 2).trim();
+    if (!a) continue;
+    if (q === 'Διαφήμιση') { ad = a; continue; }
+    if (HIDE.test(q)) continue;
+    answers.push({ q: LABEL[q] ?? q.replace(/\?$/, '').replace(/^./, (c) => c.toUpperCase()), a: a.split(', ').map(pretty).join(', ') });
+  }
+  return { ad, answers };
+}
+
 function budget(min: number | null, max: number | null): string | null {
   if (!min && !max) return null;
   if (min && max) return min === max ? formatCurrency(max) : `${formatCurrency(min)} – ${formatCurrency(max)}`;
@@ -45,6 +67,7 @@ export function NewLeadsInbox({ leads: initial, agents, currentUserId, canClaim,
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [openCard, setOpenCard] = useState<string | null>(null);
 
   const live = useMemo(() => initial.filter((l) => !gone.has(l.id)), [initial, gone]);
   const sources = useMemo(() => [...new Set(live.map((l) => l.source).filter(Boolean))].sort(), [live]);
@@ -63,7 +86,7 @@ export function NewLeadsInbox({ leads: initial, agents, currentUserId, canClaim,
   const today = dayKey(new Date().toISOString());
   const yesterday = dayKey(new Date(Date.now() - 86400000).toISOString());
   const dayLabel = (k: string) => (k === today ? 'Σήμερα' : k === yesterday ? 'Χθες' : new Date(`${k}T12:00:00`).toLocaleDateString(DATE_TAG[currentLocale().lang], { weekday: 'long', day: 'numeric', month: 'long' }));
-  const time = (iso: string) => new Date(iso).toLocaleTimeString(DATE_TAG[currentLocale().lang], { hour: '2-digit', minute: '2-digit' });
+  const dateTime = (iso: string) => new Date(iso).toLocaleString(DATE_TAG[currentLocale().lang], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
   const act = (l: NewLead, to: string | null) => {
     setBusy(l.id); setMsg(null);
@@ -107,35 +130,56 @@ export function NewLeadsInbox({ leads: initial, agents, currentUserId, canClaim,
           <h2 className="flex items-baseline gap-2 text-[13px] font-semibold uppercase tracking-wide text-charcoal-600">
             <span>{dayLabel(g.key)}</span><span className="rounded-full bg-stone-100 px-2 py-px text-[11px] tabular-nums text-charcoal-600">{g.items.length}</span>
           </h2>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {g.items.map((l) => {
               const b = budget(l.budgetMin, l.budgetMax);
               const tel = (l.phone ?? '').replace(/[^\d+]/g, '');
               const hours = (Date.now() - Date.parse(l.createdAt)) / 3600000;
+              const open = openCard === l.id;
+              const { ad, answers } = parseAnswers(l.message);
               return (
-                <article key={l.id} className={`anim-fade flex min-w-0 flex-col rounded-2xl border bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] ${l.notContacted && hours >= 1 ? 'border-amber-300' : 'border-stone-line'}`}>
-                  <div className="space-y-3 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <button type="button" onClick={() => setOpenId(l.id)} className="min-w-0 text-left">
-                        <p className="truncate text-[15px] font-semibold text-charcoal hover:text-forest" data-no-tr>{l.name || l.email || '—'}</p>
-                        <p className="mt-0.5 flex items-center gap-1 text-xs text-charcoal-600/80"><Clock size={11} /> <span>{time(l.createdAt)}</span> · <span>{ago(l.createdAt)}</span></p>
-                      </button>
-                      <span className="shrink-0 rounded-full border border-stone-line bg-stone-50 px-2.5 py-0.5 text-[11px] font-medium text-charcoal-600">{SRC[l.source] ?? l.source}</span>
+                <article key={l.id} className={`anim-fade flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-shadow hover:shadow-[0_4px_14px_rgba(0,0,0,0.07)] ${open ? 'border-forest/40' : 'border-stone-line'}`}>
+                  <button type="button" onClick={() => setOpenCard(open ? null : l.id)} aria-expanded={open} className="flex w-full items-start gap-3 p-4 text-left">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-forest/[0.09] text-[14px] font-semibold text-forest" data-no-tr>{(l.name || l.email || '?').trim().slice(0, 1).toUpperCase()}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[15px] font-semibold text-charcoal" data-no-tr>{l.name || l.email || '—'}</span>
+                        <span className="shrink-0 rounded-full border border-stone-line px-2 py-px text-[11px] font-medium text-charcoal-600">{SRC[l.source] ?? l.source}</span>
+                      </span>
+                      <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[12.5px] text-charcoal-600">
+                        <Clock size={12} className="shrink-0" />
+                        <span className="font-medium text-charcoal tabular-nums">{dateTime(l.createdAt)}</span>
+                        <span>·</span><span>{ago(l.createdAt)}</span>
+                      </span>
+                      {ad && <span className="mt-0.5 block truncate text-[12px] text-charcoal-600/80" data-no-tr>{ad}</span>}
+                    </span>
+                    <ChevronDown size={16} className={`mt-1 shrink-0 text-charcoal-600/60 transition-transform ${open ? 'rotate-180' : ''}`} />
+                  </button>
+                  {l.notContacted && hours >= 1 && <p className="mx-4 -mt-1 mb-3 inline-flex w-fit items-center gap-1 rounded-full bg-amber-50 px-2 py-px text-[11px] font-semibold text-amber-800"><PhoneOff size={11} /> <span>Δεν έγινε κλήση ακόμη</span></p>}
+                  {open && (
+                    <div className="space-y-3 border-t border-stone-line bg-stone-50/60 px-4 py-3">
+                      <dl className="space-y-1.5 text-[13px]">
+                        {l.phone && <div className="flex items-center gap-2"><Phone size={13} className="shrink-0 text-charcoal-600/60" /><a href={`tel:${tel}`} className="truncate text-charcoal hover:text-forest" data-no-tr>{l.phone}</a></div>}
+                        {l.email && <div className="flex items-center gap-2"><Mail size={13} className="shrink-0 text-charcoal-600/60" /><a href={`mailto:${l.email}`} className="truncate text-charcoal hover:text-forest" data-no-tr>{l.email}</a></div>}
+                        {b && <div className="flex items-center gap-2"><Wallet size={13} className="shrink-0 text-charcoal-600/60" /><span className="truncate font-medium text-charcoal">{b}</span></div>}
+                      </dl>
+                      {answers.length > 0 && (
+                        <div>
+                          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-charcoal-600">Απαντήσεις φόρμας</p>
+                          <ul className="divide-y divide-stone-line/70 rounded-xl border border-stone-line bg-white">
+                            {answers.map((a, k) => (
+                              <li key={k} className="px-3 py-2 text-[13px]">
+                                <span className="block text-[12px] text-charcoal-600">{a.q}</span>
+                                <span className="block font-medium text-charcoal" data-no-tr>{a.a}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      <button type="button" onClick={() => setOpenId(l.id)} className="text-[12.5px] font-medium text-forest hover:underline">Πλήρης καρτέλα →</button>
                     </div>
-                    <div className="flex flex-wrap gap-1">
-                      {l.notContacted && <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-px text-[11px] font-semibold text-amber-800"><PhoneOff size={11} /> Δεν έγινε κλήση ακόμη</span>}
-                      {l.isReturning && <span className="inline-flex items-center gap-1 rounded-full border border-forest/25 bg-forest/[0.06] px-2 py-px text-[11px] font-semibold text-forest"><RotateCcw size={11} /> Ξανά πελάτης</span>}
-                    </div>
-                    <dl className="space-y-1.5 text-[13px]">
-                      {l.phone && <div className="flex items-center gap-2"><Phone size={13} className="shrink-0 text-charcoal-600/60" /><a href={`tel:${tel}`} className="truncate text-charcoal hover:text-forest" data-no-tr>{l.phone}</a></div>}
-                      {l.email && <div className="flex items-center gap-2"><Mail size={13} className="shrink-0 text-charcoal-600/60" /><a href={`mailto:${l.email}`} className="truncate text-charcoal hover:text-forest" data-no-tr>{l.email}</a></div>}
-                      {(l.project || l.unit) && <div className="flex items-center gap-2"><Building2 size={13} className="shrink-0 text-charcoal-600/60" /><span className="truncate text-charcoal" data-no-tr>{[l.project, l.unit].filter(Boolean).join(' · ')}</span></div>}
-                      {b && <div className="flex items-center gap-2"><Wallet size={13} className="shrink-0 text-charcoal-600/60" /><span className="truncate font-medium text-charcoal">{b}</span></div>}
-                      {l.timeline && <div className="flex items-center gap-2"><CalendarClock size={13} className="shrink-0 text-charcoal-600/60" /><span className="truncate text-charcoal" data-no-tr>{l.timeline}</span></div>}
-                    </dl>
-                    {l.message && <p className="flex gap-2 rounded-xl bg-stone-50 px-3 py-2 text-[13px] text-charcoal-600"><MessageSquareText size={13} className="mt-0.5 shrink-0 text-charcoal-600/50" /><span className="line-clamp-3" data-no-tr>{l.message}</span></p>}
-                  </div>
-                  <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-stone-line px-4 py-3">
+                  )}
+                  <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-stone-line px-4 py-2.5">
                     {canClaim && <button type="button" disabled={pending} onClick={() => act(l, null)} className="inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-forest px-3 text-[13px] font-medium text-white hover:bg-forest/90 disabled:opacity-60"><UserPlus size={14} /> {busy === l.id ? '…' : 'Ανάληψη'}</button>}
                     {canAssign && <PopSelect searchable width="min-w-[150px]" ariaLabel="Ανάθεση σε" value="" placeholder="Ανάθεση σε…" onChange={(v) => { if (v) act(l, v); }}
                       options={agents.filter((a) => a.id !== currentUserId).map((a) => [a.id, a.full_name ?? '—'] as [string, string])} />}
