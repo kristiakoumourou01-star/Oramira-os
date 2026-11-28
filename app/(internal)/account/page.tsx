@@ -4,6 +4,7 @@ import { requireProfile } from '@/lib/auth';
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from '@/lib/supabase/server';
 import { listTrustedDevices, listTotpFactors } from '@/lib/mfa';
 import { requestLocale } from '@/lib/locale-server';
+import { PersonalDisplay } from '@/components/account/PersonalDisplay';
 import { LanguagePick } from '@/components/account/LanguagePick';
 import { TicketsView, type TicketRow } from '@/components/account/TicketsView';
 import { FaqView, NewsView } from '@/components/account/HelpContent';
@@ -20,7 +21,7 @@ import { GoogleCalendarConnect } from '@/components/dashboard/GoogleCalendarConn
 
 export const dynamic = 'force-dynamic';
 
-type Tab = 'info' | 'logs' | 'tickets' | 'faq' | 'news' | 'notifications' | 'logout';
+type Tab = 'info' | 'appearance' | 'logs' | 'tickets' | 'faq' | 'news' | 'notifications' | 'logout';
 
 const ACTION_LABEL: Record<string, string> = {
   login: 'Σύνδεση', login_failed: 'Αποτυχημένη σύνδεση', logout: 'Αποσύνδεση', impersonation_started: 'Προβολή ως χρήστης', impersonation_stopped: 'Τέλος προβολής ως χρήστης', reassigned: 'Ανάθεση', completed: 'Ολοκλήρωση', created_from_deal: 'Δημιουργία από Deal Analyzer', converted_to_project: 'Μετατροπή σε έργο', prices_changed: 'Αλλαγή τιμών', role_changed: 'Αλλαγή ρόλου', permissions_changed: 'Αλλαγή δικαιωμάτων', follow_up_done: 'Follow-up ολοκληρώθηκε', milestone_added: 'Νέο στάδιο κατασκευής', contacts_merged: 'Συγχώνευση επαφών', communication_logged: 'Καταγραφή επικοινωνίας', password_changed: 'Αλλαγή κωδικού', logout_everywhere: 'Αποσύνδεση από όλες τις συσκευές', profile_updated: 'Ενημέρωση προφίλ',
@@ -38,12 +39,14 @@ function fmt(d: string) {
 export default async function AccountPage({ searchParams }: { searchParams: { tab?: string; t?: string } }) {
   const me = await requireProfile();
   const isAdmin = me.role === 'admin';
-  const allowed: Tab[] = ['info', 'logs', 'tickets', 'faq', 'news', 'notifications', 'logout'];
+  const allowed: Tab[] = ['info', 'appearance', 'logs', 'tickets', 'faq', 'news', 'notifications', 'logout'];
   const tab: Tab = allowed.includes(searchParams.tab as Tab) ? (searchParams.tab as Tab) : 'info';
   const supabase = await createSupabaseServerClient();
   const { data: auth } = await supabase.auth.getUser();
   const svc = createSupabaseServiceRoleClient() as any;
   const { data: row } = await svc.from('profiles').select('full_name, phone, job_title, avatar_url, department, notification_prefs').eq('id', me.id).maybeSingle();
+  // Σε «Προβολή ως»: το email του χρήστη που βλέπουμε, όχι του admin.
+  const viewedEmail = me.impersonator ? ((await (svc as any).auth.admin.getUserById(me.id).catch(() => null))?.data?.user?.email ?? '') : (auth.user?.email ?? '');
 
   let body: React.ReactNode = null;
   if (tab === 'info') {
@@ -58,7 +61,7 @@ export default async function AccountPage({ searchParams }: { searchParams: { ta
     body = (
       <div className="space-y-5">
         <h2 className="font-display text-xl text-charcoal">Πληροφορίες</h2>
-        <AccountProfile readOnly={!!me.impersonator} initial={{ fullName: row?.full_name ?? me.fullName ?? '', email: auth.user?.email ?? '', phone: row?.phone ?? '', jobTitle: row?.job_title ?? '', avatarUrl: row?.avatar_url ?? null, roleName: me.roleName, department: row?.department ?? '' }} />
+        <AccountProfile readOnly={!!me.impersonator} initial={{ fullName: row?.full_name ?? me.fullName ?? '', email: viewedEmail, phone: row?.phone ?? '', jobTitle: row?.job_title ?? '', avatarUrl: row?.avatar_url ?? null, roleName: me.roleName, department: row?.department ?? '' }} />
         <LanguagePick lang={requestLocale().lang} num={requestLocale().num} />
         {cal.configured && (
           <section className="space-y-3 rounded-2xl border border-stone-line bg-white p-5 shadow-[0_1px_2px_rgba(17,49,36,0.04)]">
@@ -85,6 +88,8 @@ export default async function AccountPage({ searchParams }: { searchParams: { ta
         </section>
       </div>
     );
+  } else if (tab === 'appearance') {
+    body = <PersonalDisplay lang={requestLocale().lang} num={requestLocale().num} />;
   } else if (tab === 'logs') {
     const since = new Date(Date.now() - 30 * 864e5).toISOString();
     let qy = svc.from('activity_log').select('id, entity_type, action, actor_id, metadata, created_at').gte('created_at', since).order('created_at', { ascending: false }).limit(2000);
@@ -136,6 +141,7 @@ export default async function AccountPage({ searchParams }: { searchParams: { ta
   const groups: FrameGroup[] = [
     { label: 'Προφίλ', items: [
       { label: 'Πληροφορίες', href: '/account?tab=info', icon: 'user', sub: 'Το προφίλ σας και τα στοιχεία σύνδεσης.' },
+      { label: 'Εμφάνιση', href: '/account?tab=appearance', icon: 'appearance', sub: 'Θέμα, μέγεθος γραμμάτων και γλώσσα — μόνο για εσάς.' },
       { label: 'Logs', href: '/account?tab=logs', icon: 'logs' },
     ] },
     { label: 'Υποστήριξη', items: [
