@@ -27,6 +27,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: { s
   const initialSection = getSection(searchParams.section).key as SettingsKey;
   const isGdpr = initialSection === 'privacy';
   const needSeries = initialSection === 'vats' || initialSection === 'receipts';
+  // Email: φεύγει με Resend ή, αλλιώς, από το Gmail ενός Admin που έχει συνδέσει Google.
+  const gmailReady = await (async () => {
+    try {
+      const { createSupabaseServiceRoleClient } = await import('@/lib/supabase/server');
+      const { count } = await (createSupabaseServiceRoleClient() as any).from('calendar_connections').select('profile_id, profiles!inner(role)', { count: 'exact', head: true }).eq('provider', 'google').eq('profiles.role', 'admin');
+      return (count ?? 0) > 0;
+    } catch { return false; }
+  })();
   const [branding, settings, conn, docSeries, erasures, gdprMiss] = await Promise.all([
     getBranding(), getOrgSettingsRaw(), isCalendarConnected(profile.id),
     needSeries ? listSeries() : Promise.resolve({ series: [], missing: false }),
@@ -80,7 +88,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: { s
       })()}
       settings={settings}
       myLocale={requestLocale()}
-      emailConnected={!!process.env.RESEND_API_KEY}
+      emailConnected={!!process.env.RESEND_API_KEY || gmailReady}
+      emailVia={process.env.RESEND_API_KEY ? 'resend' : gmailReady ? 'gmail' : null}
       agencyName={branding.companyName}
       plan="Professional"
       canEdit={profile.role === 'admin'}

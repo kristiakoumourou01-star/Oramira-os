@@ -46,6 +46,7 @@ export function SettingsScreen({
   canEdit,
   googleConnected,
   googleConfigured,
+  emailVia = null,
   currentIp = null,
   series = [],
   seriesMissing = false,
@@ -68,6 +69,7 @@ export function SettingsScreen({
   canEdit: boolean;
   googleConnected: boolean;
   googleConfigured: boolean;
+  emailVia?: 'resend' | 'gmail' | null;
   currentIp?: string | null;
   series?: DocSeries[];
   seriesMissing?: boolean;
@@ -151,7 +153,7 @@ export function SettingsScreen({
             <CustomerFieldsSettings initial={settings.fields} tags={settings.tags} canEdit={canEdit} />
           ) : section.key === 'communication' ? (
             <div className="space-y-6">
-              <CommunicationSettingsForm initial={settings.communication} canEdit={canEdit} emailConnected={emailConnected} />
+              <CommunicationSettingsForm initial={settings.communication} canEdit={canEdit} emailConnected={emailConnected} emailVia={emailVia} />
               <IntegrationsSection googleConnected={googleConnected} googleConfigured={googleConfigured} />
             </div>
           ) : section.key === 'departments' ? (

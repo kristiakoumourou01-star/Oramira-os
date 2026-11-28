@@ -293,7 +293,7 @@ export function DealsBoard({ leads: initial, cfg, rawCfg, canEditStages = false,
       <p className="text-sm text-charcoal-600"><span className="font-semibold text-charcoal">{formatCurrency(total)}</span> · {open.length} deals <span className="text-charcoal-600/60">· σταθμισμένη {formatCurrency(Math.round(weighted))}</span>{msg && <span className="ml-3 text-forest">{msg}</span>}</p>
 
       {view === 'board' && (
-        <div ref={scrollRef} className="-mx-1 overflow-x-auto px-1 pb-24"
+        <div ref={scrollRef} className="-mx-1 max-h-[calc(100vh-96px)] overflow-auto overscroll-contain px-1 pb-24"
           onDragOver={(e) => { if (drag) edgeScroll(e.clientX); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) stopEdge(); }} onDrop={stopEdge}
           onPointerDown={onPanDown} onPointerMove={onPanMove} onPointerUp={onPanUp} onPointerCancel={onPanUp}>
           <div className="flex min-h-[calc(100vh-330px)] min-w-max gap-3">
@@ -305,7 +305,7 @@ export function DealsBoard({ leads: initial, cfg, rawCfg, canEditStages = false,
                 <div key={st.key} {...dropZone(st.key, (l) => moveTo(l, st))}
                   style={{ backgroundColor: `rgb(${tone} / ${over === st.key ? 0.18 : 0.07})`, boxShadow: over === st.key ? `inset 0 0 0 2px rgb(${tone} / 0.6)` : `inset 0 0 0 1px rgb(${tone} / 0.14)` }}
                   className="flex w-[280px] shrink-0 flex-col rounded-2xl transition-colors">
-                  <div className="px-3.5 pb-2.5 pt-3">
+                  <div className="sticky top-0 z-10 rounded-t-2xl bg-white px-3.5 pb-2.5 pt-3" style={{ backgroundImage: `linear-gradient(rgb(${tone} / 0.07), rgb(${tone} / 0.07))` }}>
                     <div className="flex items-center gap-2">
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: `rgb(${tone})`, boxShadow: `0 0 0 3px rgb(${tone} / 0.18)` }} />
                       <p className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight text-charcoal" data-no-tr>{st.label}</p>
@@ -323,7 +323,7 @@ export function DealsBoard({ leads: initial, cfg, rawCfg, canEditStages = false,
             })}
             {preset !== 'lost' && <div onDragOver={(e) => { if (drag) { e.preventDefault(); setOver('__won'); } }} onDrop={(e) => { e.preventDefault(); dropClosed('won'); }}
               className={`flex w-[280px] shrink-0 flex-col rounded-2xl ring-1 ring-inset transition-colors ${over === '__won' ? 'bg-forest/10 ring-2 ring-forest' : 'bg-forest/[0.05] ring-forest/20'}`}>
-              <div className="px-3.5 pb-2.5 pt-3">
+              <div className="sticky top-0 z-10 rounded-t-2xl bg-white px-3.5 pb-2.5 pt-3" style={{ backgroundImage: 'linear-gradient(rgb(var(--c-forest) / 0.05), rgb(var(--c-forest) / 0.05))' }}>
                 <div className="flex items-center gap-2"><ThumbsUp size={14} className="text-forest" /><p className="flex-1 text-[15px] font-semibold tracking-tight text-forest">Won</p><span className="rounded-full bg-forest/10 px-2 py-0.5 text-[11px] font-semibold text-forest">{won.length}</span></div>
                 <p className="mt-1 text-xs text-charcoal-600/75"><span className="font-semibold text-charcoal">{formatCurrency(won.reduce((s, l) => s + dealValue(l), 0))}</span></p>
               </div>
@@ -333,7 +333,7 @@ export function DealsBoard({ leads: initial, cfg, rawCfg, canEditStages = false,
             </div>}
             {preset !== 'won' && <div onDragOver={(e) => { if (drag) { e.preventDefault(); setOver('__lost'); } }} onDrop={(e) => { e.preventDefault(); dropClosed('lost'); }}
               className={`flex w-[280px] shrink-0 flex-col rounded-2xl ring-1 ring-inset transition-colors ${over === '__lost' ? 'bg-rose-100 ring-2 ring-rose-400' : 'bg-rose-50/60 ring-rose-200/70'}`}>
-              <div className="px-3.5 pb-2.5 pt-3">
+              <div className="sticky top-0 z-10 rounded-t-2xl bg-rose-50 px-3.5 pb-2.5 pt-3">
                 <div className="flex items-center gap-2"><ThumbsDown size={14} className="text-signal-danger" /><p className="flex-1 text-[15px] font-semibold tracking-tight text-signal-danger">Lost</p><span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-signal-danger">{lost.length}</span></div>
                 <p className="mt-1 text-xs text-charcoal-600/75"><span className="font-semibold text-charcoal">{formatCurrency(lost.reduce((s, l) => s + dealValue(l), 0))}</span></p>
               </div>
