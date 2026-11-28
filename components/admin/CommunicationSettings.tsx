@@ -28,7 +28,7 @@ function Card({ title, connected, children }: { title: string; connected: boolea
  * Το email στέλνεται μόλις μπει ο λογαριασμός αποστολής (Resend)· SMS και push
  * αποθηκεύονται τώρα και ενεργοποιούνται όταν συνδεθεί πάροχος.
  */
-export function CommunicationSettingsForm({ initial, canEdit, emailConnected }: { initial: CommunicationSettings; canEdit: boolean; emailConnected: boolean }) {
+export function CommunicationSettingsForm({ initial, canEdit, emailConnected, emailVia = null }: { initial: CommunicationSettings; canEdit: boolean; emailConnected: boolean; emailVia?: 'resend' | 'gmail' | null }) {
   const router = useRouter();
   const [v, setV] = useState<CommunicationSettings>(initial);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -79,7 +79,7 @@ export function CommunicationSettingsForm({ initial, canEdit, emailConnected }: 
             <label className="block"><FieldLabel>Όνομα αποστολέα</FieldLabel><input className="input" disabled={dis} value={v.emailFromName} placeholder="Oramira Ltd" onChange={(e) => set({ emailFromName: e.target.value })} /></label>
             <label className="block"><FieldLabel>Email απάντησης</FieldLabel><input className="input" type="email" disabled={dis} value={v.emailReplyTo} placeholder="info@oramiraltd.com" onChange={(e) => set({ emailReplyTo: e.target.value })} /></label>
           </div>
-          <p className="text-sm text-charcoal-600/80">{emailConnected ? 'Τα email φεύγουν με αυτό το όνομα και οι απαντήσεις έρχονται σε αυτή τη διεύθυνση.' : 'Οι ρυθμίσεις αποθηκεύονται· τα email θα φεύγουν μόλις συνδεθεί ο λογαριασμός αποστολής (Resend).'}</p>
+          <p className="text-sm text-charcoal-600/80">{emailVia === 'gmail' ? 'Τα email φεύγουν από τον λογαριασμό Gmail / Google Workspace της εταιρείας, με αυτό το όνομα· οι απαντήσεις έρχονται σε αυτή τη διεύθυνση.' : emailConnected ? 'Τα email φεύγουν με αυτό το όνομα και οι απαντήσεις έρχονται σε αυτή τη διεύθυνση.' : 'Οι ρυθμίσεις αποθηκεύονται· τα email θα φεύγουν μόλις συνδεθεί ο λογαριασμός αποστολής (Resend).'}</p>
         </Card>
       </div>
       {canEdit && (

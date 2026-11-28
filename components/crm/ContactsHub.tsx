@@ -10,7 +10,7 @@ import { createContact, bulkUpdateContacts, updateContactBasics, deleteContact, 
 import { Eye, Pencil, Trash2, Filter, LayoutGrid, Upload, Mail, Phone, ExternalLink, Sparkles, ListChecks, UserCheck } from 'lucide-react';
 import {
   ALL_ROLES, CONTACT_STATUSES, DEFAULT_FILTERS, ROLE_EL, SOURCE_EL, STATUS_EL, STATUS_TONE,
-  contactsCsv, filterContacts, roleCounts, type ContactFilters, type ContactGroup, type ContactListRow, type ContactRole, type ContactStatus,
+  contactsCsv, filterContacts, isCustomer, roleCounts, type ContactFilters, type ContactGroup, type ContactListRow, type ContactRole, type ContactStatus,
 } from '@/lib/contacts-hub-shared';
 import { LEAD_SOURCES } from '@/lib/lead-automation-shared';
 import { LANGUAGES } from '@/lib/kyc-shared';
@@ -42,7 +42,9 @@ const iconBtn = 'flex h-8 w-8 items-center justify-center rounded-full text-char
  * από κάτω το αποτέλεσμα. Φίλτρα σε όλα τα στοιχεία που καταχωρούνται, ομάδες
  * (segments) που στοχεύονται μετά από το Marketing.
  */
-export function ContactsHub({ rows, staff, groupDefs = [], initialRole = '', initialView, canCreate, canEdit }: { rows: ContactListRow[]; staff: Staff[]; groupDefs?: ContactGroup[]; initialRole?: ContactRole | ''; initialView?: string; canCreate: boolean; canEdit: boolean }) {
+export function ContactsHub({ rows: allRows, staff, groupDefs = [], initialRole = '', initialView, canCreate, canEdit }: { rows: ContactListRow[]; staff: Staff[]; groupDefs?: ContactGroup[]; initialRole?: ContactRole | ''; initialView?: string; canCreate: boolean; canEdit: boolean }) {
+  // Στους Πελάτες μόνο όσοι αγόρασαν (ή καταχωρήθηκαν ως πελάτες)· τα υπόλοιπα είναι στα Leads.
+  const rows = useMemo(() => allRows.filter(isCustomer), [allRows]);
   const router = useRouter();
   const [f, setF] = useState<ContactFilters>({ ...DEFAULT_FILTERS, role: initialRole });
   const [per, setPer] = useState(25);
@@ -114,7 +116,7 @@ export function ContactsHub({ rows, staff, groupDefs = [], initialRole = '', ini
 
   const newThisMonth = rows.filter((r) => Date.parse(r.createdAt) >= new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime()).length;
   // Ίδιος υπολογισμός με την καρτέλα Leads: από όσους ήρθαν ως lead, πόσοι έγιναν αγοραστές.
-  const leadRows = rows.filter((r) => r.roles.includes('lead') || !!r.lead);
+  const leadRows = allRows.filter((r) => r.roles.includes('lead') || !!r.lead);
   const leadCount = leadRows.length;
   const conv = leadCount ? Math.round((leadRows.filter((r) => r.lead?.status === 'won' || r.roles.includes('buyer')).length / leadCount) * 100) : 0;
   const groupStats = groups.map((g) => ({ g, def: groupDefs.find((d) => d.name === g), n: rows.filter((r) => r.groups.includes(g)).length }));
@@ -146,7 +148,7 @@ export function ContactsHub({ rows, staff, groupDefs = [], initialRole = '', ini
 
       {view === 'import' && <ImportPanel onDone={(t) => { setMsg({ ok: true, text: t }); setView('customers'); router.refresh(); }} />}
 
-      {view === 'leads' && <LeadsPanel rows={rows.filter((r) => r.roles.includes('lead') || !!r.lead)} canEdit={canEdit} canCreate={canCreate} onAdd={() => setAdding(true)} onEdit={setEditRow} onDelete={remove}
+      {view === 'leads' && <LeadsPanel rows={allRows.filter((r) => r.roles.includes('lead') || !!r.lead)} canEdit={canEdit} canCreate={canCreate} onAdd={() => setAdding(true)} onEdit={setEditRow} onDelete={remove}
         onConvert={(r) => start(async () => { const res = await bulkUpdateContacts([r.id], { addRole: 'buyer' }); setMsg(res.ok ? { ok: true, text: `Ο/Η «${r.name}» έγινε πελάτης (αγοραστής).` } : { ok: false, text: res.error }); router.refresh(); })} />}
 
       {view === 'customers' && (

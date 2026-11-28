@@ -59,6 +59,8 @@ export interface ContactListRow {
   optIn: boolean;
   /** Το πιο πρόσφατο lead της επαφής (για την καρτέλα Leads). */
   lead: { id: string; status: string; source: string | null; createdAt: string; contacted: boolean } | null;
+  /** Έχει τουλάχιστον ένα κερδισμένο (won) lead. */
+  won?: boolean;
   createdAt: string;
   lastContactAt: string | null;
   openLeads: number;
@@ -212,4 +214,14 @@ export function suggestedConversions(roles: ContactRole[]): { from: ContactRole 
   if (roles.includes('buyer') && !roles.includes('homeowner')) out.push({ from: null, to: 'homeowner', label: '+ Ιδιοκτήτης μονάδας' });
   if (!roles.includes('lead') && !roles.includes('buyer')) out.push({ from: null, to: 'lead', label: '+ Lead' });
   return out;
+}
+
+/**
+ * Πελάτης = όποιος αγόρασε (won lead) ή είναι αγοραστής / επενδυτής / ιδιοκτήτης,
+ * ή καταχωρήθηκε χειροκίνητα χωρίς lead. Όσοι είναι ακόμη μόνο leads μένουν στα Leads.
+ */
+export function isCustomer(r: ContactListRow): boolean {
+  if (r.won) return true;
+  if (r.roles.some((x) => x === 'buyer' || x === 'investor' || x === 'homeowner')) return true;
+  return !r.roles.includes('lead') && !r.lead;
 }

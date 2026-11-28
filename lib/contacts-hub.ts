@@ -28,7 +28,11 @@ export async function loadContactList(): Promise<{ rows: ContactListRow[]; staff
     db.from('leads').select('id, contact_id, status, source, created_at, last_contacted_at').is('deleted_at', null).order('created_at', { ascending: false }).limit(10000),
   ]);
   const latestLead = new globalThis.Map<string, any>();
-  for (const l of (leadRows ?? []) as any[]) if (l.contact_id && !latestLead.has(l.contact_id)) latestLead.set(l.contact_id, l);
+  const wonContacts = new globalThis.Set<string>();
+  for (const l of (leadRows ?? []) as any[]) {
+    if (l.contact_id && !latestLead.has(l.contact_id)) latestLead.set(l.contact_id, l);
+    if (l.contact_id && l.status === 'won') wonContacts.add(l.contact_id);
+  }
   const groups: ContactGroup[] = ((groupRows ?? []) as any[]).map((g) => ({ id: g.id, name: g.name, description: g.description ?? '', tags: g.tags ?? [], createdAt: g.created_at }));
   if (error) return { rows: [], staff, groups, missing: /column|does not exist|schema cache/i.test(error.message) };
   const ov = new globalThis.Map<string, any>(((overview ?? []) as any[]).map((o) => [o.id, o]));
@@ -45,6 +49,7 @@ export async function loadContactList(): Promise<{ rows: ContactListRow[]; staff
       source: c.first_touch_source ?? null, tags: c.tags ?? [], groups: c.groups ?? [], language: c.preferred_language ?? null,
       nationality: c.nationality ?? null, buyerType: c.buyer_type ?? null, optIn: !!c.marketing_opt_in,
       lead: latestLead.has(c.id) ? (() => { const l = latestLead.get(c.id); return { id: l.id, status: l.status, source: l.source ?? null, createdAt: l.created_at, contacted: !!l.last_contacted_at }; })() : null,
+      won: wonContacts.has(c.id),
       createdAt: c.created_at, lastContactAt: o.last_contact_at ?? null, openLeads: Number(o.open_leads ?? 0), kycStatus: o.kyc_status ?? null,
       value: m?.contractValue ?? 0, paid: m?.paid ?? 0, units: m?.units ?? 0, reservations: m?.reservations ?? 0,
     };
