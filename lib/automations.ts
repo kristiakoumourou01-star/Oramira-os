@@ -441,6 +441,9 @@ async function runSpeedToLead(svc: Svc): Promise<RunResult> {
   return { processed: escalated + reassigned, summary: escalated + reassigned ? `${escalated} ειδοποίηση(εις), ${reassigned} επαναδιανομή(ές)` : 'Όλα τα νέα leads απαντήθηκαν εγκαίρως', details: { escalated, reassigned } };
 }
 
+/** Ετικέτα επαφής που σταματά όλα τα αυτόματα μηνύματα προς αυτήν. */
+export const NO_AUTO_TAG = 'Χωρίς αυτόματα';
+
 // ── Follow-up sequence ──────────────────────────────────────────────────────
 
 /**
@@ -465,6 +468,8 @@ async function runSalesCadence(svc: Svc): Promise<RunResult> {
     const start = l.entered_at ?? l.created_at;
     const ageH = (now - new Date(start).getTime()) / (60 * 60 * 1000);
     const c = l.contacts;
+    // Επαφές με την ετικέτα «Χωρίς αυτόματα» δεν λαμβάνουν αυτόματα μηνύματα.
+    if (((c?.tags ?? []) as string[]).includes(NO_AUTO_TAG)) continue;
     const { count: replies } = await svc.from('contact_communications').select('id', { count: 'exact', head: true })
       .eq('contact_id', l.contact_id).eq('direction', 'inbound').gte('occurred_at', start);
     const replied = (replies ?? 0) > 0;
@@ -674,7 +679,7 @@ async function runDeadLeadReactivation(svc: Svc): Promise<RunResult> {
   const cutoff = new Date(Date.now() - 30 * DAY).toISOString();
   const { data: leads } = await svc
     .from('leads')
-    .select('id, contact_id, assigned_to, last_contacted_at, created_at, contacts(full_name, email, phone, buyer_type, preferred_language), projects:preferred_project_id(name)')
+    .select('id, contact_id, assigned_to, last_contacted_at, created_at, contacts(full_name, email, phone, buyer_type, preferred_language, tags), projects:preferred_project_id(name)')
     .not('status', 'in', '("won","lost","reactivation","reserved")');
 
   let processed = 0;
@@ -682,6 +687,7 @@ async function runDeadLeadReactivation(svc: Svc): Promise<RunResult> {
     const last = l.last_contacted_at ?? l.created_at;
     if (!last || last > cutoff) continue; // still warm
     const c = (l as any).contacts;
+    if (((c?.tags ?? []) as string[]).includes(NO_AUTO_TAG)) continue;
     const audience = templateAudience(c?.buyer_type, c?.preferred_language);
     const vars = { name: c?.full_name ?? 'there', project: (l as any).projects?.name ?? 'Oramira', agent: 'the Oramira team' };
     await sendTemplate({ contactId: l.contact_id, leadId: l.id, channel: 'whatsapp', templateKey: 'reactivation', to: c?.phone ?? null, vars, audience });
