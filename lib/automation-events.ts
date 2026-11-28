@@ -31,7 +31,7 @@ async function leadContext(leadId: string) {
     name: c?.full_name ?? 'there',
     email: c?.email ?? null,
     phone: c?.phone ?? null,
-    audience: templateAudience(c?.buyer_type, c?.preferred_language),
+    audience: c?.preferred_language || c?.buyer_type ? templateAudience(c?.buyer_type, c?.preferred_language) : audienceFor(null, null, c?.phone, c?.full_name),
     project: (data as any).projects?.name ?? 'Oramira',
     agent: (data as any).owner?.full_name ?? 'the Oramira team',
   };
@@ -50,11 +50,18 @@ export async function onNewLead(leadId: string) {
     const ctx = await leadContext(leadId);
     if (!ctx) return;
     const c = (lang as any)?.contacts;
-    const audience = audienceFor(c?.preferred_language, c?.buyer_type);
+    const audience = audienceFor(c?.preferred_language, c?.buyer_type, ctx.phone, ctx.name);
     const vars = { name: ctx.name, project: ctx.project, agent: ctx.agent };
     if (cfg.welcome.enabled) {
       if (cfg.welcome.whatsapp && ctx.phone) await sendTemplate({ contactId: ctx.contactId, leadId, channel: 'whatsapp', templateKey: 'first_contact', to: ctx.phone, vars, audience });
       if (cfg.welcome.email && ctx.email) await sendTemplate({ contactId: ctx.contactId, leadId, channel: 'email', templateKey: 'first_contact', to: ctx.email, vars, audience });
+    }
+    if (!ctx.ownerId) {
+      // Χωρίς υπεύθυνο: ειδοποίηση σε όλη την ομάδα πωλήσεων — όποιος το πάρει πρώτος (στόχος: 10 λεπτά).
+      const { data: team } = await s.from('profiles').select('id').in('role', ['admin', 'sales', 'management']).eq('is_active', true);
+      for (const u of (team ?? []) as any[]) {
+        await notifyUser({ userId: u.id, title: '🔥 Νέο lead χωρίς υπεύθυνο', body: `${ctx.name} μόλις ήρθε. Αναλάβετε το και καλέστε μέσα σε 10 λεπτά.`, link: '/sales/new', event: 'new_lead' });
+      }
     }
     if (ctx.ownerId) {
       await notifyUser({ userId: ctx.ownerId, title: '🔥 Νέο lead — απαντήστε τώρα', body: `${ctx.name} μόλις ήρθε. Στόχος: απάντηση μέσα σε ${cfg.unanswered.minutes} λεπτά.`, link: `/crm/leads/${leadId}`, event: 'new_lead' });

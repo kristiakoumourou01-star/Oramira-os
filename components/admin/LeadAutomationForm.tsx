@@ -207,10 +207,10 @@ export function LeadAutomationForm({ initial, canEdit, team, part = 'settings', 
                 onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, afterHours: Number(e.target.value) } : x)))} />
               <span>ώρες</span>
               <select className="input w-auto py-1" disabled={!canEdit} value={s.action}
-                onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, action: e.target.value as SeqAction, templateKey: e.target.value === 'call_task' ? '' : x.templateKey || 'follow_up' } : x)))}>
+                onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, action: e.target.value as SeqAction, templateKey: e.target.value === 'call_task' || e.target.value === 'retarget' ? '' : x.templateKey || 'follow_up' } : x)))}>
                 {(Object.keys(ACTION_EL) as SeqAction[]).map((a) => <option key={a} value={a}>{ACTION_EL[a]}</option>)}
               </select>
-              {s.action !== 'call_task' && (
+              {s.action !== 'call_task' && s.action !== 'retarget' && (
                 <select className="input w-auto py-1" disabled={!canEdit} value={s.templateKey} onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, templateKey: e.target.value } : x)))}>
                   {SEQUENCE_TEMPLATES.map((k) => <option key={k} value={k}>{TEMPLATE_EL[k]}</option>)}
                 </select>
