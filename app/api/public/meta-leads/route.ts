@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { intakeMetaLead } from '@/lib/meta-leads';
+import { intakeMetaLead, fixMetaLeadTime } from '@/lib/meta-leads';
 
 /**
  * Leads από τις φόρμες των διαφημίσεων Facebook / Instagram, μέσω Make
@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
   for (const item of items) {
     // Έλεγχος σύνδεσης (κενό δείγμα από το Make): OK χωρίς lead.
     if (!item || Object.keys(item).length === 0) { results.push({ ok: true, test: true }); continue; }
-    try { results.push(await intakeMetaLead(item)); } catch (err: any) { console.error('meta-leads intake', err); results.push({ ok: false, error: 'intake failed' }); }
+    try { results.push(request.nextUrl.searchParams.get('dates') === '1' ? await fixMetaLeadTime(item) : await intakeMetaLead(item)); } catch (err: any) { console.error('meta-leads intake', err); results.push({ ok: false, error: 'intake failed' }); }
   }
   const failed = results.filter((r: any) => !r.ok && !r.test);
   return NextResponse.json({ ok: failed.length === 0, results }, { status: failed.length && failed.length === results.length ? 400 : 200 });
