@@ -15,7 +15,7 @@ import { mergeReservations, type ReservationSettings } from '@/lib/pricing-share
 import { lateBy, mergePipelines, pipelineOf, stageIndex } from '@/lib/pipeline-shared';
 import { runMarketingAutomations } from '@/lib/marketing-automations';
 import { langOf } from '@/lib/message-format-shared';
-import { audienceFor, digestText, dueSteps, localParts, mergeLeadAutomation, type DigestCounts, type LeadAutomationSettings } from '@/lib/lead-automation-shared';
+import { audienceFor, digestText, dueSteps, localParts, nextCallWindow, mergeLeadAutomation, type DigestCounts, type LeadAutomationSettings } from '@/lib/lead-automation-shared';
 
 /**
  * Oramira OS — Automation Center engine.
@@ -455,16 +455,18 @@ async function runSalesCadence(svc: Svc): Promise<RunResult> {
   const horizon = Math.max(...cfg.steps.map((s) => s.afterHours)) + 48;
   const { data: leads } = await svc
     .from('leads')
-    .select('id, status, created_at, assigned_to, contact_id, first_response_at, contacts(full_name, email, phone, buyer_type, preferred_language, marketing_opt_in), owner:assigned_to(full_name), projects:preferred_project_id(name)')
+    .select('id, status, created_at, entered_at, assigned_to, contact_id, first_response_at, contacts(full_name, email, phone, buyer_type, preferred_language, marketing_opt_in, tags), owner:assigned_to(full_name), projects:preferred_project_id(name)')
     .in('status', ['new', 'contacted'])
-    .gte('created_at', new Date(now - horizon * 60 * 60 * 1000).toISOString());
+    .gte('entered_at', new Date(now - horizon * 60 * 60 * 1000).toISOString());
 
   let processed = 0; let stopped = 0;
   for (const l of (leads ?? []) as any[]) {
-    const ageH = (now - new Date(l.created_at).getTime()) / (60 * 60 * 1000);
+    // Η σειρά μετρά από τη στιγμή που μπήκε το lead στο CRM (όχι από την ώρα της φόρμας).
+    const start = l.entered_at ?? l.created_at;
+    const ageH = (now - new Date(start).getTime()) / (60 * 60 * 1000);
     const c = l.contacts;
     const { count: replies } = await svc.from('contact_communications').select('id', { count: 'exact', head: true })
-      .eq('contact_id', l.contact_id).eq('direction', 'inbound').gte('occurred_at', l.created_at);
+      .eq('contact_id', l.contact_id).eq('direction', 'inbound').gte('occurred_at', start);
     const replied = (replies ?? 0) > 0;
     const { data: sent } = await svc.from('contact_communications').select('template_key').eq('lead_id', l.id).not('template_key', 'is', null);
     const { data: tasks } = await svc.from('follow_up_tasks').select('note').eq('lead_id', l.id).like('note', '%follow-up%');
@@ -473,15 +475,26 @@ async function runSalesCadence(svc: Svc): Promise<RunResult> {
       const m = /@(\d+)h/.exec(t.note ?? ''); if (m) done.add(`call@${m[1]}`);
       if (t.note === 'Cadence: phone follow-up') done.add('call@48');
     }
+    for (const tag of (c?.tags ?? []) as string[]) if (tag === 'Retargeting') for (const st of cfg.steps) if (st.action === 'retarget') done.add(`retarget@${st.afterHours}`);
     const due = dueSteps(cfg.steps, ageH, done, replied, cfg.stopOnReply);
     if (replied && cfg.stopOnReply) { stopped += 1; continue; }
-    const audience = audienceFor(c?.preferred_language, c?.buyer_type);
-    const vars = { name: c?.full_name ?? 'there', project: l.projects?.name ?? 'Oramira', agent: l.owner?.full_name ?? 'the Oramira team' };
+    const audience = audienceFor(c?.preferred_language, c?.buyer_type, c?.phone, c?.full_name);
+    const vars = { name: c?.full_name ?? 'there', project: l.projects?.name ?? 'Oramira', agent: l.owner?.full_name ?? 'Oramira' };
+    // Ένα μήνυμα ανά εκτέλεση: ποτέ δύο μηνύματα στον ίδιο πελάτη την ίδια στιγμή.
+    let messaged = false;
     for (const step of due) {
       if (step.action === 'call_task') {
-        await svc.from('follow_up_tasks').insert({ lead_id: l.id, contact_id: l.contact_id, assigned_to: l.assigned_to, due_at: new Date().toISOString(), note: `Τηλεφωνικό follow-up @${step.afterHours}h` });
+        // Στις καλύτερες ώρες κλήσης του κοινού (CIS / ντόπιοι), Δευτέρα–Παρασκευή.
+        const when = nextCallWindow(audience);
+        await svc.from('follow_up_tasks').insert({ lead_id: l.id, contact_id: l.contact_id, assigned_to: l.assigned_to, due_at: when.toISOString(), note: `Τηλεφωνικό follow-up @${step.afterHours}h — πρώτα WhatsApp, μετά κλήση` });
+        processed += 1;
+      } else if (step.action === 'retarget') {
+        const tags = Array.from(new Set([...((c?.tags ?? []) as string[]), 'Retargeting']));
+        await svc.from('contacts').update({ tags }).eq('id', l.contact_id);
         processed += 1;
       } else {
+        if (messaged) continue;
+        messaged = true;
         const to = step.action === 'email' ? c?.email : c?.phone;
         if (!to) continue;
         await sendTemplate({ contactId: l.contact_id, leadId: l.id, channel: step.action, templateKey: step.templateKey, to, vars, audience });

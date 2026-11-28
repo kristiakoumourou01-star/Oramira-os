@@ -25,7 +25,7 @@ export interface RoutingSettings {
   returningToPrevious: boolean;
 }
 
-export type SeqAction = 'whatsapp' | 'email' | 'call_task';
+export type SeqAction = 'whatsapp' | 'email' | 'call_task' | 'retarget';
 export interface SeqStep { afterHours: number; action: SeqAction; templateKey: string }
 
 export interface LeadAutomationSettings {
@@ -86,7 +86,7 @@ export const SEQUENCE_TEMPLATES = ['follow_up', 'nurture_intro', 'nurture_market
 export const TEMPLATE_EL: Record<string, string> = {
   follow_up: 'Follow-up', nurture_intro: 'Γνωριμία', nurture_market: 'Η αγορά', nurture_objections: 'Συχνές ανησυχίες', reactivation: 'Επανενεργοποίηση',
 };
-export const ACTION_EL: Record<SeqAction, string> = { whatsapp: 'WhatsApp', email: 'Email', call_task: 'Εργασία: τηλεφώνημα' };
+export const ACTION_EL: Record<SeqAction, string> = { whatsapp: 'WhatsApp', email: 'Email', call_task: 'Εργασία: τηλεφώνημα', retarget: 'Ετικέτα «Retargeting» (για διαφημίσεις)' };
 
 export const DEFAULT_LEAD_AUTOMATION: LeadAutomationSettings = {
   routing: { enabled: false, defaultTarget: 'round_robin', defaultAgent: null, rules: [], pool: [], skipOnLeave: true, returningToPrevious: true },
@@ -97,8 +97,9 @@ export const DEFAULT_LEAD_AUTOMATION: LeadAutomationSettings = {
     steps: [
       { afterHours: 24, action: 'whatsapp', templateKey: 'follow_up' },
       { afterHours: 48, action: 'call_task', templateKey: '' },
-      { afterHours: 72, action: 'email', templateKey: 'nurture_market' },
-      { afterHours: 168, action: 'email', templateKey: 'nurture_objections' },
+      { afterHours: 72, action: 'whatsapp', templateKey: 'nurture_market' },
+      { afterHours: 168, action: 'whatsapp', templateKey: 'nurture_objections' },
+      { afterHours: 170, action: 'retarget', templateKey: '' },
     ],
   },
   appointments: DEFAULT_APPOINTMENTS,
@@ -128,11 +129,11 @@ export function mergeLeadAutomation(x: any): LeadAutomationSettings {
   const dt = target(r.defaultTarget, D.routing.defaultTarget); const da = uuidOrNull(r.defaultAgent);
   const w = v.welcome ?? {}; const u = v.unanswered ?? {}; const s = v.sequence ?? {}; const g = v.digest ?? {};
   const steps: SeqStep[] = (Array.isArray(s.steps) ? s.steps : D.sequence.steps)
-    .filter((q: any) => q && ['whatsapp', 'email', 'call_task'].includes(q.action))
+    .filter((q: any) => q && ['whatsapp', 'email', 'call_task', 'retarget'].includes(q.action))
     .map((q: any) => ({
       afterHours: int(q.afterHours, 24, 1, 24 * 60),
       action: q.action as SeqAction,
-      templateKey: q.action === 'call_task' ? '' : (typeof q.templateKey === 'string' && /^[a-z0-9_]{2,40}$/.test(q.templateKey) ? q.templateKey : 'follow_up'),
+      templateKey: q.action === 'call_task' || q.action === 'retarget' ? '' : (typeof q.templateKey === 'string' && /^[a-z0-9_]{2,40}$/.test(q.templateKey) ? q.templateKey : 'follow_up'),
     }))
     .sort((a: SeqStep, b: SeqStep) => a.afterHours - b.afterHours)
     .slice(0, 12);
@@ -178,20 +179,54 @@ export function pickRoundRobin(pool: string[], lastAssigned: Record<string, stri
 
 /** Το πρότυπο που ταιριάζει στη γλώσσα του πελάτη: η ίδια η γλώσσα του (αν
  *  υπάρχει μετάφραση, αλλιώς πέφτει στα αγγλικά μέσα στο sendTemplate). */
-export function audienceFor(language?: string | null, buyerType?: string | null): string {
+export function audienceFor(language?: string | null, buyerType?: string | null, phone?: string | null, name?: string | null): string {
   const l = (language ?? '').toLowerCase().slice(0, 5);
   if (l && l !== 'other' && /^[a-z]{2}$/.test(l)) return l;
   if (buyerType === 'russian_cis') return 'ru';
   if (buyerType === 'local_cypriot') return 'el';
+  // Χωρίς δηλωμένη γλώσσα: από το όνομα (κυριλλικά / ελληνικά) ή τον κωδικό χώρας του τηλεφώνου.
+  if (/[\u0400-\u04FF]/.test(name ?? '')) return 'ru';
+  if (/[\u0370-\u03FF]/.test(name ?? '')) return 'el';
+  const p = (phone ?? '').replace(/[^\d+]/g, '').replace(/^00/, '+');
+  if (/^\+(7|375|380|374|994|995|996|998|992|993|373)/.test(p)) return 'ru';
+  if (/^\+(357|30)/.test(p) || /^(9[4-9]|2[2-6])\d{6}$/.test(p)) return 'el';
   return 'en';
+}
+
+/**
+ * Καλύτερες ώρες κλήσης (ώρα Κύπρου): CIS 11:00–13:00 ή 17:00–19:00,
+ * ντόπιοι 12:00–14:00 ή μετά τις 18:00, Δευτέρα–Παρασκευή. Επιστρέφει την
+ * αρχή του επόμενου παραθύρου (ή τώρα, αν είμαστε ήδη μέσα σε ένα).
+ */
+export function nextCallWindow(audience: string, now = new Date()): Date {
+  const wins = audience === 'ru' ? [[11, 13], [17, 19]] : audience === 'el' ? [[12, 14], [18, 20]] : [[10, 13], [17, 19]];
+  for (let d = 0; d < 8; d++) {
+    for (const [a, b] of wins) {
+      const t = new Date(now.getTime() + d * 86400000);
+      const { date } = localParts(t);
+      const dow = new Date(`${date}T12:00:00Z`).getUTCDay();
+      if (dow === 0 || dow === 6) continue;
+      const off = cyprusOffsetHours(t);
+      const start = new Date(`${date}T${String(a).padStart(2, '0')}:00:00Z`).getTime() - off * 3600000;
+      const end = new Date(`${date}T${String(b).padStart(2, '0')}:00:00Z`).getTime() - off * 3600000;
+      if (now.getTime() < end) return new Date(Math.max(start, now.getTime()));
+    }
+  }
+  return now;
+}
+function cyprusOffsetHours(d: Date): number {
+  const f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Nicosia', hour: '2-digit', hourCycle: 'h23' });
+  const h = Number(f.format(d)); let diff = h - d.getUTCHours(); if (diff < -12) diff += 24; if (diff > 12) diff -= 24;
+  return diff;
 }
 
 /** Βήματα της σειράς που πρέπει να γίνουν τώρα. */
 export function dueSteps(steps: SeqStep[], ageHours: number, done: Set<string>, replied: boolean, stopOnReply: boolean): SeqStep[] {
   if (replied && stopOnReply) return [];
-  return steps.filter((s) => ageHours >= s.afterHours && !done.has(stepKey(s)));
+  // Μόνο βήματα που «έπεσαν» τις τελευταίες 24 ώρες — ποτέ μαζεμένα παλιά βήματα μαζί.
+  return steps.filter((s) => ageHours >= s.afterHours && ageHours < s.afterHours + 24 && !done.has(stepKey(s)));
 }
-export const stepKey = (s: SeqStep) => (s.action === 'call_task' ? `call@${s.afterHours}` : s.templateKey);
+export const stepKey = (s: SeqStep) => (s.action === 'call_task' ? `call@${s.afterHours}` : s.action === 'retarget' ? `retarget@${s.afterHours}` : s.templateKey);
 
 /** Ώρα Κύπρου (για τη σύνοψη: στέλνεται μία φορά, στην ώρα που ορίσατε). */
 export function localParts(d: Date, tz = 'Europe/Nicosia'): { hour: number; date: string } {
