@@ -114,7 +114,7 @@ export function ContactsHub({ rows: allRows, staff, groupDefs = [], initialRole 
   const allOnPage = page.length > 0 && page.every((r) => sel.has(r.id));
   const campaignHref = (q: Record<string, string>) => `/marketing?tab=campaigns&${new URLSearchParams(q).toString()}`;
 
-  const newThisMonth = rows.filter((r) => Date.parse(r.createdAt) >= new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime()).length;
+  const newThisMonth = rows.filter((r) => r.status !== 'archived' && Date.parse(r.createdAt) >= new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime()).length;
   // Ίδιος υπολογισμός με την καρτέλα Leads: από όσους ήρθαν ως lead, πόσοι έγιναν αγοραστές.
   const leadRows = allRows.filter((r) => r.roles.includes('lead') || !!r.lead);
   const leadCount = leadRows.length;

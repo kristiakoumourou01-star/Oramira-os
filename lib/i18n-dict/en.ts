@@ -5591,4 +5591,5 @@ export const EN: Record<string, string> = {
 "Στάδιο έργου": "Project stage",
 "Μέρα": "Day",
 "Ώρα (προαιρετικά)": "Time (optional)",
+"Τα email φεύγουν από τον λογαριασμό Gmail / Google Workspace της εταιρείας, με αυτό το όνομα· οι απαντήσεις έρχονται σε αυτή τη διεύθυνση.": "Emails go out from the company's Gmail / Google Workspace account with this name; replies come to this address.",
 };
