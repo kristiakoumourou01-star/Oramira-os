@@ -5595,4 +5595,5 @@ export const EN: Record<string, string> = {
 "Ετικέτα «Retargeting» (για διαφημίσεις)": "“Retargeting” tag (for ads)",
 "🔥 Νέο lead χωρίς υπεύθυνο": "🔥 New lead without an owner",
 "Δείτε την εφαρμογή όπως τη βλέπει": "See the app as they see it",
+"Θέμα, μέγεθος γραμμάτων και γλώσσα — μόνο για εσάς.": "Theme, text size and language — just for you.",
 };
