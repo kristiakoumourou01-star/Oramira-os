@@ -20,7 +20,7 @@ function svc() {
 async function leadContext(leadId: string) {
   const { data } = await svc()
     .from('leads')
-    .select('contact_id, assigned_to, contacts(full_name, email, phone, buyer_type, preferred_language), projects:preferred_project_id(name), owner:assigned_to(full_name)')
+    .select('contact_id, assigned_to, contacts(full_name, email, phone, buyer_type, preferred_language, tags), projects:preferred_project_id(name), owner:assigned_to(full_name)')
     .eq('id', leadId)
     .maybeSingle();
   if (!data) return null;
@@ -28,6 +28,7 @@ async function leadContext(leadId: string) {
   return {
     contactId: data.contact_id,
     ownerId: data.assigned_to as string | null,
+    noAuto: ((c?.tags ?? []) as string[]).includes('Χωρίς αυτόματα'),
     name: c?.full_name ?? 'there',
     email: c?.email ?? null,
     phone: c?.phone ?? null,
@@ -52,7 +53,7 @@ export async function onNewLead(leadId: string) {
     const c = (lang as any)?.contacts;
     const audience = audienceFor(c?.preferred_language, c?.buyer_type, ctx.phone, ctx.name);
     const vars = { name: ctx.name, project: ctx.project, agent: ctx.agent };
-    if (cfg.welcome.enabled) {
+    if (cfg.welcome.enabled && !ctx.noAuto) {
       if (cfg.welcome.whatsapp && ctx.phone) await sendTemplate({ contactId: ctx.contactId, leadId, channel: 'whatsapp', templateKey: 'first_contact', to: ctx.phone, vars, audience });
       if (cfg.welcome.email && ctx.email) await sendTemplate({ contactId: ctx.contactId, leadId, channel: 'email', templateKey: 'first_contact', to: ctx.email, vars, audience });
     }
