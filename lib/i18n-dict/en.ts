@@ -5651,4 +5651,8 @@ export const EN: Record<string, string> = {
 "Απαλό από το κύριο χρώμα": "Soft, from the main colour",
 "Από το δεύτερο χρώμα": "From the second colour",
 "Ανάλογα με το στάδιο": "Depends on the stage",
+"Δοκιμή email:": "Test email:",
+"Email δοκιμής": "Test email",
+"Αποστολή δοκιμής": "Send test",
+"Στάλθηκαν {} email δοκιμής": "Sent {} test emails",
 };

@@ -148,3 +148,29 @@ export async function sendTemplate(args: {
     templateKey: args.templateKey,
   });
 }
+
+/**
+ * Δοκιμή: στέλνει τα email της σειράς leads (καλωσόρισμα + 3η/7η μέρα ανά στάδιο)
+ * σε μια διεύθυνση, όπως ακριβώς θα τα λάμβανε ο πελάτης (με την υπογραφή).
+ * Δεν καταγράφεται σε κανέναν πελάτη.
+ */
+export async function sendLeadEmailTests(to: string, lang: 'el' | 'en' | 'ru', vars: Record<string, string>): Promise<{ sent: number; failed: number; skipped: number }> {
+  const supabase = createSupabaseServiceRoleClient();
+  const keys = ['first_contact', 'nurture_market', 'nurture_objections', 'stage_interest_d3', 'stage_interest_d7', 'stage_viewing_d3', 'stage_viewing_d7', 'stage_offer_d3', 'stage_offer_d7', 'stage_reserved_d3', 'stage_reserved_d7'];
+  const { data } = await supabase.from('message_templates').select('key, subject, body, audience, is_active').eq('channel', 'email').in('key', keys).in('audience', [lang, 'en']);
+  const sig = await getSignatureInfo();
+  const { email: from } = await defaultSenderNames();
+  const adapter = getChannelAdapter('email');
+  let sent = 0; let failed = 0; let skipped = 0;
+  for (const k of keys) {
+    const rows = ((data ?? []) as any[]).filter((r) => r.key === k && r.is_active);
+    const tpl = rows.find((r) => r.audience === lang) ?? rows.find((r) => r.audience === 'en');
+    if (!tpl) { skipped += 1; continue; }
+    const subject = `[TEST] ${renderTemplate(tpl.subject ?? '', vars)}`;
+    const body = withSignature(renderTemplate(tpl.body ?? '', vars), 'email', sig, { lang: lang === 'el' ? 'el' : 'en' });
+    const res = await adapter.send(to, { subject, body, from: from || null });
+    if (res.provider === 'log') { skipped += 1; continue; }
+    if (res.status === 'failed') failed += 1; else sent += 1;
+  }
+  return { sent, failed, skipped };
+}
