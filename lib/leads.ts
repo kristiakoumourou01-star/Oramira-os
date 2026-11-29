@@ -3,6 +3,7 @@ import { getCurrentProfile } from '@/lib/auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { computePriority } from '@/lib/priority';
 import { selectResilient } from '@/lib/db-resilient';
+import { adSource } from '@/lib/leads-shared';
 import type { LeadListItem } from '@/lib/leads-shared';
 
 /**
@@ -109,7 +110,7 @@ export const getEnrichedLeads = cache(async function getEnrichedLeads(): Promise
       lost_reason: (l as any).lost_reason ?? null,
       is_returning: !!(l as any).is_returning,
       // Από ποια διαφήμιση ήρθε (Facebook / Instagram), αν υπάρχει.
-      ad_name: (/(?:^|\n)Διαφήμιση: ([^\n]+)/.exec((l as any).message ?? '')?.[1] ?? null),
+      ad_name: (() => { const a = adSource((l as any).message); return a ? [a.group, a.ad].filter(Boolean).join(' · ') : null; })(),
       title: (l as any).title ?? null,
       value: (l as any).value != null ? Number((l as any).value) : null,
       currency: (l as any).currency ?? 'EUR',
