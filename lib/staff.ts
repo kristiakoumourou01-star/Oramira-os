@@ -1,5 +1,5 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { EMPTY_HR, type EmployeeDoc, type EmployeeHr } from '@/lib/staff-shared';
+import { EMPTY_HR, type EmployeeDoc, type EmployeeHr, type StaffStats } from '@/lib/staff-shared';
 import { INTERNAL_ROLES } from '@/lib/permissions';
 import { getCurrentProfile } from '@/lib/auth';
 import type { RolePerson } from '@/lib/roles-shared';
@@ -80,4 +80,36 @@ export async function loadRolePeople(): Promise<{ people: RolePerson[]; counts: 
     if (p.is_active !== false) people.push({ id: p.id, name: p.full_name ?? '—', choice, self: p.id === me?.id });
   }
   return { people, counts, migrationMissing: !!cr.error };
+}
+
+/** Αριθμοί για τις κάρτες της ομάδας. Δεν σπάει ποτέ: ό,τι λείπει μετρά 0. */
+export async function loadStaffStats(ids: string[]): Promise<Map<string, StaffStats>> {
+  const out = new Map<string, StaffStats>();
+  if (!ids.length) return out;
+  for (const id of ids) out.set(id, { openLeads: 0, upcomingViewings: 0, wonMonth: 0, dueFollowUps: 0, nextViewing: null, nextLeave: null });
+  const db = await createSupabaseServerClient();
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  const today = nowIso.slice(0, 10);
+  const safe = async (p: PromiseLike<{ data: any }>) => { try { return ((await p).data ?? []) as any[]; } catch { return []; } };
+  const [leads, views, fus, leave] = await Promise.all([
+    safe((db as any).from('leads').select('assigned_to, status, updated_at').in('assigned_to', ids).limit(20000)),
+    safe((db as any).from('viewings').select('agent_id, scheduled_at, status').in('agent_id', ids).gte('scheduled_at', nowIso).order('scheduled_at').limit(5000)),
+    safe((db as any).from('follow_up_tasks').select('assigned_to').in('assigned_to', ids).eq('is_done', false).lte('due_at', nowIso).limit(20000)),
+    safe((db as any).from('leave_requests').select('profile_id, start_date, end_date').in('profile_id', ids).eq('status', 'approved').gte('end_date', today).order('start_date').limit(2000)),
+  ]);
+  const CLOSED = ['won', 'lost', 'nurture', 'retargeting', 'reactivation'];
+  for (const l of leads) {
+    const s = out.get(l.assigned_to); if (!s) continue;
+    if (!CLOSED.includes(l.status)) s.openLeads += 1;
+    if (l.status === 'won' && l.updated_at >= monthStart) s.wonMonth += 1;
+  }
+  for (const v of views) {
+    const s = out.get(v.agent_id); if (!s || ['cancelled', 'canceled', 'no_show'].includes(v.status)) continue;
+    s.upcomingViewings += 1; if (!s.nextViewing) s.nextViewing = v.scheduled_at;
+  }
+  for (const f of fus) { const s = out.get(f.assigned_to); if (s) s.dueFollowUps += 1; }
+  for (const r of leave) { const s = out.get(r.profile_id); if (s && !s.nextLeave) s.nextLeave = { start: r.start_date, end: r.end_date }; }
+  return out;
 }

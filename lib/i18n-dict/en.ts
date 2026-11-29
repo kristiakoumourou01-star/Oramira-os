@@ -5630,4 +5630,12 @@ export const EN: Record<string, string> = {
 "Διαγράφηκαν {}.": "{} deleted.",
 "Δεν διαγράφηκαν {}.": "{} could not be deleted.",
 "Νέο ακίνητο / μονάδα": "New property / unit",
+"Φωτεινό": "Light",
+"επερχόμενες προβολές": "upcoming viewings",
+"Προβολή ραντεβού": "View appointments",
+"Ανοιχτά leads": "Open leads",
+"Κλεισίματα μήνα": "Closed this month",
+"Εκκρεμή follow-ups": "Due follow-ups",
+"Καμία επερχόμενη προβολή": "No upcoming viewing",
+"Καμία επερχόμενη άδεια": "No upcoming days off",
 };

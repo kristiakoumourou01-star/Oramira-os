@@ -6,7 +6,7 @@ import { UsersAdmin, type AdminUser, type AdminInvite } from '@/components/admin
 import { StaffTabs } from '@/components/admin/StaffTabs';
 import { LeaveManager } from '@/components/hr/LeaveManager';
 import { effectiveCan } from '@/lib/permissions';
-import { loadEmployeeHr, loadStaffCounts } from '@/lib/staff';
+import { loadEmployeeHr, loadStaffCounts, loadStaffStats } from '@/lib/staff';
 import Link from 'next/link';
 import { EMPTY_HR } from '@/lib/staff-shared';
 
@@ -37,7 +37,7 @@ export default async function UsersSettingsPage({ searchParams }: { searchParams
     const { data } = await supabase.from('profiles').select('id, custom_role').in('id', ids);
     for (const row of (data ?? []) as any[]) if (row.custom_role) customRoles.set(row.id, row.custom_role);
   }
-  const [{ roles, departments }, hrMap] = await Promise.all([getOrgSettingsRaw(), tab === 'employees' ? loadEmployeeHr(ids) : Promise.resolve(new Map())]);
+  const [{ roles, departments }, hrMap, statsMap] = await Promise.all([getOrgSettingsRaw(), tab === 'employees' ? loadEmployeeHr(ids) : Promise.resolve(new Map()), tab === 'employees' ? loadStaffStats(ids) : Promise.resolve(new Map())]);
   const emails = new Map<string, string>();
   try {
     const service = createSupabaseServiceRoleClient();
@@ -57,6 +57,7 @@ export default async function UsersSettingsPage({ searchParams }: { searchParams
       moduleAccess: Array.isArray(e?.module_access) ? e!.module_access : [],
       customRole: customRoles.get(u.id) ?? null,
       hr: hrMap.get(u.id) ?? EMPTY_HR,
+      stats: statsMap.get(u.id),
     };
   };
 
