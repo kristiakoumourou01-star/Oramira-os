@@ -155,7 +155,7 @@ export async function sendTemplate(args: {
  * σε μια διεύθυνση, όπως ακριβώς θα τα λάμβανε ο πελάτης (με την υπογραφή).
  * Δεν καταγράφεται σε κανέναν πελάτη.
  */
-export async function sendLeadEmailTests(to: string, lang: 'el' | 'en' | 'ru', vars: Record<string, string>): Promise<{ sent: number; failed: number; skipped: number }> {
+export async function sendLeadEmailTests(to: string, lang: 'el' | 'en' | 'ru', vars: Record<string, string>, only?: string): Promise<{ sent: number; failed: number; skipped: number }> {
   const supabase = createSupabaseServiceRoleClient();
   const keys = ['first_contact', 'nurture_market', 'nurture_objections', 'stage_interest_d3', 'stage_interest_d7', 'stage_viewing_d3', 'stage_viewing_d7', 'stage_offer_d3', 'stage_offer_d7', 'stage_reserved_d3', 'stage_reserved_d7'];
   // Στον τίτλο της δοκιμής: πότε και σε ποιο στάδιο φεύγει το κάθε email.
@@ -170,6 +170,7 @@ export async function sendLeadEmailTests(to: string, lang: 'el' | 'en' | 'ru', v
   const adapter = getChannelAdapter('email');
   let sent = 0; let failed = 0; let skipped = 0;
   for (const k of keys) {
+    if (only && k !== only) continue;
     const rows = ((data ?? []) as any[]).filter((r) => r.key === k && r.is_active);
     const tpl = rows.find((r) => r.audience === lang) ?? rows.find((r) => r.audience === 'en');
     if (!tpl) { skipped += 1; continue; }

@@ -5661,4 +5661,9 @@ export const EN: Record<string, string> = {
 "Ειδοποιήσεις στο κινητό": "Mobile push notifications",
 "Μηνύματα που φεύγουν μόνα τους": "Messages that send themselves",
 "Αποτελέσματα καμπανιών": "Campaign results",
+"Ποιο email": "Which email",
+"Καλωσόρισμα": "Welcome",
+"3η μέρα": "Day 3",
+"7η μέρα": "Day 7",
+"Όλα (11)": "All (11)",
 };

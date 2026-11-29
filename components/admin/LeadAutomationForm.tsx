@@ -314,6 +314,7 @@ export function LeadAutomationForm({ initial, canEdit, team, part = 'settings', 
 function EmailTest() {
   const [to, setTo] = useState('info@oramiraltd.com');
   const [lang, setLang] = useState<'el' | 'en' | 'ru'>('el');
+  const [which, setWhich] = useState('first_contact');
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   return (
@@ -321,8 +322,9 @@ function EmailTest() {
       <span className="text-charcoal-600">Δοκιμή email:</span>
       <input className="input h-8 w-[220px] py-1 text-sm" type="email" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Email δοκιμής" />
       <select className="input h-8 w-[90px] py-1 text-sm" value={lang} onChange={(e) => setLang(e.target.value as any)} aria-label="Γλώσσα"><option value="el">EL</option><option value="en">EN</option><option value="ru">RU</option></select>
+      <select className="input h-8 w-[190px] py-1 text-sm" value={which} onChange={(e) => setWhich(e.target.value)} aria-label="Ποιο email"><option value="first_contact">Καλωσόρισμα</option><option value="nurture_market">3η μέρα</option><option value="nurture_objections">7η μέρα</option><option value="">Όλα (11)</option></select>
       <button type="button" disabled={pending} className="btn-secondary h-8 py-1 text-sm" onClick={() => start(async () => {
-        const r = await testLeadEmails(to, lang);
+        const r = await testLeadEmails(to, lang, which || undefined);
         setMsg(r.ok ? { ok: true, text: `Στάλθηκαν ${r.sent} email δοκιμής${r.failed ? ` · ${r.failed} απέτυχαν` : ''}.` } : { ok: false, text: r.error });
       })}>{pending ? 'Αποστολή…' : 'Αποστολή δοκιμής'}</button>
       {msg && <span className={msg.ok ? 'text-forest' : 'text-signal-danger'}>{msg.text}</span>}
