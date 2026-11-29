@@ -184,7 +184,7 @@ export function EmployeeVerification() {
         <div className="flex-1 overflow-y-auto px-6 py-5">
           {done ? (
             <div className="py-8 text-center">
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-forest/10 text-forest"><Check size={22} /></div>
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full icon-tile"><Check size={22} /></div>
               <p className="text-sm text-charcoal">{result?.emailSent ? <>Invite emailed to <strong>{s.email}</strong>.</> : <>The invite was created, but <strong>no email was sent</strong> (email sending is not set up yet). Send the activation link below to <strong>{s.fullName || s.email}</strong> yourself.</>} The full verification profile activates when they accept.</p>
               {result?.link && (
                 <div className="mx-auto mt-4 max-w-md space-y-2 text-left">

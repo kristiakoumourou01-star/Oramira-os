@@ -5642,4 +5642,12 @@ export const EN: Record<string, string> = {
 "Αποθήκευση αλλαγών…": "Saving changes…",
 "Όνομα στα αγγλικά": "Name in English",
 "Όνομα στα αγγλικά (όταν η εφαρμογή είναι στα αγγλικά)": "Name in English (shown when the app is in English)",
+"Το δεύτερο χρώμα ταιριάζει αυτόματα με το κύριο": "The second colour matches the main colour automatically",
+"Ταιριαστά με το κύριο:": "Matching the main colour:",
+"Έτσι φαίνονται:": "This is how they look:",
+"Επιλεγμένο": "Selected",
+"Ετικέτα": "Label",
+"Φωτεινή εκδοχή του κύριου": "Bright version of the main colour",
+"Απαλό από το κύριο χρώμα": "Soft, from the main colour",
+"Από το δεύτερο χρώμα": "From the second colour",
 };

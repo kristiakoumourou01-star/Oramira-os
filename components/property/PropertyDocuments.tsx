@@ -54,7 +54,7 @@ export function PropertyDocuments({ projectId, units, docs, canEdit }: { project
             <th>Έγγραφο</th><th>Ακίνητο</th><th>Κατηγορία</th><th>Σημειώσεις</th><th>Ανέβηκε</th><th className="text-right">Ενέργειες</th>
           </tr></thead>
           <tbody className="divide-y divide-stone-line/70 [&_td]:px-4 [&_td]:py-3 [&_td]:align-top">
-            {list.length === 0 && <tr><td colSpan={6} className="!py-12 text-center text-charcoal-600/70"><span className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-forest/10 text-forest"><FileText size={20} /></span>{docs.length ? 'Κανένα έγγραφο με αυτό το φίλτρο.' : 'Δεν υπάρχουν ακόμη έγγραφα. Πατήστε «Ανέβασμα εγγράφου».'}</td></tr>}
+            {list.length === 0 && <tr><td colSpan={6} className="!py-12 text-center text-charcoal-600/70"><span className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-2xl icon-tile"><FileText size={20} /></span>{docs.length ? 'Κανένα έγγραφο με αυτό το φίλτρο.' : 'Δεν υπάρχουν ακόμη έγγραφα. Πατήστε «Ανέβασμα εγγράφου».'}</td></tr>}
             {list.map((d) => (
               <tr key={d.id} className="hover:bg-forest/[0.025]">
                 <td>

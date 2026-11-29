@@ -124,6 +124,47 @@ const WHITE: [number, number, number] = [255, 255, 255];
 const BLACK: [number, number, number] = [0, 0, 0];
 
 const lighten = (hex: string, t: number, fb: string) => mix(hex, WHITE, t, fb);
+
+/* ---------------------------------------------------------- harmony (HSL) -- */
+
+function toHsl(hex: string): [number, number, number] {
+  const [r, g, b] = (parseHex(hex) ?? [31, 58, 48]).map((x) => x / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b); const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min; const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function fromHsl(h: number, s: number, l: number): string {
+  h = ((h % 360) + 360) % 360; s = Math.min(1, Math.max(0, s)); l = Math.min(1, Math.max(0, l));
+  const c = (1 - Math.abs(2 * l - 1)) * s; const x = c * (1 - Math.abs(((h / 60) % 2) - 1)); const m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return '#' + [r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+/**
+ * Η «φωτεινή» εκδοχή του κύριου χρώματος (όπως το μωβ του FitnessCRM): ίδια
+ * απόχρωση, πιο ζωντανή — για τα εικονίδια και τις απαλές αποχρώσεις, ώστε να
+ * «φωσφορίζουν» ακόμη κι όταν το κύριο χρώμα είναι σκούρο.
+ */
+export function glowOf(primary: string): string {
+  const [h, s, l] = toHsl(primary);
+  if (s < 0.08) return fromHsl(h, s, Math.min(0.5, Math.max(0.35, l))); // γκρι/μαύρο: μένει ουδέτερο
+  return fromHsl(h, Math.max(s, 0.55), Math.min(0.52, Math.max(0.42, l)));
+}
+
+/** Δεύτερο χρώμα που ταιριάζει αυτόματα με το κύριο (απαλή εκδοχή της ίδιας απόχρωσης). */
+export function autoSecondary(primary: string): string {
+  const [h, s] = toHsl(primary);
+  return fromHsl(h, Math.min(0.45, Math.max(0.18, s * 0.6)), 0.84);
+}
+
+/** Προτάσεις δεύτερου χρώματος που δένουν με το κύριο: ίδια απόχρωση, γειτονικές, συμπληρωματική, ουδέτερη. */
+export function matchingSecondaries(primary: string): string[] {
+  const [h, s] = toHsl(primary);
+  const sat = Math.min(0.5, Math.max(0.2, s * 0.65));
+  return [autoSecondary(primary), fromHsl(h + 30, sat, 0.82), fromHsl(h - 30, sat, 0.82), fromHsl(h + 180, sat * 0.8, 0.84), fromHsl(h, 0.12, 0.9)];
+}
 const darken = (hex: string, t: number, fb: string) => mix(hex, BLACK, t, fb);
 
 /* --------------------------------------------------------- css var build -- */
@@ -145,11 +186,16 @@ export function brandCssVars(b: Branding): string {
     '--c-champagne-50': lighten(b.colorPrimary, 0.9, d.colorPrimary),
     '--c-champagne-600': channels(b.colorPrimary, d.colorPrimary),
     '--c-olive': channels(b.colorPrimary, d.colorPrimary),
+    // Φωτεινή εκδοχή του κύριου: εικονίδια, απαλά φόντα, «λάμψη».
+    '--c-glow': channels(glowOf(b.colorPrimary), d.colorPrimary),
     '--c-sand': channels(b.colorSecondary, d.colorSecondary),
-    '--c-sand-100': lighten(b.colorSecondary, 0.4, d.colorSecondary),
+    // Απαλές επιφάνειες από το δεύτερο χρώμα (hover, μπάρες): πολύ ανοιχτές για να δένουν με όλα.
+    '--c-sand-100': lighten(b.colorSecondary, 0.72, d.colorSecondary),
     // Χρώμα κουτιών (Ρυθμίσεις → Εμφάνιση → Χρώμα κουτιών).
     '--c-box-sand': lighten(b.colorSecondary, 0.72, d.colorSecondary),
     '--c-box-cream': lighten(b.colorAccent, 0.45, d.colorAccent),
+    // Κουτιά με απαλή απόχρωση του κύριου χρώματος.
+    '--c-box-brand': lighten(glowOf(b.colorPrimary), 0.95, d.colorPrimary),
     '--c-sand-300': darken(b.colorSecondary, 0.12, d.colorSecondary),
     '--c-stone': channels(b.colorBackground, d.colorBackground),
     '--c-stone-200': darken(b.colorBackground, 0.04, d.colorBackground),

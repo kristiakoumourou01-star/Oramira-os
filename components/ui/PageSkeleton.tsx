@@ -18,13 +18,13 @@ export function PageSkeleton() {
       {/* KPI row */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-20 rounded-2xl bg-white shadow-[0_1px_2px_rgba(31,77,58,0.04),0_8px_20px_rgba(31,77,58,0.05)] ring-1 ring-stone-line/40" />
+          <div key={i} className="h-20 rounded-2xl bg-white shadow-[0_1px_2px_rgb(var(--c-forest)/0.04),0_8px_20px_rgb(var(--c-forest)/0.05)] ring-1 ring-stone-line/40" />
         ))}
       </div>
       {/* content blocks */}
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="h-72 rounded-2xl bg-white shadow-[0_1px_2px_rgba(31,77,58,0.04),0_8px_20px_rgba(31,77,58,0.05)] ring-1 ring-stone-line/40 lg:col-span-2" />
-        <div className="h-72 rounded-2xl bg-white shadow-[0_1px_2px_rgba(31,77,58,0.04),0_8px_20px_rgba(31,77,58,0.05)] ring-1 ring-stone-line/40" />
+        <div className="h-72 rounded-2xl bg-white shadow-[0_1px_2px_rgb(var(--c-forest)/0.04),0_8px_20px_rgb(var(--c-forest)/0.05)] ring-1 ring-stone-line/40 lg:col-span-2" />
+        <div className="h-72 rounded-2xl bg-white shadow-[0_1px_2px_rgb(var(--c-forest)/0.04),0_8px_20px_rgb(var(--c-forest)/0.05)] ring-1 ring-stone-line/40" />
       </div>
     </div>
   );

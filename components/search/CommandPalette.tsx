@@ -82,7 +82,7 @@ export function CommandPalette() {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center bg-charcoal/25 p-4 pt-[12vh] backdrop-blur-[2px]" onClick={() => setOpen(false)}>
-      <div className="ws-pop w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-[0_24px_70px_rgba(31,77,58,0.28)] ring-1 ring-forest/10" onClick={(e) => e.stopPropagation()}>
+      <div className="ws-pop w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-[0_24px_70px_rgb(var(--c-forest)/0.28)] ring-1 ring-forest/10" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2.5 border-b border-stone-line px-4">
           <Search size={16} className="shrink-0 text-forest/70" />
           <input ref={inputRef} value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }} onKeyDown={onListKey} placeholder="Search or jump to…" className="w-full bg-transparent py-3.5 text-[15px] text-charcoal placeholder:text-charcoal-600/40 focus:outline-none" />

@@ -48,7 +48,7 @@ export function NotificationsPanel({ notifications }: { notifications: Notificat
       </div>
       {visible.length === 0 ? (
         <div className="rounded-xl border border-dashed border-champagne/30 bg-champagne-50/40 p-5 text-center">
-          <span className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-full bg-champagne-50 text-champagne-600"><BellOff size={16} strokeWidth={1.8} /></span>
+          <span className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-full icon-tile"><BellOff size={16} strokeWidth={1.8} /></span>
           <p className="text-sm font-medium text-charcoal">You’re all caught up.</p>
           <p className="mt-1 text-xs text-charcoal-600/60">Alerts about leads, approvals, payments and maintenance will appear here as the system flags them.</p>
         </div>

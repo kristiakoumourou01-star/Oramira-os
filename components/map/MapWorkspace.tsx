@@ -42,6 +42,9 @@ const VIEWING_MIN = 45;
 
 interface Scored { unit: MapUnit; project: MapProject | null; match: MatchResult | null }
 
+/** Το κύριο χρώμα της εταιρείας (για τις πινέζες του χάρτη). */
+const brandHex = () => { try { const v = getComputedStyle(document.documentElement).getPropertyValue('--c-forest').trim(); return v ? `rgb(${v.split(/\s+/).join(',')})` : '#1F3A30'; } catch { return '#1F3A30'; } };
+
 export function MapWorkspace({ projects, unplaced, units, leads, fields, agents, me, canLeads, presetLead }: {
   projects: MapProject[];
   unplaced: { id: string; name: string; location: string | null }[];
@@ -149,9 +152,9 @@ export function MapWorkspace({ projects, unplaced, units, leads, fields, agents,
         const list = byProject.get(p.id) ?? [];
         if (!list.length && (lead || onlyAvailable)) continue;
         const best = lead ? list.reduce<MatchResult | null>((acc, s) => (!acc || (s.match?.score ?? 0) > acc.score ? s.match : acc), null) : null;
-        const color = best ? TIER_COLOR[best.tier] : list.length ? '#1F3A30' : '#9A968E';
+        const color = best ? TIER_COLOR[best.tier] : list.length ? brandHex() : '#9A968E';
         const marker = L.circleMarker([p.lat, p.lng], { radius: 9 + Math.min(8, list.length), color: '#fff', weight: 2, fillColor: color, fillOpacity: 0.9, dashArray: p.approx ? '3 3' : undefined });
-        const rows = list.slice(0, 6).map((s) => `<li><a href="/projects/${p.id}/units/${s.unit.id}" style="color:#1F3A30">Μονάδα ${esc(s.unit.unitNumber)}</a> · ${s.unit.price != null ? esc(formatCurrency(s.unit.price)) : '—'}${s.match ? ` · <b>${s.match.score}%</b>` : ''}</li>`).join('');
+        const rows = list.slice(0, 6).map((s) => `<li><a href="/projects/${p.id}/units/${s.unit.id}" style="color:${brandHex()}">Μονάδα ${esc(s.unit.unitNumber)}</a> · ${s.unit.price != null ? esc(formatCurrency(s.unit.price)) : '—'}${s.match ? ` · <b>${s.match.score}%</b>` : ''}</li>`).join('');
         marker.bindPopup(`<div style="min-width:190px"><b>${esc(p.name)}</b>${p.location ? `<br><span style="color:#777">${esc(p.location)}</span>` : ''}${p.approx ? '<br><i style="color:#a37b2c">Θέση κατά προσέγγιση</i>' : ''}<ul style="margin:6px 0 0;padding-left:16px">${rows || '<li>Καμία διαθέσιμη μονάδα</li>'}</ul>${list.length > 6 ? `<span style="color:#777">+${list.length - 6} ακόμη</span>` : ''}</div>`);
         marker.bindTooltip(`${p.name}${list.length ? ` · ${list.length}` : ''}${best ? ` · ${best.score}%` : ''}`);
         marker.addTo(layer);
@@ -160,7 +163,7 @@ export function MapWorkspace({ projects, unplaced, units, leads, fields, agents,
     } else if (stops) {
       const placed = stops.filter((s) => s.lat != null && s.lng != null);
       placed.forEach((s, i) => {
-        const icon = L.divIcon({ className: '', html: `<div style="background:#1F3A30;color:#fff;border:2px solid #fff;border-radius:999px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font:600 12px sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.3)">${i + 1}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
+        const icon = L.divIcon({ className: '', html: `<div style="background:${brandHex()};color:#fff;border:2px solid #fff;border-radius:999px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font:600 12px sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.3)">${i + 1}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
         L.marker([s.lat, s.lng], { icon }).bindPopup(`<b>${esc(formatTime(s.time))} · ${esc(s.contact)}</b><br>${esc([s.project, s.unit ? `Μονάδα ${s.unit}` : null].filter(Boolean).join(' · '))}`).addTo(layer);
         pts.push([s.lat!, s.lng!]);
       });

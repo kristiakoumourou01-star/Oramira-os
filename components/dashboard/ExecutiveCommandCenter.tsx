@@ -23,7 +23,7 @@ export function ExecutiveCommandCenter({ data }: { data: CommandCenter }) {
   );
 
   return (
-    <div className="relative mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 overflow-hidden rounded-2xl bg-gradient-to-r from-[#0C271C] via-[#173D2E] to-[#22523D] px-4 py-3 shadow-[0_8px_24px_rgba(31,77,58,0.16)]">
+    <div className="relative mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 overflow-hidden rounded-2xl bg-gradient-to-r from-[#0C271C] via-[#173D2E] to-[#22523D] px-4 py-3 shadow-[0_8px_24px_rgb(var(--c-forest)/0.16)]">
       <div className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-champagne/10 blur-3xl" />
       <div className="relative order-1 flex items-center gap-2 pr-2">
         <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-champagne ring-1 ring-white/15"><Command size={15} strokeWidth={1.95} /></span>

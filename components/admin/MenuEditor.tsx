@@ -183,7 +183,7 @@ export function MenuEditor({ layout, menu, canEdit }: { layout: LayoutSettings; 
                 className={`py-2 ${it.hidden ? 'opacity-55' : ''} ${overI === i && dragI !== i ? 'rounded-lg ring-2 ring-forest/30' : ''} ${dragI === i ? 'opacity-50' : ''}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={`px-1 text-charcoal-600/40 ${disabled ? '' : 'cursor-grab active:cursor-grabbing'}`} title={tx('Σύρετε για αλλαγή σειράς', 'Drag to reorder')}><GripVertical size={16} /></span>
-                  <span className="flex h-8 w-8 items-center justify-center rounded-md bg-forest/[0.06] text-forest"><Icon size={15} strokeWidth={1.75} /></span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-md icon-tile"><Icon size={15} strokeWidth={1.75} /></span>
                   <select className="input w-40 py-1 text-xs" disabled={disabled} value={it.icon} onChange={(e) => update(it.href, { icon: e.target.value })} aria-label={tx('Εικονίδιο', 'Icon')}>
                     {NAV_ICON_NAMES.filter((n) => NAV_ICONS[n]).map((n) => <option key={n} value={n}>{n}</option>)}
                   </select>

@@ -61,7 +61,7 @@ const SIDEBAR_STYLES: { v: SidebarStyle; label: string }[] = [
 ];
 const CORNERS: { v: Corners; label: string }[] = [{ v: 'square', label: 'Τετράγωνες' }, { v: 'soft', label: 'Απαλές' }, { v: 'round', label: 'Στρογγυλές' }];
 const BOXES: { v: BoxStyle; label: string }[] = [{ v: 'shadow', label: 'Σκιά' }, { v: 'outline', label: 'Περίγραμμα' }, { v: 'flat', label: 'Επίπεδα' }];
-const BOX_COLORS: { v: BoxColor; label: string; sw: string }[] = [{ v: 'white', label: 'Λευκό', sw: '#FFFFFF' }, { v: 'sand', label: 'Μπεζ (άμμος)', sw: 'rgb(var(--c-box-sand))' }, { v: 'cream', label: 'Κρεμ', sw: 'rgb(var(--c-box-cream))' }];
+const BOX_COLORS: { v: BoxColor; label: string; sw: string }[] = [{ v: 'white', label: 'Λευκό', sw: '#FFFFFF' }, { v: 'brand', label: 'Απαλό από το κύριο χρώμα', sw: 'rgb(var(--c-box-brand))' }, { v: 'sand', label: 'Από το δεύτερο χρώμα', sw: 'rgb(var(--c-box-sand))' }, { v: 'cream', label: 'Κρεμ', sw: 'rgb(var(--c-box-cream))' }];
 const LABELS: { v: LabelStyle; label: string }[] = [{ v: 'soft', label: 'Απαλές' }, { v: 'solid', label: 'Γεμάτες' }, { v: 'outline', label: 'Περίγραμμα' }];
 
 function Choice<T extends string>({ options, value, onChange, disabled }: { options: { v: T; label: string }[]; value: T; onChange: (v: T) => void; disabled?: boolean }) {

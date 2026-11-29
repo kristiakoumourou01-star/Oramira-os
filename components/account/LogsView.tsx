@@ -85,7 +85,7 @@ export function LogsView({ rows, showActor, lang }: { rows: LogRow[]; showActor:
             <th className="px-4 py-3">Ώρα</th>{showActor && <th className="px-4 py-3">Χρήστης</th>}<th className="px-4 py-3">Ενέργεια</th><th className="px-4 py-3">Λεπτομέρειες</th>
           </tr></thead>
           <tbody className="divide-y divide-stone-line/70">
-            {list.length === 0 && <tr><td colSpan={showActor ? 4 : 3} className="px-4 py-14 text-center text-charcoal-600/70"><span className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-forest/10 text-forest"><CalendarDays size={20} /></span>Δεν υπάρχει δραστηριότητα για εμφάνιση.</td></tr>}
+            {list.length === 0 && <tr><td colSpan={showActor ? 4 : 3} className="px-4 py-14 text-center text-charcoal-600/70"><span className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-2xl icon-tile"><CalendarDays size={20} /></span>Δεν υπάρχει δραστηριότητα για εμφάνιση.</td></tr>}
             {list.slice(0, 500).map((r) => (
               <tr key={r.id} className="transition-colors hover:bg-forest/[0.025]">
                 <td className="whitespace-nowrap px-4 py-2.5 tabular-nums text-charcoal-600">{fmt(r.at)}</td>
