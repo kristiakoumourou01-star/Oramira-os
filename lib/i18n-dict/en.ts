@@ -5614,4 +5614,10 @@ export const EN: Record<string, string> = {
 "Σε «Προβολή ως» δεν αλλάζουν οι προτιμήσεις του χρήστη.": "In “View as”, the user's preferences can't be changed.",
 "Συμπλήρωσε τη φόρμα": "Filled in the form",
 "Διαφήμιση": "Ad",
+"Αποθήκευση νέου κωδικού": "Save new password",
+"Έλεγχος συνδέσμου…": "Checking link…",
+"Ο σύνδεσμος έληξε ή έχει ήδη χρησιμοποιηθεί.": "The link has expired or was already used.",
+"Στείλτε νέο σύνδεσμο": "Send a new link",
+"Ο κωδικός άλλαξε.": "Your password has been changed.",
+"Επιβεβαίωση κωδικού": "Confirm password",
 };
