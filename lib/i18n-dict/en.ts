@@ -5638,4 +5638,6 @@ export const EN: Record<string, string> = {
 "Εκκρεμή follow-ups": "Due follow-ups",
 "Καμία επερχόμενη προβολή": "No upcoming viewing",
 "Καμία επερχόμενη άδεια": "No upcoming days off",
+"Αποθηκεύτηκε αυτόματα.": "Saved automatically.",
+"Αποθήκευση αλλαγών…": "Saving changes…",
 };
