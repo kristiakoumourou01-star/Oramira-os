@@ -152,7 +152,7 @@ export function ContactsHub({ rows: allRows, staff, groupDefs = [], initialRole 
         onConvert={(r) => start(async () => { const res = await bulkUpdateContacts([r.id], { addRole: 'buyer' }); setMsg(res.ok ? { ok: true, text: `Ο/Η «${r.name}» έγινε πελάτης (αγοραστής).` } : { ok: false, text: res.error }); router.refresh(); })} />}
 
       {view === 'customers' && (
-        <div className="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col self-stretch rounded-2xl border border-stone-line bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
           <div className="space-y-3 p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-2 text-[14px] text-charcoal-600">
@@ -322,18 +322,14 @@ function CustomersSide({ rows, groups, newThisMonth, onGroup, onUngrouped, expor
   const card = 'rounded-2xl border border-stone-line bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]';
   const chip = (on: boolean) => `rounded-full px-2.5 py-0.5 text-[12px] font-medium ${on ? 'bg-forest text-white' : 'bg-forest/[0.07] text-forest'}`;
   return (
-    <aside className="grid items-start gap-4 sm:grid-cols-2 2xl:block 2xl:space-y-4">
-      <div className="rounded-2xl bg-gradient-to-br from-forest to-forest-deep p-4 text-white shadow-[0_8px_24px_-12px_rgb(var(--c-forest)/0.6)]">
-        <span className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em]"><Sparkles size={11} /> Ενημέρωση πελατών</span>
-        <p className="mt-2 text-[16px] font-semibold leading-snug">Κάθε πελάτης ένα βήμα πιο κοντά στην αγορά.</p>
-        <p className="mt-1 text-[13px] text-white/80">Βάλτε τους πελάτες σε ομάδες, κάντε follow-up στα ανοιχτά leads και κρατήστε τα στοιχεία καθαρά για όλη την ομάδα.</p>
-        <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-white/70">Ζωντανές μετρήσεις</p>
-        <div className="mt-1.5 grid grid-cols-3 gap-2">
-          {[['Σύνολο', live.length, 'πελάτες'], ['Νέοι', newThisMonth, 'αυτόν τον μήνα'], ['Σε ομάδες', grouped, 'ανατεθειμένοι']].map(([k, v, n]) => (
-            <div key={String(k)} className="rounded-xl border border-white/20 bg-white/10 px-2 py-2 text-center"><p className="text-[10px] font-semibold uppercase text-white/70">{k}</p><p className="font-display text-xl">{v}</p><p className="text-[10px] text-white/70">{n}</p></div>
+    <aside className="grid items-start gap-4 sm:grid-cols-2 xl:block xl:space-y-4">
+      <div className="rounded-2xl border border-forest/20 bg-forest/[0.06] p-4 text-charcoal">
+        <div className="grid grid-cols-3 gap-2">
+          {[['Σύνολο', live.length, 'πελάτες'], ['Νέοι', newThisMonth, 'αυτόν τον μήνα'], ['Σε ομάδες', grouped, 'σε ομάδα']].map(([k, v, n]) => (
+            <div key={String(k)} className="rounded-xl border border-forest/15 bg-white/70 px-2 py-2 text-center"><p className="text-[10px] font-semibold uppercase text-charcoal-600">{k}</p><p className="font-display text-xl text-forest">{v}</p><p className="text-[10px] text-charcoal-600">{n}</p></div>
           ))}
         </div>
-        <button type="button" onClick={exportCsv} className="mt-3 w-full rounded-lg bg-white py-2 text-[13px] font-semibold text-forest hover:bg-white/90">Εξαγωγή πελατών (CSV)</button>
+        <button type="button" onClick={exportCsv} className="mt-3 w-full rounded-lg bg-forest py-2 text-[13px] font-semibold text-white hover:bg-forest/90">Εξαγωγή πελατών (CSV)</button>
       </div>
 
       <div className={card}>
@@ -351,25 +347,6 @@ function CustomersSide({ rows, groups, newThisMonth, onGroup, onUngrouped, expor
         </ol>
       </div>
 
-      <div className={card}><p className="text-[12px] font-semibold uppercase tracking-wide text-charcoal-600">Ομάδες σε χρήση</p><p className="font-display text-3xl text-charcoal">{inUse.length}</p><p className="text-[13px] text-charcoal-600">Ομάδες με τουλάχιστον έναν πελάτη. Οι άδειες ομάδες δεν βοηθούν την ομάδα πωλήσεων.</p></div>
-      <div className={card}><p className="text-[12px] font-semibold uppercase tracking-wide text-charcoal-600">Ποσοστό από pipeline</p><p className="font-display text-3xl text-charcoal">{fromPipeline}%</p><p className="text-[13px] text-charcoal-600">Πελάτες που ήρθαν από τις πηγές leads. Όσο μεγαλύτερο, τόσο καλύτερα δουλεύει το follow-up.</p></div>
-
-      <div className={card}>
-        <p className="mb-3 text-[16px] font-semibold text-charcoal">Προτεινόμενα επόμενα βήματα</p>
-        <div className="space-y-3">
-          <button type="button" onClick={onUngrouped} className="flex w-full items-center gap-3 rounded-xl border border-stone-line p-3 text-left transition hover:border-forest/40">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-forest/[0.09] text-forest"><ListChecks size={18} /></span>
-            <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold text-charcoal">Βάλτε σε ομάδες όσους δεν έχουν</span><span className="block text-[13px] leading-snug text-charcoal-600">Οργανώστε τους πελάτες σε ομάδες ώστε η ομάδα να ξέρει ποιος θέλει follow-up.</span></span>
-            <span className="shrink-0 rounded-full border border-stone-line px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-charcoal">{live.length - grouped}</span>
-          </button>
-          {biggest && <button type="button" onClick={() => onGroup(biggest.g)} className="flex w-full items-center gap-3 rounded-xl border border-stone-line p-3 text-left transition hover:border-forest/40">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-forest/[0.09] text-forest"><Users size={18} /></span>
-            <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold text-charcoal">Δείτε τη μεγαλύτερη ομάδα</span><span className="block text-[13px] leading-snug text-charcoal-600">Ανοίξτε την «<span data-no-tr>{biggest.g}</span>» για να δείτε τη μεγαλύτερη ενεργή ομάδα σας.</span></span>
-            <span className="shrink-0 rounded-full border border-stone-line px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-charcoal">{biggest.n}</span>
-          </button>}
-        </div>
-      </div>
-
       <div className={card}>
         <div className="flex items-center justify-between gap-2"><p className="text-[16px] font-semibold text-charcoal">Πελάτες ανά ομάδα</p><span className="rounded-full border border-stone-line px-2.5 py-0.5 text-[12px] font-medium text-charcoal">{inUse.length} ομάδες</span></div>
         <p className="text-[13px] text-charcoal-600">Πού συγκεντρώνονται οι πελάτες σας.</p>
@@ -378,9 +355,9 @@ function CustomersSide({ rows, groups, newThisMonth, onGroup, onUngrouped, expor
             <span className="flex items-center gap-3">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-forest/[0.09] text-[12px] font-semibold text-forest">{i + 1}</span>
               <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-charcoal" data-no-tr>{g.g}</span>
-              <span className="text-right"><span className="block text-[15px] font-semibold tabular-nums text-charcoal">{g.n}</span><span className="block text-[12px] text-charcoal-600">{live.length ? Math.round((g.n / live.length) * 100) : 0}% του συνόλου</span></span>
+              <span className="text-right"><span className="block text-[15px] font-semibold tabular-nums text-charcoal">{g.n}</span><span className="block text-[12px] text-charcoal-600">{Math.min(100, Math.round((g.n / Math.max(1, live.length, g.n)) * 100))}% του συνόλου</span></span>
             </span>
-            <span className="mt-2 block h-1.5 rounded-full bg-stone-100"><span className="block h-1.5 rounded-full bg-forest" style={{ width: `${live.length ? Math.max(2, (g.n / live.length) * 100) : 0}%` }} /></span>
+            <span className="mt-2 block h-1.5 rounded-full bg-stone-100"><span className="block h-1.5 rounded-full bg-forest" style={{ width: `${Math.min(100, Math.max(2, (g.n / Math.max(1, live.length, g.n)) * 100))}%` }} /></span>
           </button></li>
         ))}{inUse.length === 0 && <li className="text-[13px] text-charcoal-600">Καμία ομάδα σε χρήση.</li>}</ul>
       </div>
@@ -401,7 +378,7 @@ function GroupsPanel({ stats, canEdit, onNew, onEdit, onView, onDelete, campaign
   const members = stats.reduce((n, s) => n + s.n, 0);
   const largest = [...stats].sort((a, b) => b.n - a.n)[0];
   return (
-    <div className="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_300px]">
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
       <div className="rounded-2xl border border-stone-line bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
         <div className="space-y-3 p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-2 text-[14px] text-charcoal-600">
@@ -440,7 +417,7 @@ function GroupsPanel({ stats, canEdit, onNew, onEdit, onView, onDelete, campaign
         </div>
         <Pager from={list.length ? pg * per + 1 : 0} to={Math.min(list.length, pg * per + per)} total={list.length} page={pg} pages={pages} onPage={setPg} />
       </div>
-      <aside className="grid items-start gap-4 sm:grid-cols-2 2xl:block 2xl:space-y-4">
+      <aside className="grid items-start gap-4 sm:grid-cols-2 xl:block xl:space-y-4">
         <Briefing tag="Ενημέρωση ομάδων" title="Κρατήστε τις ομάδες καθαρές και χρήσιμες." text="Οι καλά οργανωμένες ομάδες βοηθούν την ομάδα πωλήσεων να φιλτράρει αμέσως και το Marketing να στοχεύει σωστά. Αρχειοθετήστε τις άδειες ομάδες και ελέγξτε τις πολύ μεγάλες."
           metrics={[['Με μέλη', stats.filter((x) => x.n > 0).length, 'ομάδες'], ['Άδειες', stats.filter((x) => x.n === 0).length, 'χωρίς μέλη'], ['Μεγαλύτερη', largest?.n ?? 0, 'μέλη']]} />
         <SideStat icon={LayoutGrid} label="Σύνολο ομάδων" value={stats.length} note="Ομάδες για φίλτρο στη λίστα πελατών και στόχευση στο Marketing." />
@@ -554,7 +531,7 @@ function LeadsPanel({ rows, canEdit, canCreate, onAdd, onEdit, onDelete, onConve
   const srcCount = new Map<string, number>(); for (const r of rows) { const k = r.lead?.source ?? r.source ?? 'manual'; srcCount.set(k, (srcCount.get(k) ?? 0) + 1); }
   const topSrc = [...srcCount.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
   return (
-    <div className="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_300px]">
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0 rounded-2xl border border-stone-line bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
         <div className="space-y-3 p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-2 text-[14px] text-charcoal-600">
@@ -636,7 +613,7 @@ function LeadsPanel({ rows, canEdit, canCreate, onAdd, onEdit, onDelete, onConve
           </>
         )}
       </div>
-      <aside className="grid items-start gap-4 sm:grid-cols-2 2xl:block 2xl:space-y-4">
+      <aside className="grid items-start gap-4 sm:grid-cols-2 xl:block xl:space-y-4">
         <Briefing tag="Ενημέρωση leads" title="Μετατρέψτε τα leads πριν «κρυώσουν»." text="Κάντε γρήγορα follow-up — τα leads χωρίς επικοινωνία πάνω από 7 μέρες κλείνουν στο μισό ποσοστό. Δώστε προτεραιότητα στα ενεργά και ξαναπροσεγγίστε όσα χάθηκαν με στοχευμένο μήνυμα."
           metrics={[['Σύνολο leads', total, 'από πάντα'], ['Ενεργά', activeN, 'στο pipeline'], ['Έγιναν πελάτες', conv, `${rate}% ποσοστό`]]} />
         <SideStat icon={Users} label="Ενεργά στο pipeline" value={activeN} note="Leads που δουλεύονται τώρα. Κάντε follow-up όσο το ενδιαφέρον είναι ζεστό." />

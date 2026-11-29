@@ -6,13 +6,12 @@ import { Sparkles } from 'lucide-react';
 
 export function Briefing({ tag, title, text, metrics }: { tag: string; title: string; text: string; metrics: [string, React.ReactNode, string][] }) {
   return (
-    <div className="rounded-2xl bg-gradient-to-br from-forest to-forest-deep p-4 text-white shadow-[0_8px_24px_-12px_rgb(var(--c-forest)/0.6)]">
-      <span className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em]"><Sparkles size={11} /> {tag}</span>
+    <div className="rounded-2xl border border-forest/20 bg-forest/[0.06] p-4 text-charcoal">
+      <span className="inline-flex items-center gap-1 rounded-full bg-forest/[0.1] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-forest"><Sparkles size={11} /> {tag}</span>
       <p className="mt-2 text-[16px] font-semibold leading-snug">{title}</p>
-      <p className="mt-1 text-[13px] text-white/80">{text}</p>
-      <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-white/70">Ζωντανές μετρήσεις</p>
-      <div className="mt-1.5 grid grid-cols-3 gap-2">
-        {metrics.map(([k, v, n]) => <div key={k} className="rounded-xl border border-white/20 bg-white/10 px-2 py-2 text-center"><p className="text-[10px] font-semibold uppercase text-white/70">{k}</p><p className="font-display text-xl">{v}</p><p className="text-[10px] text-white/70">{n}</p></div>)}
+      <p className="mt-1 text-[13px] text-charcoal-600">{text}</p>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {metrics.map(([k, v, n]) => <div key={k} className="rounded-xl border border-forest/15 bg-white/70 px-2 py-2 text-center"><p className="text-[10px] font-semibold uppercase text-charcoal-600">{k}</p><p className="font-display text-xl text-forest">{v}</p><p className="text-[10px] text-charcoal-600">{n}</p></div>)}
       </div>
     </div>
   );

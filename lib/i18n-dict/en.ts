@@ -5620,4 +5620,5 @@ export const EN: Record<string, string> = {
 "Στείλτε νέο σύνδεσμο": "Send a new link",
 "Ο κωδικός άλλαξε.": "Your password has been changed.",
 "Επιβεβαίωση κωδικού": "Confirm password",
+"σε ομάδα": "in a group",
 };
