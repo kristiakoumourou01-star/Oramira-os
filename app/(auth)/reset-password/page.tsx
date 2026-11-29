@@ -12,7 +12,7 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     const supabase = createSupabaseBrowserClient();
     await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/reset-password/confirm`,
+      redirectTo: `${window.location.origin}/reset-password/confirm`,
     });
     setSent(true);
   }
