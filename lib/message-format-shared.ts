@@ -21,6 +21,10 @@ export interface SignatureInfo {
   phone: string; email: string; website: string;
   /** Χρώμα εταιρείας για τα κουμπιά της υπογραφής (hex). */
   color?: string;
+  /** Η διεύθυνση της εφαρμογής (για τα εικονίδια / το logo της υπογραφής). */
+  baseUrl?: string;
+  /** Η εταιρεία έχει logo. */
+  hasLogo?: boolean;
 }
 export const DEFAULT_SIGNATURE = 'Oramira Ltd';
 
@@ -53,30 +57,54 @@ const CARD_LABELS: Record<MsgLang, { call: string; site: string; mail: string; w
 export function emailFooterHtml(info: SignatureInfo, lang: MsgLang, marketing: boolean): string {
   const s = info.signature.trim();
   if (!s && !marketing) return '';
-  const color = /^#[0-9a-f]{3,8}$/i.test(info.color ?? '') ? info.color! : '#3C5855';
+  const color = /^#[0-9a-f]{6}$/i.test(info.color ?? '') ? info.color! : '#2F6F6A';
   const L = CARD_LABELS[lang];
   const phone = info.phone.trim(), email = info.email.trim(), web = info.website.trim();
   const digits = phone.replace(/[^\d+]/g, '');
   const webHref = web ? (/^https?:\/\//i.test(web) ? web : `https://${web}`) : '';
   const webText = web.replace(/^https?:\/\//i, '').replace(/\/$/, '');
-  const btn = (href: string, icon: string, label: string, sub: string) =>
-    `<a href="${esc(href)}" style="display:inline-block;margin:0 6px 6px 0;padding:7px 12px;border:1px solid ${color};border-radius:999px;color:${color};text-decoration:none;font-size:12px;line-height:1.2;white-space:nowrap">`
-    + `${icon}&nbsp;<strong>${esc(label)}</strong>${sub ? ` <span style="color:#6b6b6b">${esc(sub)}</span>` : ''}</a>`;
-  const buttons = [
-    phone && btn(`tel:${digits}`, '&#128222;', L.call, phone),
-    phone && btn(`https://wa.me/${digits.replace(/^\+/, '')}`, '&#128172;', L.wa, ''),
-    web && btn(webHref, '&#127760;', L.site, webText),
-    email && btn(`mailto:${email}`, '&#9993;', L.mail, email),
+  const base = (info.baseUrl ?? '').replace(/\/$/, '');
+  const FALLBACK: Record<string, string> = { phone: '&#128222;', whatsapp: '&#128172;', web: '&#127760;', mail: '&#9993;' };
+  // Εικονίδιο σε κύκλο στο χρώμα της εταιρείας (PNG από την εφαρμογή· αλλιώς απλό σύμβολο).
+  const icon = (k: string) => base
+    ? `<img src="${esc(`${base}/api/public/email-icon?i=${k}&c=${color.slice(1)}`)}" width="22" height="22" alt="" style="display:block;border:0;width:22px;height:22px">`
+    : `<span style="font-size:15px">${FALLBACK[k]}</span>`;
+  const font = 'font-family:Arial,Helvetica,sans-serif';
+  const row = (k: string, href: string, text: string) =>
+    `<tr><td style="padding:3px 10px 3px 0;vertical-align:middle"><a href="${esc(href)}" style="text-decoration:none">${icon(k)}</a></td>`
+    + `<td style="padding:3px 0;vertical-align:middle;${font};font-size:13px"><a href="${esc(href)}" style="color:#333333;text-decoration:none">${esc(text)}</a></td></tr>`;
+  const rows = [
+    phone && row('phone', `tel:${digits}`, phone),
+    phone && row('whatsapp', `https://wa.me/${digits.replace(/^\+/, '')}`, L.wa),
+    web && row('web', webHref, webText),
+    email && row('mail', `mailto:${email}`, email),
   ].filter(Boolean).join('');
+  const logo = base && info.hasLogo ? `<td style="padding:0 14px 0 0;vertical-align:middle"><img src="${esc(`${base}/api/public/brand-logo`)}" height="40" alt="${esc(s)}" style="display:block;border:0;height:40px;width:auto;max-width:140px"></td>` : '';
   return `<div ${MARK} style="margin-top:28px">`
-    + (s ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate;border:1px solid #e7e5df;border-radius:14px;background:#fafaf8;width:100%;max-width:520px"><tr>`
-      + `<td style="width:6px;background:${color};border-radius:14px 0 0 14px"></td>`
-      + `<td style="padding:14px 16px;font-family:Arial,Helvetica,sans-serif">`
-      + `<div style="font-size:15px;font-weight:700;color:#222;margin-bottom:${buttons ? '10px' : '0'}">${esc(s)}</div>`
-      + (buttons ? `<div>${buttons}</div>` : '')
+    + (s ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:520px"><tr><td style="border-top:1px solid #e5e5e5;padding-top:18px">`
+      + `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${logo}`
+      + `<td style="vertical-align:middle;${font}"><div style="font-size:16px;font-weight:700;color:#1f1f1f;letter-spacing:.2px">${esc(s)}</div></td></tr></table>`
+      + `<div style="width:44px;height:2px;background:${color};margin:12px 0 10px;line-height:2px;font-size:0">&nbsp;</div>`
+      + (rows ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows}</table>` : '')
       + `</td></tr></table>` : '')
-    + (marketing ? `<div style="margin-top:10px;font-size:11px;line-height:1.5;color:#9a9a9a">${esc(UNSUB[lang])}</div>` : '')
+    + (marketing ? `<div style="margin-top:14px;${font};font-size:11px;line-height:1.5;color:#9a9a9a">${esc(UNSUB[lang])}</div>` : '')
     + '</div>';
+}
+
+/**
+ * Επαγγελματική μορφή email: λευκή κάρτα στο κέντρο (έως 600px), λεπτή γραμμή
+ * στο χρώμα της εταιρείας επάνω, ευανάγνωστη γραμματοσειρά. Πίνακες + inline
+ * styles για Gmail / Outlook / κινητό.
+ */
+export function emailLayout(inner: string, info: SignatureInfo | null): string {
+  if (inner.includes('data-oramira-layout')) return inner;
+  const color = /^#[0-9a-f]{6}$/i.test(info?.color ?? '') ? info!.color! : '#2F6F6A';
+  const body = inner.replace(/<p>/g, '<p style="margin:0 0 14px">').replace(/<ul>/g, '<ul style="margin:0 0 14px;padding-left:20px">').replace(/<li>/g, '<li style="margin:0 0 6px">');
+  return `<div data-oramira-layout style="background:#f4f5f4;padding:24px 12px;margin:0">`
+    + `<table role="presentation" align="center" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e6e8e6;border-radius:12px;overflow:hidden">`
+    + `<tr><td style="height:4px;line-height:4px;font-size:0;background:${color}">&nbsp;</td></tr>`
+    + `<tr><td style="padding:28px 32px 26px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#2b2b2b">${body}</td></tr>`
+    + `</table></div>`;
 }
 
 /** Βάζει την υπογραφή στο σώμα, ανάλογα με το κανάλι. Το push μένει ως έχει. */
@@ -90,7 +118,7 @@ export function withSignature(body: string, channel: string, info: SignatureInfo
     const sig = info.signature.trim();
     // Αν το κείμενο τελειώνει ήδη με την υπογραφή, μπαίνουν μόνο τα στοιχεία επικοινωνίας.
     const footer = emailFooterHtml(sig && plain.endsWith(sig) ? { ...info, signature: '' } : info, opts.lang ?? 'el', !!opts.marketing);
-    return footer ? `${body}${footer}` : body;
+    return emailLayout(footer ? `${body}${footer}` : body, info);
   }
   return textWithSignature(body, info.signature);
 }

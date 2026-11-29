@@ -42,8 +42,9 @@ export async function getSignatureInfo(): Promise<SignatureInfo> {
     const { data } = await (createSupabaseServiceRoleClient() as any).from('org_settings').select('data').eq('id', 'org').maybeSingle();
     const o = mergeOrgSettings(data?.data ?? {});
     const b = o.business;
-    const { data: br } = await (createSupabaseServiceRoleClient() as any).from('org_branding').select('color_primary').eq('id', 'org').maybeSingle();
-    const v: SignatureInfo = { signature: o.communication.signature, phone: b.landline || b.mobile || '', email: o.communication.emailReplyTo || b.invoiceEmail || '', website: b.website || '', color: br?.color_primary || undefined };
+    const { data: br } = await (createSupabaseServiceRoleClient() as any).from('org_branding').select('color_primary, logo_url').eq('id', 'org').maybeSingle();
+    const base = process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '');
+    const v: SignatureInfo = { signature: o.communication.signature, phone: b.landline || b.mobile || '', email: o.communication.emailReplyTo || b.invoiceEmail || '', website: b.website || '', color: br?.color_primary || undefined, baseUrl: base || undefined, hasLogo: !!br?.logo_url };
     sigCache = { at: Date.now(), v };
     return v;
   } catch { return { signature: 'Oramira Ltd', phone: '', email: '', website: '' }; }
@@ -157,6 +158,12 @@ export async function sendTemplate(args: {
 export async function sendLeadEmailTests(to: string, lang: 'el' | 'en' | 'ru', vars: Record<string, string>): Promise<{ sent: number; failed: number; skipped: number }> {
   const supabase = createSupabaseServiceRoleClient();
   const keys = ['first_contact', 'nurture_market', 'nurture_objections', 'stage_interest_d3', 'stage_interest_d7', 'stage_viewing_d3', 'stage_viewing_d7', 'stage_offer_d3', 'stage_offer_d7', 'stage_reserved_d3', 'stage_reserved_d7'];
+  // Στον τίτλο της δοκιμής: πότε και σε ποιο στάδιο φεύγει το κάθε email.
+  const WHEN: Record<string, string> = {
+    first_contact: 'Νέο lead · αμέσως', nurture_market: 'Νέο / Χωρίς απάντηση · 3η μέρα', nurture_objections: 'Νέο / Χωρίς απάντηση · 7η μέρα',
+    stage_interest_d3: 'Ενδιαφέρεται · 3η μέρα', stage_interest_d7: 'Ενδιαφέρεται · 7η μέρα', stage_viewing_d3: 'Προβολή · 3η μέρα', stage_viewing_d7: 'Προβολή · 7η μέρα',
+    stage_offer_d3: 'Προσφορά · 3η μέρα', stage_offer_d7: 'Προσφορά · 7η μέρα', stage_reserved_d3: 'Κράτηση · 3η μέρα', stage_reserved_d7: 'Κράτηση · 7η μέρα',
+  };
   const { data } = await supabase.from('message_templates').select('key, subject, body, audience, is_active').eq('channel', 'email').in('key', keys).in('audience', [lang, 'en']);
   const sig = await getSignatureInfo();
   const { email: from } = await defaultSenderNames();
@@ -166,7 +173,7 @@ export async function sendLeadEmailTests(to: string, lang: 'el' | 'en' | 'ru', v
     const rows = ((data ?? []) as any[]).filter((r) => r.key === k && r.is_active);
     const tpl = rows.find((r) => r.audience === lang) ?? rows.find((r) => r.audience === 'en');
     if (!tpl) { skipped += 1; continue; }
-    const subject = `[TEST] ${renderTemplate(tpl.subject ?? '', vars)}`;
+    const subject = `[TEST · ${WHEN[k]}] ${renderTemplate(tpl.subject ?? '', vars)}`;
     const body = withSignature(renderTemplate(tpl.body ?? '', vars), 'email', sig, { lang: lang === 'el' ? 'el' : 'en' });
     const res = await adapter.send(to, { subject, body, from: from || null });
     if (res.provider === 'log') { skipped += 1; continue; }
