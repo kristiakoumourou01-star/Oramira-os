@@ -10,9 +10,9 @@
  */
 
 /** Working statuses in their natural order (won = the goal). */
-export const FLOW = ['new', 'contacted', 'engaged', 'qualified', 'waiting', 'viewing', 'offer', 'negotiating', 'reserved', 'won'] as const;
+export const FLOW = ['new', 'contacted', 'no_response', 'engaged', 'qualified', 'waiting', 'viewing', 'offer', 'negotiating', 'reserved', 'won'] as const;
 export type FlowStatus = (typeof FLOW)[number];
-export const CLOSED = ['lost', 'nurture', 'no_response', 'retargeting', 'reactivation'] as const;
+export const CLOSED = ['lost', 'nurture', 'retargeting', 'reactivation'] as const;
 
 export const STATUS_EL: Record<string, string> = {
   new: 'Νέο', contacted: 'Επικοινωνία', engaged: 'Ενδιαφέρον', qualified: 'Κατάλληλο', waiting: 'Αναμονή', viewing: 'Προβολή',
@@ -65,7 +65,7 @@ const S = (status: FlowStatus, label: string, probability: number, maxDays: numb
 export const DEFAULT_PIPELINE_SETTINGS: PipelineSettings = {
   pipelines: [
     { key: 'sales', name: 'Πωλήσεις νέων έργων', stages: [
-      S('new', 'Νέο', 5, 1), S('contacted', 'Επικοινωνία', 10, 3), S('qualified', 'Κατάλληλο', 25, 7), S('viewing', 'Προβολή', 40, 14),
+      S('new', 'Νέο', 5, 1), S('contacted', 'Επικοινωνία', 10, 3), S('no_response', 'Χωρίς απάντηση', 5, 7), S('qualified', 'Κατάλληλο', 25, 7), S('viewing', 'Προβολή', 40, 14),
       S('offer', 'Προσφορά', 60, 7), S('negotiating', 'Διαπραγμάτευση', 75, 14), S('reserved', 'Κράτηση', 90, 30), S('won', 'Κλείσιμο', 100, null),
     ] },
     { key: 'resale', name: 'Μεταπωλήσεις', stages: [
@@ -88,8 +88,6 @@ export const DEFAULT_PIPELINE_SETTINGS: PipelineSettings = {
     { key: 'financing', label: 'Δεν πήρε δάνειο / χρηματοδότηση', status: 'lost' },
     { key: 'location', label: 'Τοποθεσία', status: 'lost' },
     { key: 'duplicate', label: 'Διπλή εγγραφή / λάθος στοιχεία', status: 'lost' },
-    { key: 'later', label: 'Όχι τώρα — αργότερα', status: 'nurture', quick: true },
-    { key: 'unreachable', label: 'Δεν απαντά', status: 'no_response', quick: true },
   ],
   commission: { mode: 'prepare', defaultPct: 3, vatRate: null, billTo: 'buyer', fixed: { name: '', vatNo: '', address: '', email: '' } },
   dealLabels: [{ key: 'hot', name: 'Hot', color: 'red' }, { key: 'warm', name: 'Warm', color: 'yellow' }, { key: 'cold', name: 'Cold', color: 'blue' }],
@@ -145,11 +143,13 @@ export function mergePipelines(x: any): PipelineSettings {
   const legacy = !rawLost.some((r) => typeof r?.quick === 'boolean');
   if (legacy && !rawLost.some((r) => r?.key === 'lost')) rawLost.unshift({ key: 'lost', label: 'Lost', status: 'lost', quick: true });
   for (const r of rawLost) {
+    // «Αργότερα» καταργήθηκε· το «Χωρίς απάντηση» είναι πλέον στάδιο (όχι κλείσιμο).
+    if (['later', 'unreachable'].includes(r?.key) || ['nurture', 'no_response'].includes(r?.status)) continue;
     const label = s(r?.label, 80); if (!label) continue;
     const key = typeof r?.key === 'string' && KEY_RE.test(r.key) && !lost.some((q) => q.key === r.key) ? r.key : slugKey(label, lost.map((q) => q.key));
-    const quick = legacy ? ['lost', 'not_interested', 'later', 'unreachable'].includes(key) : r?.quick === true;
+    const quick = legacy ? ['lost', 'not_interested'].includes(key) : r?.quick === true;
     const len = s(r?.en, 80);
-    lost.push({ key, label, status: (['lost', 'nurture', 'no_response'] as const).includes(r?.status) ? r.status : 'lost', quick, ...(len ? { en: len } : {}) });
+    lost.push({ key, label, status: 'lost', quick, ...(len ? { en: len } : {}) });
     if (lost.length >= 40) break;
   }
   const c = v.commission ?? {};

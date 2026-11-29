@@ -107,7 +107,7 @@ export function PipelineSettingsEditor({ initial, canEdit, vatRates }: { initial
                         <input className="input min-w-0 flex-[2_1_10rem] py-1 text-sm" placeholder="Όνομα σταδίου" aria-label="Όνομα σταδίου" disabled={dis} value={st.label} maxLength={40} onChange={(e) => setStage(p.key, i, { label: e.target.value })} />
                         <select className="input min-w-0 flex-[1_1_9rem] py-1 text-sm" aria-label="Σημαίνει" title="Σημαίνει" disabled={dis || won || lastNew} value={st.status} onChange={(e) => { const x = e.target.value; if (x.startsWith('out:')) toOutcome(p.key, i, x.slice(4) as LostReason['status']); else setStage(p.key, i, { status: x as FlowStatus }); }}>
                           <optgroup label="Στάδιο πώλησης">{FLOW.filter((f) => f !== 'won' || won).map((f) => <option key={f} value={f}>{STATUS_EL[f]}</option>)}</optgroup>
-                          {!won && <optgroup label="Κλείσιμο χωρίς πώληση"><option value="out:lost">✕ Lost / Δεν ενδιαφέρεται</option><option value="out:nurture">✕ Για αργότερα</option><option value="out:no_response">✕ Χωρίς απάντηση</option></optgroup>}
+                          {!won && <optgroup label="Κλείσιμο χωρίς πώληση"><option value="out:lost">✕ Lost / Δεν ενδιαφέρεται</option></optgroup>}
                         </select>
                         <label className="flex w-[88px] items-center gap-1 text-xs text-charcoal-600/70" title="Πιθανότητα κλεισίματος"><input className="input min-w-0 py-1 text-right text-sm" type="number" min={0} max={100} disabled={dis} value={st.probability} onChange={(e) => setStage(p.key, i, { probability: Number(e.target.value) })} />%</label>
                         {won ? <span className="w-[88px] text-center text-xs text-charcoal-600/50">—</span>
@@ -144,7 +144,7 @@ export function PipelineSettingsEditor({ initial, canEdit, vatRates }: { initial
               </span>
               <input className="input min-w-0 flex-[1_1_10rem] py-1 text-sm" aria-label="Όνομα" disabled={dis} value={r.label} maxLength={80} onChange={(e) => setR({ label: e.target.value })} />
               <select className="input w-[170px] py-1 text-sm" aria-label="Σημαίνει" disabled={dis} value={r.status} onChange={(e) => setR({ status: e.target.value as LostReason['status'] })}>
-                <option value="lost">Lost (χάθηκε)</option><option value="nurture">Για αργότερα</option><option value="no_response">Χωρίς απάντηση</option>
+                <option value="lost">Lost (χάθηκε)</option>
               </select>
               <label className="flex w-[72px] items-center gap-1.5 text-xs text-charcoal-600"><input type="checkbox" disabled={dis} checked={!!r.quick} onChange={(e) => setR({ quick: e.target.checked })} /> Κουμπί</label>
               {canEdit ? <button type="button" onClick={() => patch({ lostReasons: v.lostReasons.filter((_, j) => j !== i) })} className="w-5 text-charcoal-600/40 hover:text-signal-danger" aria-label="Διαγραφή"><Trash2 size={14} /></button> : <span className="w-5" />}

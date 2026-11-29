@@ -19,7 +19,7 @@ export async function loadPipelineInsights(cfg: PipelineSettings): Promise<Pipel
   if (error) return null;
   const rows = (leads ?? []) as any[];
 
-  const lost = rows.filter((l) => ['lost', 'nurture', 'no_response'].includes(l.status) && l.updated_at >= since);
+  const lost = rows.filter((l) => ['lost', 'nurture'].includes(l.status) && l.updated_at >= since);
   const byReason = new Map<string, number>();
   for (const l of lost) { const k = l.lost_reason ?? '_none'; byReason.set(k, (byReason.get(k) ?? 0) + 1); }
   const reasons = Array.from(byReason.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6);
@@ -34,7 +34,7 @@ export async function loadPipelineInsights(cfg: PipelineSettings): Promise<Pipel
     return { label: s.label, avg, max: s.maxDays, n: v.length };
   });
 
-  const open = rows.filter((l) => !['won', 'lost', 'nurture', 'no_response', 'retargeting', 'reactivation'].includes(l.status));
+  const open = rows.filter((l) => !['won', 'lost', 'nurture', 'retargeting', 'reactivation'].includes(l.status));
   const late = open.filter((l) => (lateBy(pipelineOf(cfg, l.pipeline), l.status, l.stage_entered_at) ?? 0) > 0).length;
   const weighted = open.reduce((s, l) => s + weightedValue(pipelineOf(cfg, l.pipeline), l.status, l.budget_max != null ? Number(l.budget_max) : null), 0);
   const returning = rows.filter((l) => l.is_returning);

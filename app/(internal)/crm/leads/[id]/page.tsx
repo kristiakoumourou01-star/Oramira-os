@@ -197,7 +197,7 @@ export default async function LeadDetailPage({ params }: { params: { id: string 
   const curStage = stageOf(pipeline, lead.status, stRow?.stage ?? null);
   const dealVal = dealRow?.value != null ? Number(dealRow.value) : null;
   const budgetVal = lead.budget_max != null ? Number(lead.budget_max) : lead.budget_min != null ? Number(lead.budget_min) : null;
-  const closed = lead.status === 'won' || ['lost', 'nurture', 'no_response', 'retargeting', 'reactivation'].includes(lead.status);
+  const closed = lead.status === 'won' || ['lost', 'nurture', 'retargeting', 'reactivation'].includes(lead.status);
   const agentName = new Map(((agents ?? []) as any[]).map((a) => [a.id, a.full_name]));
   const stageName = (k: string | null) => (k ? pipeline.stages.find((x) => x.key === k)?.label ?? k : '—');
   const FIELD: Record<string, string> = { title: 'Τίτλος', value: 'Αξία', status: 'Κατάσταση', stage: 'Στάδιο', pipeline: 'Pipeline', assigned_to: 'Υπεύθυνος', expected_close_date: 'Αναμ. κλείσιμο', labels: 'Labels', budget_min: 'Budget από', budget_max: 'Budget έως', source: 'Πηγή', lost_reason: 'Λόγος', preferred_project_id: 'Έργο', archived_at: 'Αρχείο' };
