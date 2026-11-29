@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { QuickAddMenu } from '@/components/dashboard/QuickAddMenu';
 import { Sparkles, AlertTriangle, Info, ArrowRight, Plus, LayoutGrid, CalendarDays, Download, CreditCard, UserPlus, KeyRound, FileSignature, Eye, CalendarClock, Video } from 'lucide-react';
 import type { HomeData } from '@/lib/dashboard-home-shared';
 import { DATE_TAG, currentLocale } from '@/lib/locale-shared';
@@ -30,8 +31,8 @@ export function HomeDashboard({ d, name, planner }: { d: HomeData; name: string;
   return (
     <div className="space-y-5">
       {/* ── Ενημέρωση ── */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-forest via-forest to-forest-deep p-5 text-white shadow-[0_8px_30px_-12px_rgb(var(--c-forest)/0.6)] sm:p-6">
-        <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
+      <section className="relative rounded-2xl bg-gradient-to-br from-forest via-forest to-forest-deep p-5 text-white shadow-[0_8px_30px_-12px_rgb(var(--c-forest)/0.6)] sm:p-6">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"><div className="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl" /></div>
         <div className="relative flex flex-wrap items-start justify-between gap-5">
           <div className="max-w-xl">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em]"><Sparkles size={12} /> Καθημερινή ενημέρωση</span>
@@ -59,7 +60,7 @@ export function HomeDashboard({ d, name, planner }: { d: HomeData; name: string;
           </div>
         )}
         <div className="relative mt-5 flex flex-wrap gap-2">
-          <Link href="/crm/customers" className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-white/20"><Plus size={14} /> Γρήγορη προσθήκη</Link>
+          <QuickAddMenu />
           <Link href="/settings?section=dashboard" className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-white/20"><LayoutGrid size={14} /> Προσαρμογή διάταξης</Link>
           <Link href="/calendar" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-[13px] font-semibold text-forest hover:bg-white/90"><CalendarDays size={14} /> Το πλάνο της ημέρας</Link>
         </div>

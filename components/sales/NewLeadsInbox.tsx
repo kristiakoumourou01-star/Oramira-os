@@ -141,7 +141,7 @@ export function NewLeadsInbox({ leads: initial, agents, currentUserId, canClaim,
               const { ad, answers } = parseAnswers(l.message);
               return (
                 <article key={l.id} className={`anim-fade flex min-w-0 flex-col overflow-hidden rounded-2xl border border-l-[4px] border-l-forest bg-white shadow-[0_2px_8px_-2px_rgba(17,49,36,0.14)] transition-shadow hover:shadow-[0_6px_18px_-4px_rgba(17,49,36,0.2)] ${open ? 'border-forest/50' : 'border-forest/25'}`}>
-                  {ad && <div className="flex items-center gap-1.5 bg-forest px-4 py-1.5 text-[12px] font-semibold text-white" title="Διαφήμιση"><Megaphone size={13} className="shrink-0" /><span className="truncate" data-no-tr>{ad}</span></div>}
+                  {ad && <div className="flex items-center gap-1.5 border-b border-forest/15 bg-forest/[0.1] px-4 py-1.5 text-[12px] font-semibold text-forest" title="Διαφήμιση"><Megaphone size={13} className="shrink-0" /><span className="truncate" data-no-tr>{ad}</span></div>}
                   <button type="button" onClick={() => setOpenCard(open ? null : l.id)} aria-expanded={open} className="flex w-full items-start gap-3 p-4 text-left">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-forest/[0.09] text-[14px] font-semibold text-forest" data-no-tr>{(l.name || l.email || '?').trim().slice(0, 1).toUpperCase()}</span>
                     <span className="min-w-0 flex-1">
