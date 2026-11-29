@@ -67,7 +67,8 @@ export function localizeSettings(s: OrgSettings, lang: Lang, map: LabelMap = {})
     ...s,
     pipelines: {
       ...p,
-      pipelines: p.pipelines.map((pl) => ({ ...pl, name: n(pl.name), stages: pl.stages.map((st) => ({ ...st, label: n(st.label) })) })),
+      // Αν η εταιρεία έγραψε δικό της αγγλικό όνομα (Ρυθμίσεις → Pipelines), αυτό υπερισχύει της αυτόματης μετάφρασης.
+      pipelines: p.pipelines.map((pl) => ({ ...pl, name: lang === 'en' && pl.en ? pl.en : n(pl.name), stages: pl.stages.map((st) => ({ ...st, label: lang === 'en' && st.en ? st.en : n(st.label) })) })),
       lostReasons: p.lostReasons.map((r) => ({ ...r, label: n(r.label) })),
       dealLabels: (p.dealLabels ?? []).map((l) => ({ ...l, name: n(l.name) })),
     },

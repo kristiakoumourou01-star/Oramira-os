@@ -115,6 +115,7 @@ export function PipelineSettingsEditor({ initial, canEdit, vatRates }: { initial
                           <span className={won || !canEdit ? 'invisible' : 'cursor-grab active:cursor-grabbing'} title="Σύρετε για αλλαγή σειράς"><GripVertical size={15} /></span>
                         </span>
                         <input className="input min-w-0 flex-[2_1_10rem] py-1 text-sm" placeholder="Όνομα σταδίου" aria-label="Όνομα σταδίου" disabled={dis} value={st.label} maxLength={40} onChange={(e) => setStage(p.key, i, { label: e.target.value })} />
+                        <input className="input min-w-0 flex-[2_1_9rem] py-1 text-sm" placeholder="Όνομα στα αγγλικά" title="Όνομα στα αγγλικά (όταν η εφαρμογή είναι στα αγγλικά)" aria-label="Όνομα στα αγγλικά" disabled={dis} value={st.en ?? ''} maxLength={40} onChange={(e) => setStage(p.key, i, { en: e.target.value })} />
                         <select className="input min-w-0 flex-[1_1_9rem] py-1 text-sm" aria-label="Σημαίνει" title="Σημαίνει" disabled={dis || won || lastNew} value={st.status} onChange={(e) => { const x = e.target.value; if (x.startsWith('out:')) toOutcome(p.key, i, x.slice(4) as LostReason['status']); else setStage(p.key, i, { status: x as FlowStatus }); }}>
                           <optgroup label="Στάδιο πώλησης">{FLOW.filter((f) => f !== 'won' || won).map((f) => <option key={f} value={f}>{STATUS_EL[f]}</option>)}</optgroup>
                           {!won && <optgroup label="Κλείσιμο χωρίς πώληση"><option value="out:lost">✕ Lost / Δεν ενδιαφέρεται</option></optgroup>}

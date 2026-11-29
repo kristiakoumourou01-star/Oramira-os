@@ -5640,4 +5640,6 @@ export const EN: Record<string, string> = {
 "Καμία επερχόμενη άδεια": "No upcoming days off",
 "Αποθηκεύτηκε αυτόματα.": "Saved automatically.",
 "Αποθήκευση αλλαγών…": "Saving changes…",
+"Όνομα στα αγγλικά": "Name in English",
+"Όνομα στα αγγλικά (όταν η εφαρμογή είναι στα αγγλικά)": "Name in English (shown when the app is in English)",
 };
