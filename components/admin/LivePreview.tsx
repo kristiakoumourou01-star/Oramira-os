@@ -50,7 +50,7 @@ export function LivePreview({ branding, logoUrl, sidebar }: { branding: Branding
           {/* Σελίδα */}
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex items-center gap-2 border-b border-stone-line bg-white px-3 py-1.5">
-              <span className="flex flex-1 items-center gap-1 rounded-md bg-sand-100 px-2 py-1 text-charcoal-600/70"><Search size={10} /> Αναζήτηση…</span>
+              <span className="flex flex-1 items-center gap-1 rounded-md bg-sand/[0.22] px-2 py-1 text-charcoal-600/70"><Search size={10} /> Αναζήτηση…</span>
               <Bell size={12} className="text-charcoal-600" />
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-forest text-[9px] text-white">K</span>
             </div>

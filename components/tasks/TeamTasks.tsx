@@ -35,6 +35,8 @@ export function TeamTasks({ rows, staff, me, isLead, initialView, reports, group
   const [open, setOpen] = useState<BoardRow | null>(null);
   const [dlg, setDlg] = useState<'task' | 'call' | BoardRow | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [busy, startBulk] = useTransition();
 
   const ql = q.trim().toLowerCase();
   const shown = useMemo(() => rows
@@ -46,7 +48,25 @@ export function TeamTasks({ rows, staff, me, isLead, initialView, reports, group
   const pages = Math.max(1, Math.ceil(shown.length / per));
   const p = Math.min(pg, pages - 1);
   const list = shown.slice(p * per, p * per + per);
-  const reset = () => setPg(0);
+  const reset = () => { setPg(0); setSel(new Set()); };
+  const pageKeys = list.map((r) => r.key);
+  const allOn = pageKeys.length > 0 && pageKeys.every((k) => sel.has(k));
+  const toggle = (k: string) => setSel((s0) => { const n = new Set(s0); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const toggleAll = () => setSel(allOn ? new Set() : new Set(pageKeys));
+  const removeRows = (targets: BoardRow[]) => {
+    if (!targets.length) return;
+    if (!confirm(targets.length === 1 ? `Διαγραφή της «${targets[0].title}»;` : `Διαγραφή ${targets.length} εργασιών; Δεν αναιρείται.`)) return;
+    startBulk(async () => {
+      let failed = 0;
+      for (const r of targets) {
+        const res = r.kind === 'call' ? await deleteCallList(r.id) : await deleteTeamTask(r.id, true);
+        if (!res.ok) failed += 1;
+      }
+      setSel(new Set());
+      setMsg(failed ? { ok: false, text: `Δεν διαγράφηκαν ${failed}.` } : { ok: true, text: targets.length === 1 ? 'Η εργασία διαγράφηκε.' : `Διαγράφηκαν ${targets.length}.` });
+      router.refresh();
+    });
+  };
   const done = (t: string, ok = true) => { setDlg(null); setOpen(null); setMsg({ ok, text: t }); router.refresh(); };
   // Μετά από refresh, η ανοιχτή γραμμή παίρνει τα νέα νούμερα.
   useEffect(() => { if (open) { const n = rows.find((r) => r.key === open.key); if (n && n !== open) setOpen(n); } }, [rows]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -70,14 +90,25 @@ export function TeamTasks({ rows, staff, me, isLead, initialView, reports, group
             {callListsReady && <button type="button" onClick={() => setDlg('call')} className="inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-forest px-2.5 text-[14px] font-medium text-white transition-all hover:bg-forest/90 active:translate-y-px"><PhoneCall size={15} /> Λίστα κλήσεων</button>}
           </span>
         </div>
+        {sel.size > 0 && (
+          <div className="flex flex-wrap items-center gap-3 border-t border-forest/20 bg-forest/[0.06] px-5 py-2.5 text-[14px]">
+            <span className="font-medium text-charcoal">{`Επιλεγμένα: ${sel.size}`}</span>
+            <button type="button" disabled={busy} onClick={() => removeRows(rows.filter((r) => sel.has(r.key)))} className="inline-flex items-center gap-1.5 rounded-lg bg-signal-danger px-3 py-1.5 text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-50"><Trash2 size={14} /> Διαγραφή επιλεγμένων</button>
+            <button type="button" onClick={() => setSel(new Set())} className="text-[13px] text-charcoal-600 hover:text-charcoal">Ακύρωση επιλογής</button>
+          </div>
+        )}
         <div className="overflow-x-auto border-t border-stone-line">
           <table className="o-table">
-            <thead><tr><th>Εργασία</th><th>Προθεσμία</th><th>Πρόοδος</th><th>Κατάσταση</th></tr></thead>
+            <thead><tr>
+              <th className="w-10"><input type="checkbox" aria-label="Επιλογή όλων" checked={allOn} onChange={toggleAll} className="h-4 w-4 accent-[rgb(var(--c-forest))]" /></th>
+              <th>Εργασία</th><th>Προθεσμία</th><th>Πρόοδος</th><th>Κατάσταση</th><th className="w-24 text-right">Ενέργειες</th>
+            </tr></thead>
             <tbody>
               {list.map((r) => {
                 const pct = r.total ? Math.round((r.done / r.total) * 100) : 0;
                 return (
-                  <tr key={r.key} className="cursor-pointer" onClick={() => setOpen(r)}>
+                  <tr key={r.key} className={`cursor-pointer ${sel.has(r.key) ? 'bg-forest/[0.05]' : ''}`} onClick={() => setOpen(r)}>
+                    <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label="Επιλογή" checked={sel.has(r.key)} onChange={() => toggle(r.key)} className="h-4 w-4 accent-[rgb(var(--c-forest))]" /></td>
                     <td className="min-w-[220px]">
                       <span className="flex items-center gap-2">
                         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-forest/[0.09] text-forest">{r.kind === 'call' ? <PhoneCall size={14} /> : <ListChecks size={14} />}</span>
@@ -96,10 +127,16 @@ export function TeamTasks({ rows, staff, me, isLead, initialView, reports, group
                       <span className="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-stone-100"><span className="block h-full rounded-full bg-forest" style={{ width: `${pct}%` }} /></span>
                     </td>
                     <td><span className="flex items-center gap-1.5"><StatusPill tone={CHIP[r.status]} dot>{STATUS_EL[r.status]}</StatusPill>{(r.priority === 'high' || r.priority === 'urgent') && r.status !== 'done' && <StatusPill tone="red">{PRIORITY_EL[r.priority]}</StatusPill>}</span></td>
+                    <td className="text-right" onClick={(e) => e.stopPropagation()}>
+                      <span className="inline-flex gap-1">
+                        <button type="button" title="Επεξεργασία" onClick={() => (r.kind === 'task' ? setDlg(r) : setOpen(r))} className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-line text-charcoal-600 hover:border-forest/40 hover:text-forest"><Pencil size={14} /></button>
+                        <button type="button" title="Διαγραφή" disabled={busy} onClick={() => removeRows([r])} className="flex h-8 w-8 items-center justify-center rounded-lg border border-stone-line text-charcoal-600 hover:border-signal-danger/40 hover:text-signal-danger"><Trash2 size={14} /></button>
+                      </span>
+                    </td>
                   </tr>
                 );
               })}
-              {list.length === 0 && <tr><td colSpan={4} className="!py-10 text-center text-sm text-charcoal-600">Καμία εργασία εδώ.</td></tr>}
+              {list.length === 0 && <tr><td colSpan={6} className="!py-10 text-center text-sm text-charcoal-600">Καμία εργασία εδώ.</td></tr>}
             </tbody>
           </table>
         </div>

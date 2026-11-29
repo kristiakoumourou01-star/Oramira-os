@@ -5625,4 +5625,9 @@ export const EN: Record<string, string> = {
 "Λήγει": "Expires",
 "Δεν υπάρχουν ενεργές κρατήσεις.": "No active reservations.",
 "Άνοιγμα μονάδας": "Open unit",
+"Επιλεγμένα: {}": "Selected: {}",
+"Διαγραφή επιλεγμένων": "Delete selected",
+"Διαγράφηκαν {}.": "{} deleted.",
+"Δεν διαγράφηκαν {}.": "{} could not be deleted.",
+"Νέο ακίνητο / μονάδα": "New property / unit",
 };

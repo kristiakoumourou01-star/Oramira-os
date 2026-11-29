@@ -127,7 +127,7 @@ function Row({ r, sec, grid, agents, onOpen, onDone, onMoved }: { r: FollowUpIte
 
   return (
     <li className={`group ${grid ? `overflow-hidden rounded-xl border bg-white shadow-[0_2px_8px_-2px_rgba(17,49,36,0.12)] ${sec === 'overdue' ? 'border-forest/30 border-l-[4px] border-l-signal-danger' : 'border-forest/30 border-l-[4px] border-l-forest'}` : ''}`}>
-      {grid && r.adName && <div className="flex items-center gap-1.5 bg-forest px-3 py-1.5 text-[12px] font-semibold text-white" title="Διαφήμιση"><Megaphone size={13} className="shrink-0" /><span className="truncate" data-no-tr>{r.adName}</span></div>}
+      {grid && r.adName && <div className="flex items-center gap-1.5 border-b border-forest/15 bg-forest/[0.1] px-3 py-1.5 text-[12px] font-semibold text-forest" title="Διαφήμιση"><Megaphone size={13} className="shrink-0" /><span className="truncate" data-no-tr>{r.adName}</span></div>}
       <div className={grid ? 'flex flex-wrap items-center gap-3 p-3' : 'flex items-center gap-3 px-4 py-3'}>
         <button type="button" disabled={pending} onClick={markDone} title="Έγινε" aria-label="Έγινε"
           className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-stone-300 text-transparent transition hover:border-forest hover:bg-forest hover:text-white"><Check size={14} /></button>
