@@ -87,7 +87,7 @@ export async function resolveCallSource(src: CallSource): Promise<{ contacts: Ca
     label = `Ομάδα: ${src.name}`;
   } else if (src.kind === 'preset') {
     label = PRESETS.find((p) => p[0] === src.key)?.[1] ?? '';
-    const closed = '(won,lost,nurture,no_response,retargeting,reactivation)';
+    const closed = '(won,lost,nurture,retargeting,reactivation)';
     if (src.key === 'stale_leads') {
       const cut = new Date(Date.now() - 14 * 864e5).toISOString();
       const { data } = await db.from('leads').select('contact_id, last_contacted_at').is('deleted_at', null).is('archived_at', null).not('status', 'in', closed).or(`last_contacted_at.is.null,last_contacted_at.lt.${cut}`).limit(5000);

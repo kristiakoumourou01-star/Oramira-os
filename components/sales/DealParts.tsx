@@ -37,7 +37,7 @@ export function DealHeader({ leadId, title, fallbackTitle, status, ownerId, agen
   const [menu, setMenu] = useState(false);
   const [fol, setFol] = useState(false);
   const [del, setDel] = useState(false);
-  const closed = status === 'won' || ['lost', 'nurture', 'no_response', 'retargeting', 'reactivation'].includes(status);
+  const closed = status === 'won' || ['lost', 'nurture', 'retargeting', 'reactivation'].includes(status);
   const run = (fn: () => Promise<unknown>) => start(async () => { await fn(); router.refresh(); });
 
   return (

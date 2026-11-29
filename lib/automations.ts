@@ -374,7 +374,7 @@ async function runCrm(svc: Svc): Promise<RunResult> {
   let delayed = 0;
   const { data: cfgRow } = await svc.from('org_settings').select('data').eq('id', 'org').maybeSingle();
   const pipes = mergePipelines((cfgRow as any)?.data?.pipelines);
-  const { data: staged } = await (svc as any).from('leads').select('id, status, pipeline, stage_entered_at, assigned_to, contacts(full_name)').not('status', 'in', '("won","lost","nurture","no_response","retargeting","reactivation")');
+  const { data: staged } = await (svc as any).from('leads').select('id, status, pipeline, stage_entered_at, assigned_to, contacts(full_name)').not('status', 'in', '("won","lost","nurture","retargeting","reactivation")');
   for (const l of (staged ?? []) as any[]) {
     const p = pipelineOf(pipes, l.pipeline);
     const late = lateBy(p, l.status, l.stage_entered_at);
@@ -533,7 +533,7 @@ async function runLeadDigest(svc: Svc): Promise<RunResult> {
   const pipes = mergePipelines((orgRow as any)?.data?.pipelines);
 
   const { data: open } = await svc.from('leads').select('id, status, assigned_to, created_at, first_response_at, pipeline, stage_entered_at')
-    .not('status', 'in', '("won","lost","nurture","no_response","retargeting","reactivation")');
+    .not('status', 'in', '("won","lost","nurture","retargeting","reactivation")');
   const { data: tasks } = await svc.from('follow_up_tasks').select('assigned_to').eq('is_done', false).lt('due_at', dayEnd.toISOString());
   const { data: views } = await svc.from('viewings').select('agent_id').gte('scheduled_at', dayStart.toISOString()).lt('scheduled_at', dayEnd.toISOString()).not('status', 'in', '("cancelled","canceled")');
 

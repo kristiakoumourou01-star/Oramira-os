@@ -21,7 +21,7 @@ export function canAssignOthers(p: Who): boolean {
   return !!p.permissions && effectiveCan(p.role, p.moduleAccess ?? [], 'leads', 'assign', p.permissions);
 }
 
-export const CLOSED_STATUSES = ['won', 'lost', 'nurture', 'no_response', 'retargeting', 'reactivation'];
+export const CLOSED_STATUSES = ['won', 'lost', 'nurture', 'retargeting', 'reactivation'];
 
 /** Ένα νέο lead (χωρίς υπεύθυνο) όπως το συμπλήρωσε ο πελάτης. */
 export interface NewLead {

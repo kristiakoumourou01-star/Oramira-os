@@ -145,7 +145,7 @@ export async function updateLeadStatus(leadId: string, status: string, reason?: 
   const { data: current } = await supabase.from('leads').select('status, contact_id').eq('id', leadId).single();
 
   // Why it closed (Settings → Pipelines → λόγοι απώλειας) — kept on the lead for the reports.
-  const closing = ['lost', 'nurture', 'no_response'].includes(status);
+  const closing = ['lost', 'nurture'].includes(status);
   const patch: Record<string, unknown> = { status, stage: stageKey && /^[a-z0-9_]{1,30}$/.test(stageKey) ? stageKey : null };
   if (closing && lostKey) { patch.lost_reason = lostKey.slice(0, 40); patch.lost_note = (reason ?? '').slice(0, 500) || null; }
   else if (!closing) { patch.lost_reason = null; patch.lost_note = null; }
@@ -172,7 +172,7 @@ export async function updateLeadStatus(leadId: string, status: string, reason?: 
   // Closing a lead clears its open work so a dead lead stops surfacing in
   // employees' follow-up / task lists. Resilient (best-effort) — a failure here
   // must never block the status change itself.
-  const CLOSING = ['lost', 'no_response', 'nurture', 'retargeting'];
+  const CLOSING = ['lost', 'nurture', 'retargeting'];
   if (CLOSING.includes(status)) {
     try {
       await Promise.all([
