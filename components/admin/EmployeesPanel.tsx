@@ -148,7 +148,7 @@ export function EmployeesPanel({ rows, actions, toolbar, canEdit, canEditDocs, m
                 const term = isTerminated(hr);
                 return (
                   <tr key={r.id} onClick={() => setView(r)} className="cursor-pointer">
-                    <td className="o-strong" data-no-tr><span className="block max-w-[180px] truncate" title={r.full_name ?? ''}>{r.full_name ?? '—'}{r.self && <span className="ml-1 font-normal text-charcoal-600">(εσείς)</span>}</span></td>
+                    <td className="o-strong"><span className="block max-w-[180px] truncate" title={r.full_name ?? ''}><span data-no-tr>{r.full_name ?? '—'}</span>{r.self && <span className="ml-1 font-normal text-charcoal-600">(εσείς)</span>}</span></td>
                     {has('job') && <td><span className="block max-w-[150px] truncate">{hr.jobTitle || '—'}</span></td>}
                     {has('dept') && <td>{hr.department || '—'}</td>}
                     {has('email') && <td data-no-tr><span className="block max-w-[180px] truncate" title={r.email ?? ''}>{r.email || '—'}</span></td>}
@@ -393,7 +393,7 @@ function StaffCard({ r, roleChoice, canEdit, onView, onEdit, onDelete }: {
       <div className="flex items-start gap-3">
         <button type="button" onClick={onView} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-forest text-[15px] font-semibold text-white" data-no-tr>{initials}</button>
         <button type="button" onClick={onView} className="min-w-0 flex-1 text-left">
-          <p className="text-[16px] font-semibold leading-snug text-charcoal" data-no-tr>{r.full_name ?? '—'}{r.self && <span className="ml-1 text-[13px] font-normal text-charcoal-600">(εσείς)</span>}</p>
+          <p className="text-[16px] font-semibold leading-snug text-charcoal"><span data-no-tr>{r.full_name ?? '—'}</span>{r.self && <span className="ml-1 text-[13px] font-normal text-charcoal-600">(εσείς)</span>}</p>
           {hr.jobTitle && <p className="truncate text-[12.5px] text-charcoal-600" data-no-tr>{hr.jobTitle}</p>}
         </button>
         {roleChoice && !r.self

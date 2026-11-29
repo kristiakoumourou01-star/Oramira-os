@@ -33,7 +33,7 @@ export function HubCard({ c, on, onSelect }: { c: HubCardDef; on: boolean; onSel
     <>
       <div className="flex items-start justify-between gap-2">
         <span className={`flex h-9 w-9 items-center justify-center rounded-xl sm:h-11 sm:w-11 icon-tile`}><c.icon size={19} strokeWidth={1.8} /></span>
-        <span className={`hidden rounded-full border px-2.5 py-0.5 text-[12px] font-medium sm:inline  ${on ? 'border-forest/20 bg-forest/10 text-forest' : 'border-stone-line text-charcoal-600'}`}>{on ? 'Ανοιχτό' : 'Πατήστε για άνοιγμα'}</span>
+        <span className={`hidden rounded-full border px-2.5 py-0.5 text-[12px] font-medium sm:inline  ${on ? 'border-forest/20 bg-forest/10 text-forest' : 'border-stone-line text-charcoal-600'}`}>{on ? 'Ανοιχτή' : 'Πατήστε για άνοιγμα'}</span>
       </div>
       <p className="mt-3 flex items-baseline justify-between gap-2 sm:mt-4">
         <span className={`truncate text-[15px] font-semibold sm:text-[17px] ${'text-charcoal'}`}>{c.title}</span>
