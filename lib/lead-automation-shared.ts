@@ -82,9 +82,9 @@ export function renderAppt(text: string, v: { name?: string | null; date: string
     .replace(/\s+,/g, ',').trim();
 }
 
-export const SEQUENCE_TEMPLATES = ['follow_up', 'nurture_intro', 'nurture_market', 'nurture_objections', 'reactivation'] as const;
+export const SEQUENCE_TEMPLATES = ['stage', 'follow_up', 'nurture_intro', 'nurture_market', 'nurture_objections', 'reactivation'] as const;
 export const TEMPLATE_EL: Record<string, string> = {
-  follow_up: 'Follow-up', nurture_intro: 'Γνωριμία', nurture_market: 'Η αγορά', nurture_objections: 'Συχνές ανησυχίες', reactivation: 'Επανενεργοποίηση',
+  stage: 'Ανάλογα με το στάδιο', follow_up: 'Follow-up', nurture_intro: 'Γνωριμία', nurture_market: 'Η αγορά', nurture_objections: 'Συχνές ανησυχίες', reactivation: 'Επανενεργοποίηση',
 };
 export const ACTION_EL: Record<SeqAction, string> = { whatsapp: 'WhatsApp', email: 'Email', call_task: 'Εργασία: τηλεφώνημα', retarget: 'Ετικέτα «Retargeting» (για διαφημίσεις)' };
 
@@ -97,8 +97,8 @@ export const DEFAULT_LEAD_AUTOMATION: LeadAutomationSettings = {
     steps: [
       { afterHours: 24, action: 'whatsapp', templateKey: 'follow_up' },
       { afterHours: 48, action: 'call_task', templateKey: '' },
-      { afterHours: 72, action: 'whatsapp', templateKey: 'nurture_market' },
-      { afterHours: 168, action: 'whatsapp', templateKey: 'nurture_objections' },
+      { afterHours: 72, action: 'email', templateKey: 'stage' },
+      { afterHours: 168, action: 'email', templateKey: 'stage' },
       { afterHours: 170, action: 'retarget', templateKey: '' },
     ],
   },
@@ -226,7 +226,25 @@ export function dueSteps(steps: SeqStep[], ageHours: number, done: Set<string>, 
   // Μόνο βήματα που «έπεσαν» τις τελευταίες 24 ώρες — ποτέ μαζεμένα παλιά βήματα μαζί.
   return steps.filter((s) => ageHours >= s.afterHours && ageHours < s.afterHours + 24 && !done.has(stepKey(s)));
 }
-export const stepKey = (s: SeqStep) => (s.action === 'call_task' ? `call@${s.afterHours}` : s.action === 'retarget' ? `retarget@${s.afterHours}` : s.templateKey);
+export const stepKey = (s: SeqStep) => (s.action === 'call_task' ? `call@${s.afterHours}` : s.action === 'retarget' ? `retarget@${s.afterHours}` : s.templateKey === 'stage' ? `stage@${s.afterHours}` : s.templateKey);
+
+/**
+ * Email «ανάλογα με το στάδιο» (οδηγός Next Level Data, ενότητα 07): το 1ο και
+ * το 2ο email της σειράς (π.χ. 3η και 7η μέρα) αλλάζουν περιεχόμενο ανάλογα με
+ * το πού βρίσκεται ο πελάτης. Κλειστά leads (won/lost) δεν παίρνουν τίποτα.
+ */
+export const STAGE_EMAILS: Record<string, [string, string]> = {
+  new: ['nurture_market', 'nurture_objections'], contacted: ['nurture_market', 'nurture_objections'], no_response: ['nurture_market', 'nurture_objections'],
+  engaged: ['stage_interest_d3', 'stage_interest_d7'], qualified: ['stage_interest_d3', 'stage_interest_d7'], waiting: ['stage_interest_d3', 'stage_interest_d7'],
+  viewing: ['stage_viewing_d3', 'stage_viewing_d7'],
+  offer: ['stage_offer_d3', 'stage_offer_d7'], negotiating: ['stage_offer_d3', 'stage_offer_d7'],
+  reserved: ['stage_reserved_d3', 'stage_reserved_d7'],
+};
+export function stageEmail(status: string, slot: number): string | null {
+  const t = STAGE_EMAILS[status]; return t ? t[Math.min(1, Math.max(0, slot))] : null;
+}
+/** Όλα τα πρότυπα που μπορεί να έχει στείλει το βήμα «slot» (για να μη σταλεί δεύτερη φορά). */
+export const stageEmailKeys = (slot: number) => new Set(Object.values(STAGE_EMAILS).map((t) => t[Math.min(1, Math.max(0, slot))]));
 
 /** Ώρα Κύπρου (για τη σύνοψη: στέλνεται μία φορά, στην ώρα που ορίσατε). */
 export function localParts(d: Date, tz = 'Europe/Nicosia'): { hour: number; date: string } {
