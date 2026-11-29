@@ -73,6 +73,7 @@ export async function addFollowUp(leadId: string, dueAt: string, note: string, a
   }
   if (error) return { ok: false, error: error.message };
   if (ins?.id) await syncActivityToCalendar(ins.id);
+  await closeAutoTasks(leadId, ins?.id ?? null);
   await logActivity({ entityType: 'lead', entityId: leadId, action: 'follow_up_scheduled', metadata: { due_at: new Date(t).toISOString() } });
   refresh(leadId);
   return { ok: true };
@@ -86,4 +87,18 @@ export async function getDealActivities(leadId: string): Promise<DealActivity[]>
   const supabase = await createSupabaseServerClient();
   const { data } = await (supabase as any).from('follow_up_tasks').select('id, type, note, due_at, assigned_to, profiles:assigned_to(full_name)').eq('lead_id', leadId).eq('is_done', false).order('due_at').limit(20);
   return ((data ?? []) as any[]).map((r) => ({ id: r.id, type: r.type ?? 'task', note: r.note, dueAt: r.due_at, assignedTo: r.assigned_to, assigneeName: r.profiles?.full_name ?? null }));
+}
+
+/**
+ * Όταν ο πωλητής βάζει δικό του follow-up, οι αυτόματες εργασίες του ίδιου lead
+ * («πρώτη επαφή», τηλεφωνικό της σειράς) κλείνουν — δεν μένουν «καθυστερημένες».
+ */
+export async function closeAutoTasks(leadId: string, keepId: string | null): Promise<void> {
+  await requireRole(['admin', 'sales', 'management']);
+  if (!UUID.test(leadId ?? '')) return;
+  const supabase = await createSupabaseServerClient();
+  let q = (supabase as any).from('follow_up_tasks').update({ is_done: true }).eq('lead_id', leadId).eq('is_done', false)
+    .or('note.like.Make first contact%,note.like.Τηλεφωνικό follow-up @%,note.like.Cadence:%');
+  if (keepId) q = q.neq('id', keepId);
+  await q;
 }

@@ -1,5 +1,7 @@
 'use server';
 
+import { closeAutoTasks } from '@/app/actions/follow-ups';
+
 import { onLeadWon } from '@/lib/pipeline';
 
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -319,6 +321,7 @@ export async function scheduleFollowUp(params: { leadId: string; contactId: stri
     await supabase.from('follow_up_tasks').update({ google_event_id: sync.googleEventId, calendar_synced_at: new Date().toISOString() }).eq('id', ft.id);
   }
 
+  await closeAutoTasks(params.leadId, ft?.id ?? null);
   await logActivity({ entityType: 'lead', entityId: params.leadId, action: 'follow_up_scheduled', metadata: { due_at: params.dueAt } });
   revalidatePath(`/crm/leads/${params.leadId}`);
   revalidatePath('/crm/leads');
