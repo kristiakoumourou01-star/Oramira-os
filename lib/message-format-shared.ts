@@ -79,11 +79,12 @@ export function emailFooterHtml(info: SignatureInfo, lang: MsgLang, marketing: b
     web && row('web', webHref, webText),
     email && row('mail', `mailto:${email}`, email),
   ].filter(Boolean).join('');
-  const logo = base && info.hasLogo ? `<td style="padding:0 14px 0 0;vertical-align:middle"><img src="${esc(`${base}/api/public/brand-logo`)}" height="40" alt="${esc(s)}" style="display:block;border:0;height:40px;width:auto;max-width:140px"></td>` : '';
+  // Το logo της εταιρείας είναι για σκούρο φόντο· στο λευκό email μπαίνει μόνο το όνομα.
+  const logo = '';
   return `<div ${MARK} style="margin-top:28px">`
     + (s ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:520px"><tr><td style="border-top:1px solid #e5e5e5;padding-top:18px">`
       + `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${logo}`
-      + `<td style="vertical-align:middle;${font}"><div style="font-size:16px;font-weight:700;color:#1f1f1f;letter-spacing:.2px">${esc(s)}</div></td></tr></table>`
+      + `<td style="vertical-align:middle;${font}"><div style="font-size:17px;font-weight:700;color:#1f1f1f;letter-spacing:.3px">${esc(s)}</div></td></tr></table>`
       + `<div style="width:44px;height:2px;background:${color};margin:12px 0 10px;line-height:2px;font-size:0">&nbsp;</div>`
       + (rows ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows}</table>` : '')
       + `</td></tr></table>` : '')
@@ -99,6 +100,9 @@ export function emailFooterHtml(info: SignatureInfo, lang: MsgLang, marketing: b
 export function emailLayout(inner: string, info: SignatureInfo | null): string {
   if (inner.includes('data-oramira-layout')) return inner;
   const color = /^#[0-9a-f]{6}$/i.test(info?.color ?? '') ? info!.color! : '#2F6F6A';
+  // Κείμενο πριν την πρώτη παράγραφο (π.χ. «Αγαπητέ/ή …,») γίνεται κι αυτό παράγραφος.
+  const lead = /^([^<]+)(<p>)/.exec(inner);
+  if (lead) inner = `<p>${lead[1].trim()}</p>${inner.slice(lead[1].length)}`;
   const body = inner.replace(/<p>/g, '<p style="margin:0 0 14px">').replace(/<ul>/g, '<ul style="margin:0 0 14px;padding-left:20px">').replace(/<li>/g, '<li style="margin:0 0 6px">');
   return `<div data-oramira-layout style="background:#f4f5f4;padding:24px 12px;margin:0">`
     + `<table role="presentation" align="center" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e6e8e6;border-radius:12px;overflow:hidden">`
