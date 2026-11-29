@@ -110,7 +110,8 @@ export async function deleteProject(projectId: string): Promise<Res> {
   const ids = ((us ?? []) as { id: string }[]).map((u) => u.id);
   if (ids.length) {
     const [r, c, h] = await Promise.all([
-      s.from('reservations').select('id', { count: 'exact', head: true }).in('unit_id', ids),
+      // Μόνο ενεργές κρατήσεις εμποδίζουν τη διαγραφή· ακυρωμένες / ληγμένες δεν μετράνε.
+      s.from('reservations').select('id', { count: 'exact', head: true }).in('unit_id', ids).not('status', 'in', '("cancelled","canceled","expired")'),
       s.from('contracts').select('id', { count: 'exact', head: true }).in('unit_id', ids),
       s.from('homeowners').select('id', { count: 'exact', head: true }).in('unit_id', ids),
     ]);
@@ -122,6 +123,7 @@ export async function deleteProject(projectId: string): Promise<Res> {
   await s.from('leads').update({ preferred_project_id: null }).eq('preferred_project_id', projectId);
   await s.from('contractor_project_assignments').delete().eq('project_id', projectId);
   if (ids.length) {
+    await s.from('reservations').delete().in('unit_id', ids).in('status', ['cancelled', 'canceled', 'expired']);
     await s.from('viewings').delete().in('unit_id', ids);
     await s.from('units').update({ building_id: null, phase_id: null }).in('id', ids);
   }
