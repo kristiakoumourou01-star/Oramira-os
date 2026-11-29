@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import { effectiveCan, isInternalRole, type Module } from '@/lib/permissions';
 import { getBranding, CONTENT_WIDTH_CLASS } from '@/lib/branding';
+import { getUiPrefs } from '@/lib/user-prefs';
 import { getOrgSettings } from '@/lib/org-settings';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { TopBar } from '@/components/layout/TopBar';
@@ -31,7 +32,9 @@ import { SIDEBAR_COOKIE, parseSidebarMode } from '@/lib/sidebar-mode-shared';
 export default async function InternalLayout({ children }: { children: React.ReactNode }) {
   const profile = await requireProfile();
   if (!isInternalRole(profile.role)) redirect(homeRouteForRole(profile.role));
-  const [{ contentWidth }, { layout: layoutPrefs, menu }] = await Promise.all([getBranding(), getOrgSettings()]);
+  const [{ contentWidth }, { layout: orgLayout, menu }, myPrefs] = await Promise.all([getBranding(), getOrgSettings(), getUiPrefs(profile.id)]);
+  // Ο λογαριασμός μου → Διάταξη: οι δικές μου επιλογές πάνω από της εταιρείας.
+  const layoutPrefs = { ...orgLayout, ...(myPrefs.layout ?? {}) };
   // Company default (Settings → Μενού & διάταξη), overridden per device by the
   // user's own choice (button in the top bar / Εμφάνιση → «Η δική μου προβολή»).
   const sidebarMode = parseSidebarMode((await cookies()).get(SIDEBAR_COOKIE)?.value) ?? layoutPrefs.sidebarDefault ?? (layoutPrefs.sidebarCompact ? 'icons' : 'full');

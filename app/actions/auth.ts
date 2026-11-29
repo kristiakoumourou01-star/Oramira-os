@@ -7,6 +7,7 @@ import { homeRouteForRole } from '@/lib/auth';
 import { isInternalRole } from '@/lib/permissions';
 import { clearImpersonationCookie } from '@/lib/impersonation';
 import { logActivity, logFailedLogin } from '@/lib/activity';
+import { getUiPrefs } from '@/lib/user-prefs';
 import { getOrgSettingsRaw } from '@/lib/org-settings';
 import { START_SCREENS } from '@/lib/org-settings-shared';
 import { isTrustedDevice } from '@/lib/mfa';
@@ -64,7 +65,10 @@ export async function login(_prevState: LoginState | undefined, formData: FormDa
   let target = homeRouteForRole(role);
   if (isInternalRole(role)) {
     const { layout } = await getOrgSettingsRaw();
-    if (START_SCREENS.some((s) => s.value === layout.startScreen)) target = layout.startScreen;
+    // Ο λογαριασμός μου → Διάταξη: η δική μου αρχική οθόνη, αλλιώς της εταιρείας.
+    const mine = (await getUiPrefs(data.user.id)).layout?.startScreen;
+    const start = mine ?? layout.startScreen;
+    if (START_SCREENS.some((s) => s.value === start)) target = start;
   }
   if (state && (state as any).must_change_password === true) target = '/account/password';
   // Step 2 (Settings → Ασφάλεια): anyone with an authenticator types the code,
