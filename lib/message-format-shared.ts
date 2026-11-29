@@ -19,6 +19,8 @@ export interface SignatureInfo {
   /** «Υπογραφή μηνυμάτων», π.χ. «Oramira Ltd». Κενό = χωρίς υπογραφή. */
   signature: string;
   phone: string; email: string; website: string;
+  /** Χρώμα εταιρείας για τα κουμπιά της υπογραφής (hex). */
+  color?: string;
 }
 export const DEFAULT_SIGNATURE = 'Oramira Ltd';
 
@@ -38,15 +40,42 @@ export function textWithSignature(text: string, sig: string): string {
   return `${t}\n— ${s}`;
 }
 
-/** Υποσέλιδο email: υπογραφή, στοιχεία επικοινωνίας και (στα marketing) γραμμή διαγραφής. */
+const CARD_LABELS: Record<MsgLang, { call: string; site: string; mail: string; wa: string }> = {
+  el: { call: 'Τηλέφωνο', site: 'Ιστοσελίδα', mail: 'Email', wa: 'WhatsApp' },
+  en: { call: 'Call', site: 'Website', mail: 'Email', wa: 'WhatsApp' },
+};
+
+/**
+ * Υποσέλιδο email: «κάρτα» της εταιρείας με κουμπιά που πατιούνται
+ * (τηλέφωνο, WhatsApp, ιστοσελίδα, email) και, στα marketing, γραμμή διαγραφής.
+ * Απλό HTML με πίνακα, ώστε να φαίνεται σωστά σε Gmail / Outlook / κινητό.
+ */
 export function emailFooterHtml(info: SignatureInfo, lang: MsgLang, marketing: boolean): string {
   const s = info.signature.trim();
   if (!s && !marketing) return '';
-  const contact = [info.phone, info.email, info.website].map((x) => x.trim()).filter(Boolean).map(esc).join(' · ');
-  return `<div ${MARK} style="margin-top:28px;padding-top:12px;border-top:1px solid #e5e5e5;font-size:12px;line-height:1.5;color:#8a8a8a">`
-    + (s ? `<div style="font-weight:600;color:#555">${esc(s)}</div>` : '')
-    + (contact ? `<div>${contact}</div>` : '')
-    + (marketing ? `<div style="margin-top:8px">${esc(UNSUB[lang])}</div>` : '')
+  const color = /^#[0-9a-f]{3,8}$/i.test(info.color ?? '') ? info.color! : '#3C5855';
+  const L = CARD_LABELS[lang];
+  const phone = info.phone.trim(), email = info.email.trim(), web = info.website.trim();
+  const digits = phone.replace(/[^\d+]/g, '');
+  const webHref = web ? (/^https?:\/\//i.test(web) ? web : `https://${web}`) : '';
+  const webText = web.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+  const btn = (href: string, icon: string, label: string, sub: string) =>
+    `<a href="${esc(href)}" style="display:inline-block;margin:0 6px 6px 0;padding:7px 12px;border:1px solid ${color};border-radius:999px;color:${color};text-decoration:none;font-size:12px;line-height:1.2;white-space:nowrap">`
+    + `${icon}&nbsp;<strong>${esc(label)}</strong>${sub ? ` <span style="color:#6b6b6b">${esc(sub)}</span>` : ''}</a>`;
+  const buttons = [
+    phone && btn(`tel:${digits}`, '&#128222;', L.call, phone),
+    phone && btn(`https://wa.me/${digits.replace(/^\+/, '')}`, '&#128172;', L.wa, ''),
+    web && btn(webHref, '&#127760;', L.site, webText),
+    email && btn(`mailto:${email}`, '&#9993;', L.mail, email),
+  ].filter(Boolean).join('');
+  return `<div ${MARK} style="margin-top:28px">`
+    + (s ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate;border:1px solid #e7e5df;border-radius:14px;background:#fafaf8;width:100%;max-width:520px"><tr>`
+      + `<td style="width:6px;background:${color};border-radius:14px 0 0 14px"></td>`
+      + `<td style="padding:14px 16px;font-family:Arial,Helvetica,sans-serif">`
+      + `<div style="font-size:15px;font-weight:700;color:#222;margin-bottom:${buttons ? '10px' : '0'}">${esc(s)}</div>`
+      + (buttons ? `<div>${buttons}</div>` : '')
+      + `</td></tr></table>` : '')
+    + (marketing ? `<div style="margin-top:10px;font-size:11px;line-height:1.5;color:#9a9a9a">${esc(UNSUB[lang])}</div>` : '')
     + '</div>';
 }
 

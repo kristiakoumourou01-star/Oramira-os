@@ -6,6 +6,7 @@ import { mergeNotifications } from '@/lib/org-settings-shared';
 import { appointmentSettings, sendAppointmentMessage } from '@/lib/appointment-messages';
 import { pushEventToGoogle } from '@/lib/calendar-sync';
 import { templateAudience } from '@/lib/sales-doctrine';
+import { channelConfigured } from '@/lib/providers';
 import { persistLearningInsights } from '@/lib/learning-loop';
 import { captureMemory } from '@/lib/executive-memory';
 import { summarizeDD } from '@/lib/due-diligence';
@@ -498,6 +499,8 @@ async function runSalesCadence(svc: Svc): Promise<RunResult> {
         await svc.from('contacts').update({ tags }).eq('id', l.contact_id);
         processed += 1;
       } else {
+        // Κανάλι χωρίς υπηρεσία αποστολής (π.χ. WhatsApp που δεν συνδέθηκε): παραλείπεται.
+        if (!channelConfigured(step.action as any)) continue;
         if (messaged) continue;
         messaged = true;
         const to = step.action === 'email' ? c?.email : c?.phone;
