@@ -136,7 +136,7 @@ function Row({ r, sec, grid, agents, onOpen, onDone, onMoved }: { r: FollowUpIte
           <span className="min-w-0 flex-1">
             {!grid && r.adName && <span className="mb-0.5 inline-flex max-w-full items-center gap-1 rounded-md bg-forest/[0.09] px-1.5 py-px text-[11px] font-semibold text-forest"><Megaphone size={11} className="shrink-0" /><span className="truncate" data-no-tr>{r.adName}</span></span>}
             <span className="block truncate text-[14px] font-semibold text-charcoal" data-no-tr>{r.name}</span>
-            {r.leadCreatedAt && <span className="block text-[11.5px] text-charcoal-600/80"><span>{r.adName ? 'Συμπλήρωσε τη φόρμα' : 'Ήρθε'}</span> <span className="font-medium tabular-nums text-charcoal" data-no-tr>{new Date(r.leadCreatedAt).toLocaleString(tag, { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></span>}
+            {r.leadCreatedAt && <span className="block text-[11.5px] text-charcoal-600/80"><span>Ήρθε</span> <span className="font-medium tabular-nums text-charcoal" data-no-tr>{new Date(r.leadCreatedAt).toLocaleString(tag, { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></span>}
             <span className={`block text-xs text-charcoal-600/80 ${grid ? 'line-clamp-2' : 'truncate'}`}>
               <span className={sec === 'overdue' ? 'font-medium text-signal-danger' : ''}>{when}</span>
               <span> · </span>{r.note ? <span data-no-tr>{r.note}</span> : <span>{activityLabel(r.type)}</span>}

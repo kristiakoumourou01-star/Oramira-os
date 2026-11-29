@@ -1,3 +1,4 @@
+import { adSource } from '@/lib/leads-shared';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getCurrentProfile } from '@/lib/auth';
 import { selectResilient } from '@/lib/db-resilient';
@@ -75,7 +76,7 @@ export async function getOpenFollowUps(): Promise<FollowUpItem[]> {
       id: r.id, dueAt: r.due_at, note: r.note ?? null, type: r.type ?? 'task', leadId: r.lead_id ?? null,
       name: r.leads?.title || r.contacts?.full_name || '—', phone: r.contacts?.phone ?? null, email: r.contacts?.email ?? null,
       ownerId: r.assigned_to ?? null, ownerName: r.owner?.full_name ?? null, leadStatus: r.leads?.status ?? null,
-      adName: /(?:^|\n)Διαφήμιση: ([^\n]+)/.exec(r.leads?.message ?? '')?.[1] ?? null,
+      adName: (() => { const a = adSource(r.leads?.message); return a ? [a.group, a.ad].filter(Boolean).join(' · ') : null; })(),
       leadCreatedAt: r.leads?.created_at ?? null,
     }));
 }

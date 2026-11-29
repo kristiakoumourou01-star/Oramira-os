@@ -49,3 +49,15 @@ export interface LeadListItem {
 export const dealValue = (l: Pick<LeadListItem, 'value' | 'budget_max' | 'budget_min'>) => Number(l.value ?? l.budget_max ?? l.budget_min ?? 0) || 0;
 /** Τίτλος deal: ο δικός του, αλλιώς το όνομα της επαφής. */
 export const dealTitle = (l: Pick<LeadListItem, 'title' | 'full_name' | 'email'>) => (l.title ?? '').trim() || l.full_name || l.email || '—';
+
+/**
+ * Από ποια διαφήμιση ήρθε ένα lead (Facebook / Instagram), από το μήνυμά του:
+ * πρώτα η ομάδα διαφημίσεων (ad set), αλλιώς η καμπάνια· και η διαφήμιση.
+ */
+export function adSource(message: string | null | undefined): { group: string | null; ad: string | null } | null {
+  const m = message ?? '';
+  const get = (k: string) => new RegExp(`(?:^|\\n)${k}: ([^\\n]+)`).exec(m)?.[1]?.trim() || null;
+  const group = get('Ομάδα διαφημίσεων') ?? get('Καμπάνια');
+  const ad = get('Διαφήμιση');
+  return group || ad ? { group, ad } : null;
+}

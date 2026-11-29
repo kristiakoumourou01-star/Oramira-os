@@ -9,6 +9,7 @@ import { formatCurrency } from '@/lib/format';
 import { DATE_TAG, currentLocale } from '@/lib/locale-shared';
 import { PopSelect } from '@/components/ui/PopSelect';
 import { LeadDrawer } from '@/components/crm/LeadDrawer';
+import { adSource } from '@/lib/leads-shared';
 
 interface Agent { id: string; full_name: string | null }
 
@@ -24,7 +25,7 @@ function ago(iso: string): string {
 }
 /** Γραμμές «Ερώτηση: απάντηση» του lead → λίστα· η διαφήμιση χωριστά. */
 const LABEL: Record<string, string> = { Timeline: 'Πότε θέλει να ξεκινήσει', Budget: 'Προϋπολογισμός' };
-const HIDE = /^(Καμπάνια|Φόρμα|Έργο \/ ακίνητο)$/;
+const HIDE = /^(Καμπάνια|Ομάδα διαφημίσεων|Φόρμα|Έργο \/ ακίνητο)$/;
 function pretty(v: string) {
   const t = v.trim();
   return /^[a-z0-9]+(_[a-z0-9]+)+$/i.test(t) ? t.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : t;
@@ -41,7 +42,8 @@ function parseAnswers(message: string | null): { ad: string | null; answers: { q
     if (HIDE.test(q)) continue;
     answers.push({ q: LABEL[q] ?? q.replace(/\?$/, '').replace(/^./, (c) => c.toUpperCase()), a: a.split(', ').map(pretty).join(', ') });
   }
-  return { ad, answers };
+  const src = adSource(message);
+  return { ad: src ? [src.group, src.ad].filter(Boolean).join(' · ') : ad, answers };
 }
 
 function budget(min: number | null, max: number | null): string | null {
@@ -149,7 +151,7 @@ export function NewLeadsInbox({ leads: initial, agents, currentUserId, canClaim,
                       </span>
                       <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[12.5px] text-charcoal-600">
                         <Clock size={12} className="shrink-0" />
-                        <span>{ad ? 'Συμπλήρωσε τη φόρμα' : 'Ήρθε'}</span>
+                        <span>Ήρθε</span>
                         <span className="font-medium text-charcoal tabular-nums">{dateTime(l.createdAt)}</span>
                         <span>·</span><span>{ago(l.createdAt)}</span>
                       </span>

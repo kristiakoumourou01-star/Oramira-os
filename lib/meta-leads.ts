@@ -57,7 +57,8 @@ export async function intakeMetaLead(body: Record<string, any>) {
   const ad = pickAny('ad_name', 'ad');
   const form = pickAny('form_name', 'form');
   const platform = (pickAny('platform') ?? '').toLowerCase();
-  const head = [campaign && `Καμπάνια: ${campaign}`, ad && `Διαφήμιση: ${ad}`, form && `Φόρμα: ${form}`].filter(Boolean) as string[];
+  const adset = pickAny('adset_name', 'adset');
+  const head = [campaign && `Καμπάνια: ${campaign}`, adset && `Ομάδα διαφημίσεων: ${adset}`, ad && `Διαφήμιση: ${ad}`, form && `Φόρμα: ${form}`].filter(Boolean) as string[];
 
   if (!email && !phone) return { ok: false as const, error: 'email or phone required' };
   const res = await intakeInboundLead({
