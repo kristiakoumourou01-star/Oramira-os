@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Check, Shuffle, MessageCircle, BellRing, ListOrdered, Sun, Plus, Trash2, Palmtree, CalendarCheck } from 'lucide-react';
 import { saveOrgSlice } from '@/app/actions/org-settings';
+import { testLeadEmails } from '@/app/actions/marketing-automations';
 import { UndoButton } from '@/components/admin/UndoButton';
 import {
   ACTION_EL, APPT_VARS, renderAppt, type ApptChannel, LEAD_SOURCES, SEQUENCE_TEMPLATES, SOURCE_EL, TEMPLATE_EL, pickRoundRobin,
@@ -158,6 +159,7 @@ export function LeadAutomationForm({ initial, canEdit, team, part = 'settings', 
           <label className="flex items-center gap-2"><input type="checkbox" disabled={!canEdit || !v.welcome.enabled} checked={v.welcome.whatsapp} onChange={(e) => set((x) => ({ ...x, welcome: { ...x.welcome, whatsapp: e.target.checked } }))} /> WhatsApp</label>
           <label className="flex items-center gap-2"><input type="checkbox" disabled={!canEdit || !v.welcome.enabled} checked={v.welcome.email} onChange={(e) => set((x) => ({ ...x, welcome: { ...x.welcome, email: e.target.checked } }))} /> Email</label>
         </div>
+        {canEdit && <EmailTest />}
       </div>
 
       </>)}
@@ -304,6 +306,26 @@ export function LeadAutomationForm({ initial, canEdit, team, part = 'settings', 
           <Link href="/crm/duplicates" className="ml-auto text-sm text-forest hover:underline">Διπλές επαφές →</Link>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Δοκιμή: στέλνει όλα τα email της σειράς (καλωσόρισμα + 3η/7η μέρα ανά στάδιο) σε ένα email. */
+function EmailTest() {
+  const [to, setTo] = useState('info@oramiraltd.com');
+  const [lang, setLang] = useState<'el' | 'en' | 'ru'>('el');
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-stone-line pt-3 text-sm">
+      <span className="text-charcoal-600">Δοκιμή email:</span>
+      <input className="input h-8 w-[220px] py-1 text-sm" type="email" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Email δοκιμής" />
+      <select className="input h-8 w-[90px] py-1 text-sm" value={lang} onChange={(e) => setLang(e.target.value as any)} aria-label="Γλώσσα"><option value="el">EL</option><option value="en">EN</option><option value="ru">RU</option></select>
+      <button type="button" disabled={pending} className="btn-secondary h-8 py-1 text-sm" onClick={() => start(async () => {
+        const r = await testLeadEmails(to, lang);
+        setMsg(r.ok ? { ok: true, text: `Στάλθηκαν ${r.sent} email δοκιμής${r.failed ? ` · ${r.failed} απέτυχαν` : ''}.` } : { ok: false, text: r.error });
+      })}>{pending ? 'Αποστολή…' : 'Αποστολή δοκιμής'}</button>
+      {msg && <span className={msg.ok ? 'text-forest' : 'text-signal-danger'}>{msg.text}</span>}
     </div>
   );
 }

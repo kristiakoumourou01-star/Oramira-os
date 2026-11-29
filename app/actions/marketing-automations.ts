@@ -7,7 +7,7 @@ import { createSupabaseServerClient, createSupabaseServiceRoleClient } from '@/l
 import { getChannelAdapter } from '@/lib/providers';
 import { notifyUser } from '@/lib/notifications';
 import { htmlBody, stripNewCols, NEW_COL_RE } from '@/lib/campaign-send';
-import { defaultSenderNames, getSignatureInfo } from '@/lib/communications';
+import { defaultSenderNames, getSignatureInfo, sendLeadEmailTests } from '@/lib/communications';
 import { pickText, withSignature, type MsgLang } from '@/lib/message-format-shared';
 import { cleanSender } from '@/lib/campaigns-shared';
 import { cleanAutomation, cleanSchedule, nextRun, renderAutomation, SAMPLE_VARS, type AutomationInput, type SendHistoryRow, type RunHistoryRow } from '@/lib/marketing-automations-shared';
@@ -136,4 +136,14 @@ export async function runAutomationsNow(): Promise<R<{ summary: string }>> {
   const r = await runJobManual('marketing_automations');
   revalidatePath('/marketing');
   return r.status === 'success' ? { ok: true, summary: r.summary } : { ok: false, error: r.summary };
+}
+
+/** Δοκιμή των email της σειράς leads (καλωσόρισμα + 3η/7η μέρα ανά στάδιο) σε μία διεύθυνση. */
+export async function testLeadEmails(to: string, lang: 'el' | 'en' | 'ru' = 'el'): Promise<R<{ sent: number; failed: number; skipped: number }>> {
+  const me = await requireRole(['admin', 'management']);
+  const email = String(to ?? '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'Μη έγκυρο email.' };
+  const r = await sendLeadEmailTests(email, ['el', 'en', 'ru'].includes(lang) ? lang : 'el', { name: 'Δοκιμή', project: 'ORA HOMES', agent: me.fullName ?? 'Oramira' });
+  if (!r.sent && !r.failed) return { ok: false, error: 'Δεν στάλθηκε τίποτα: δεν έχει συνδεθεί υπηρεσία email.' };
+  return { ok: true, ...r } as any;
 }
