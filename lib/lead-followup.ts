@@ -21,6 +21,33 @@ const SOURCE_LABEL: Record<string, string> = {
 
 // Speed-to-lead doctrine: a new lead should be contacted within the hour.
 const FIRST_TOUCH_WINDOW_MS = 60 * 60 * 1000;
+const TZ = 'Europe/Nicosia';
+/** Ώρες εργασίας (ώρα Κύπρου): μέσα σε αυτές η πρώτη επαφή είναι «μέσα στην ώρα». */
+const WORK_FROM = 8, WORK_TO = 19;
+
+function cyprusParts(d: Date) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value]));
+  return { ymd: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) };
+}
+/** 23:59 ώρα Κύπρου της μέρας ymd = εργασία «χωρίς ώρα» (φαίνεται στο «Σήμερα» όλη τη μέρα). */
+function dayOnlyCyprus(ymd: string): string {
+  for (const off of ['+02:00', '+03:00']) {
+    const d = new Date(`${ymd}T23:59:00${off}`);
+    if (cyprusParts(d).hour === 23) return d.toISOString();
+  }
+  return new Date(`${ymd}T21:59:00Z`).toISOString();
+}
+/**
+ * Πότε λήγει η πρώτη επαφή: μέσα στις ώρες εργασίας σε 1 ώρα· αλλιώς (βράδυ /
+ * νύχτα) για την επόμενη εργάσιμη μέρα, χωρίς συγκεκριμένη ώρα — όχι «καθυστερημένο».
+ */
+export function firstTouchDue(now = new Date()): string {
+  const { ymd, hour } = cyprusParts(now);
+  if (hour >= WORK_FROM && hour < WORK_TO) return new Date(now.getTime() + FIRST_TOUCH_WINDOW_MS).toISOString();
+  if (hour < WORK_FROM) return dayOnlyCyprus(ymd);
+  const tomorrow = cyprusParts(new Date(now.getTime() + 12 * 3600 * 1000)).ymd;
+  return dayOnlyCyprus(tomorrow);
+}
 
 export async function ensureFirstFollowUp(
   supabase: SupabaseClient<any>,
@@ -43,7 +70,7 @@ export async function ensureFirstFollowUp(
 
     const label = SOURCE_LABEL[opts.source ?? ''] ?? '';
     const note = `Make first contact with new ${label ? `${label} ` : ''}lead — call or message within the hour`;
-    const dueAt = new Date(Date.now() + FIRST_TOUCH_WINDOW_MS).toISOString();
+    const dueAt = firstTouchDue();
 
     // Upgrade the trigger's task in place if present; otherwise create one.
     const { data: existing } = await supabase

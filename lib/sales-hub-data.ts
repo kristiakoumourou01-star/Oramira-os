@@ -63,7 +63,7 @@ export async function getNewLeads(): Promise<NewLead[]> {
 /** Ανοιχτά follow-ups (με τα στοιχεία του πελάτη) για τη σελίδα Follow-ups. */
 export async function getOpenFollowUps(): Promise<FollowUpItem[]> {
   const supabase = (await createSupabaseServerClient()) as any;
-  const SEL = 'id, due_at, note, lead_id, assigned_to, contacts(full_name, phone, email), leads(status, title), owner:assigned_to(full_name)';
+  const SEL = 'id, due_at, note, lead_id, assigned_to, contacts(full_name, phone, email), leads(status, title, created_at, message), owner:assigned_to(full_name)';
   const rows = (await selectResilient(
     supabase.from('follow_up_tasks').select(`${SEL}, type`).eq('is_done', false).order('due_at').limit(2000),
     () => supabase.from('follow_up_tasks').select(SEL).eq('is_done', false).order('due_at').limit(2000),
@@ -75,6 +75,8 @@ export async function getOpenFollowUps(): Promise<FollowUpItem[]> {
       id: r.id, dueAt: r.due_at, note: r.note ?? null, type: r.type ?? 'task', leadId: r.lead_id ?? null,
       name: r.leads?.title || r.contacts?.full_name || '—', phone: r.contacts?.phone ?? null, email: r.contacts?.email ?? null,
       ownerId: r.assigned_to ?? null, ownerName: r.owner?.full_name ?? null, leadStatus: r.leads?.status ?? null,
+      adName: /(?:^|\n)Διαφήμιση: ([^\n]+)/.exec(r.leads?.message ?? '')?.[1] ?? null,
+      leadCreatedAt: r.leads?.created_at ?? null,
     }));
 }
 

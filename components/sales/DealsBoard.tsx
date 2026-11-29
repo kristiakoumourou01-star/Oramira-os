@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Archive, Filter, ChevronRight, ChevronDown, AlertTriangle, X, Trophy, ThumbsDown, ThumbsUp,
-  Trash2, ArrowRightLeft, Plus, Search, Phone, Users, CheckSquare, Flag, Mail, Utensils, Home, ArchiveRestore, Clock, Pencil, UserPlus,
+  Trash2, ArrowRightLeft, Plus, Search, Phone, Users, CheckSquare, Flag, Mail, Utensils, Home, ArchiveRestore, Clock, Pencil, UserPlus, Megaphone,
 } from 'lucide-react';
 import { StageEditor } from '@/components/sales/StageEditor';
 import type { LeadListItem } from '@/lib/leads-shared';
@@ -225,8 +225,10 @@ export function DealsBoard({ leads: initial, cfg, rawCfg, canEditStages = false,
     const Ic = ACT_ICON[l.next_activity_type ?? ''] ?? ChevronRight;
     return (
       <div key={l.id} draggable={!pending} onDragStart={(e) => onCardDragStart(e, l.id)} onDragEnd={() => { setDrag(null); setOver(null); }} onClick={() => setOpenId(l.id)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') setOpenId(l.id); }}
-        className={`group relative rounded-xl px-3 py-2.5 text-sm transition hover:bg-white hover:shadow-[0_4px_16px_-6px_rgba(17,49,36,0.18)] bg-white/70 ${rot ? 'shadow-[inset_3px_0_0_0_rgb(251_113_133)]' : ''} ${drag === l.id ? 'opacity-40' : ''} cursor-grab active:cursor-grabbing`}>
+        className={`group relative rounded-xl border border-stone-line bg-white px-3 py-2.5 text-sm shadow-[0_1px_3px_rgba(17,49,36,0.08)] transition hover:border-forest/40 hover:shadow-[0_4px_16px_-6px_rgba(17,49,36,0.22)] ${rot ? 'shadow-[inset_3px_0_0_0_rgb(251_113_133)]' : ''} ${drag === l.id ? 'opacity-40' : ''} cursor-grab active:cursor-grabbing`}>
+        {l.ad_name && <span className="mb-1.5 inline-flex max-w-full items-center gap-1 rounded-md bg-forest/[0.08] px-1.5 py-0.5 text-[11px] font-semibold text-forest" title="Διαφήμιση"><Megaphone size={11} className="shrink-0" /><span className="truncate" data-no-tr>{l.ad_name}</span></span>}
         <p className="block pr-6 font-semibold leading-snug text-charcoal group-hover:text-forest" data-no-tr>{dealTitle(l)}</p>
+        <p className="mt-0.5 flex items-center gap-1 text-[11px] text-charcoal-600/80"><Clock size={11} className="shrink-0" /><span>{l.ad_name ? 'Συμπλήρωσε τη φόρμα' : 'Ήρθε'}</span> <span className="tabular-nums" data-no-tr>{new Date(l.created_at).toLocaleString(DATE_TAG[currentLocale().lang], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></p>
         {!isClosed(l.status) && (
           <span className="absolute right-2 top-2 hidden gap-1 group-hover:flex">
             <button type="button" onClick={(e) => { e.stopPropagation(); markWon(l); }} title="Won" aria-label="Won" className="flex h-6 items-center rounded-md border border-forest/25 bg-white px-1.5 text-[11px] font-semibold text-forest hover:bg-forest/[0.06]"><ThumbsUp size={12} /></button>
@@ -337,7 +339,7 @@ export function DealsBoard({ leads: initial, cfg, rawCfg, canEditStages = false,
                     <p className="mt-1 text-xs text-charcoal-600/75"><span className="font-semibold text-charcoal">{formatCurrency(sum)}</span> · {st.probability}%</p>
                     <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full" style={{ backgroundColor: `rgb(${tone} / 0.15)` }}><div className="h-full rounded-full" style={{ width: `${Math.max(3, Math.min(100, st.probability))}%`, backgroundColor: `rgb(${tone})` }} /></div>
                   </div>
-                  <div className="flex min-h-[120px] flex-1 flex-col gap-1 px-1.5 pb-2">
+                  <div className="flex min-h-[120px] flex-1 flex-col gap-2 px-1.5 pb-2">
                     {items.map((l) => card(l))}
                     {items.length === 0 && !drag && <p className="mx-2 mt-2 rounded-xl border border-dashed py-6 text-center text-xs text-charcoal-600/50" style={{ borderColor: `rgb(${tone} / 0.3)` }}>Κανένα deal</p>}
                   </div>
@@ -350,7 +352,7 @@ export function DealsBoard({ leads: initial, cfg, rawCfg, canEditStages = false,
                 <div className="flex items-center gap-2"><ThumbsUp size={14} className="text-forest" /><p className="flex-1 text-[15px] font-semibold tracking-tight text-forest">Won</p><span className="rounded-full bg-forest/10 px-2 py-0.5 text-[11px] font-semibold text-forest">{won.length}</span></div>
                 <p className="mt-1 text-xs text-charcoal-600/75"><span className="font-semibold text-charcoal">{formatCurrency(won.reduce((s, l) => s + dealValue(l), 0))}</span></p>
               </div>
-              <div className="flex flex-col gap-1 px-1.5 pb-2">{won.map((l) => card(l))}</div>
+              <div className="flex flex-col gap-2 px-1.5 pb-2">{won.map((l) => card(l))}</div>
               {drag && <p className="mx-3 mb-3 rounded-xl border-2 border-dashed border-forest/25 py-6 text-center text-xs font-medium text-forest">Αφήστε εδώ → Won</p>}
               {!allClosed && wonAll.length > won.length && <button type="button" onClick={() => setShowClosed(true)} className="px-3.5 pb-3 text-left text-xs text-charcoal-600/70 hover:text-forest">+{wonAll.length - won.length} παλαιότερα</button>}
             </div>}
@@ -360,7 +362,7 @@ export function DealsBoard({ leads: initial, cfg, rawCfg, canEditStages = false,
                 <div className="flex items-center gap-2"><ThumbsDown size={14} className="text-signal-danger" /><p className="flex-1 text-[15px] font-semibold tracking-tight text-signal-danger">Lost</p><span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-signal-danger">{lost.length}</span></div>
                 <p className="mt-1 text-xs text-charcoal-600/75"><span className="font-semibold text-charcoal">{formatCurrency(lost.reduce((s, l) => s + dealValue(l), 0))}</span></p>
               </div>
-              <div className="flex flex-col gap-1 px-1.5 pb-2">{lost.map((l) => card(l))}</div>
+              <div className="flex flex-col gap-2 px-1.5 pb-2">{lost.map((l) => card(l))}</div>
               {drag && <p className="mx-3 mb-3 rounded-xl border-2 border-dashed border-rose-300 py-6 text-center text-xs font-medium text-signal-danger">Αφήστε εδώ → Lost</p>}
               {!allClosed && lostAll.length > lost.length && <button type="button" onClick={() => setShowClosed(true)} className="px-3.5 pb-3 text-left text-xs text-charcoal-600/70 hover:text-forest">+{lostAll.length - lost.length} παλαιότερα</button>}
             </div>}

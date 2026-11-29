@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Phone, Users, CheckSquare, Flag, Mail, Utensils, Home, AlarmClock, Search, MessageCircle, ListPlus, AlertTriangle, CalendarClock, Sun, List, LayoutGrid } from 'lucide-react';
+import { Check, Phone, Users, CheckSquare, Flag, Mail, Utensils, Home, AlarmClock, Search, MessageCircle, ListPlus, AlertTriangle, CalendarClock, Sun, List, LayoutGrid, Megaphone } from 'lucide-react';
 import { completeAndNext, updateFollowUp } from '@/app/actions/follow-ups';
 import { snoozeTo, toLocalInput, dayOnly, isDayOnly, tomorrowDayOnly } from '@/lib/follow-ups-shared';
 import { activityLabel } from '@/lib/activity-types';
@@ -126,14 +126,17 @@ function Row({ r, sec, grid, agents, onOpen, onDone, onMoved }: { r: FollowUpIte
   const postpone = (iso: string) => start(async () => { const res = await updateFollowUp(r.id, { dueAt: iso }); if (!res.ok) { setErr(res.error); return; } setSnooze(false); onMoved(iso); router.refresh(); });
 
   return (
-    <li className={`group ${grid ? 'rounded-xl border border-stone-line bg-white' : ''}`}>
+    <li className={`group ${grid ? `overflow-hidden rounded-xl border bg-white shadow-[0_2px_8px_-2px_rgba(17,49,36,0.12)] ${sec === 'overdue' ? 'border-forest/30 border-l-[4px] border-l-signal-danger' : 'border-forest/30 border-l-[4px] border-l-forest'}` : ''}`}>
+      {grid && r.adName && <div className="flex items-center gap-1.5 bg-forest px-3 py-1.5 text-[12px] font-semibold text-white" title="Διαφήμιση"><Megaphone size={13} className="shrink-0" /><span className="truncate" data-no-tr>{r.adName}</span></div>}
       <div className={grid ? 'flex flex-wrap items-center gap-3 p-3' : 'flex items-center gap-3 px-4 py-3'}>
         <button type="button" disabled={pending} onClick={markDone} title="Έγινε" aria-label="Έγινε"
           className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-stone-300 text-transparent transition hover:border-forest hover:bg-forest hover:text-white"><Check size={14} /></button>
         <button type="button" onClick={onOpen} className={`flex min-w-0 flex-1 items-center gap-3 text-left ${grid ? 'basis-[calc(100%-3rem)]' : ''}`} title="Άνοιγμα καρτέλας">
           <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${sec === 'overdue' ? 'bg-rose-100 text-signal-danger' : 'bg-forest/10 text-forest'}`}><I size={14} /></span>
           <span className="min-w-0 flex-1">
+            {!grid && r.adName && <span className="mb-0.5 inline-flex max-w-full items-center gap-1 rounded-md bg-forest/[0.09] px-1.5 py-px text-[11px] font-semibold text-forest"><Megaphone size={11} className="shrink-0" /><span className="truncate" data-no-tr>{r.adName}</span></span>}
             <span className="block truncate text-[14px] font-semibold text-charcoal" data-no-tr>{r.name}</span>
+            {r.leadCreatedAt && <span className="block text-[11.5px] text-charcoal-600/80"><span>{r.adName ? 'Συμπλήρωσε τη φόρμα' : 'Ήρθε'}</span> <span className="font-medium tabular-nums text-charcoal" data-no-tr>{new Date(r.leadCreatedAt).toLocaleString(tag, { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></span>}
             <span className={`block text-xs text-charcoal-600/80 ${grid ? 'line-clamp-2' : 'truncate'}`}>
               <span className={sec === 'overdue' ? 'font-medium text-signal-danger' : ''}>{when}</span>
               <span> · </span>{r.note ? <span data-no-tr>{r.note}</span> : <span>{activityLabel(r.type)}</span>}

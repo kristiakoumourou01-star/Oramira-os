@@ -45,6 +45,10 @@ export interface NewLead {
 
 export interface FollowUpItem {
   id: string;
+  /** Από ποια διαφήμιση ήρθε το lead (Facebook / Instagram), αν υπάρχει. */
+  adName?: string | null;
+  /** Πότε μπήκε / συμπλήρωσε τη φόρμα το lead. */
+  leadCreatedAt?: string | null;
   dueAt: string;
   note: string | null;
   type: string;
