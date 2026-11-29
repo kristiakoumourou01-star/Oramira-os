@@ -48,7 +48,7 @@ export const getEnrichedLeads = cache(async function getEnrichedLeads(): Promise
 
   const [leads, { data: followUps }] = await Promise.all([
     selectResilient(
-      scoped(supabase.from('leads').select(`${FULL}, stage, lost_reason, title, value, currency, expected_close_date, labels, won_at, lost_at, archived_at, in_inbox`)).order('created_at', { ascending: false }),
+      scoped(supabase.from('leads').select(`${FULL}, stage, lost_reason, title, value, currency, expected_close_date, labels, won_at, lost_at, archived_at, in_inbox, message`)).order('created_at', { ascending: false }),
       () => selectResilient(
         scoped(supabase.from('leads').select(`${FULL}, stage, lost_reason`)).order('created_at', { ascending: false }),
         () => selectResilient(
@@ -108,6 +108,8 @@ export const getEnrichedLeads = cache(async function getEnrichedLeads(): Promise
       stage: (l as any).stage ?? null,
       lost_reason: (l as any).lost_reason ?? null,
       is_returning: !!(l as any).is_returning,
+      // Από ποια διαφήμιση ήρθε (Facebook / Instagram), αν υπάρχει.
+      ad_name: (/(?:^|\n)Διαφήμιση: ([^\n]+)/.exec((l as any).message ?? '')?.[1] ?? null),
       title: (l as any).title ?? null,
       value: (l as any).value != null ? Number((l as any).value) : null,
       currency: (l as any).currency ?? 'EUR',

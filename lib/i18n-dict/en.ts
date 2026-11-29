@@ -5612,4 +5612,6 @@ export const EN: Record<string, string> = {
 "Αρχική οθόνη και πλαϊνό μενού — μόνο για εσάς.": "Start screen and side menu — just for you.",
 "Ποια κουτιά βλέπετε στον Πίνακα — μόνο για εσάς.": "Which boxes you see on the Dashboard — just for you.",
 "Σε «Προβολή ως» δεν αλλάζουν οι προτιμήσεις του χρήστη.": "In “View as”, the user's preferences can't be changed.",
+"Συμπλήρωσε τη φόρμα": "Filled in the form",
+"Διαφήμιση": "Ad",
 };

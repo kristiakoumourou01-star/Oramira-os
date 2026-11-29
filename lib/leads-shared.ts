@@ -7,6 +7,8 @@ export interface LeadListItem {
   phone: string | null;
   status: string;
   source: string;
+  /** Όνομα της διαφήμισης (leads από Facebook / Instagram). */
+  ad_name?: string | null;
   budget_min: number | null;
   budget_max: number | null;
   ai_score: number | null;

@@ -299,7 +299,8 @@ function EventBlock({ item, lane, onClick, draggable, onDragStart, onDragEnd }: 
   const d = new Date(item.start);
   const startMin = d.getHours() * 60 + d.getMinutes();
   const top = minsToPx(startMin);
-  const height = Math.max(18, (item.durationMin / 60) * HOUR_PX - 2);
+  // Δεν ξεπερνά το τέλος της ημέρας του πλέγματος.
+  const height = Math.max(18, Math.min((item.durationMin / 60) * HOUR_PX - 2, GRID_PX - top - 2));
   const s = styleFor(item.type);
   return (
     <button

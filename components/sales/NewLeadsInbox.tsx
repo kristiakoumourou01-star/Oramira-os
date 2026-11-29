@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Phone, Mail, Wallet, Clock, PhoneOff, Search, UserPlus, Inbox, ChevronDown } from 'lucide-react';
+import { Phone, Mail, Wallet, Clock, PhoneOff, Search, UserPlus, Inbox, ChevronDown, Megaphone } from 'lucide-react';
 import { claimLead, assignNewLead } from '@/app/actions/lead-claim';
 import { dayKey, type NewLead } from '@/lib/sales-hub-shared';
 import { formatCurrency } from '@/lib/format';
@@ -138,7 +138,8 @@ export function NewLeadsInbox({ leads: initial, agents, currentUserId, canClaim,
               const open = openCard === l.id;
               const { ad, answers } = parseAnswers(l.message);
               return (
-                <article key={l.id} className={`anim-fade flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-shadow hover:shadow-[0_4px_14px_rgba(0,0,0,0.07)] ${open ? 'border-forest/40' : 'border-stone-line'}`}>
+                <article key={l.id} className={`anim-fade flex min-w-0 flex-col overflow-hidden rounded-2xl border border-l-[4px] border-l-forest bg-white shadow-[0_2px_8px_-2px_rgba(17,49,36,0.14)] transition-shadow hover:shadow-[0_6px_18px_-4px_rgba(17,49,36,0.2)] ${open ? 'border-forest/50' : 'border-forest/25'}`}>
+                  {ad && <div className="flex items-center gap-1.5 bg-forest px-4 py-1.5 text-[12px] font-semibold text-white" title="Διαφήμιση"><Megaphone size={13} className="shrink-0" /><span className="truncate" data-no-tr>{ad}</span></div>}
                   <button type="button" onClick={() => setOpenCard(open ? null : l.id)} aria-expanded={open} className="flex w-full items-start gap-3 p-4 text-left">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-forest/[0.09] text-[14px] font-semibold text-forest" data-no-tr>{(l.name || l.email || '?').trim().slice(0, 1).toUpperCase()}</span>
                     <span className="min-w-0 flex-1">
@@ -148,10 +149,10 @@ export function NewLeadsInbox({ leads: initial, agents, currentUserId, canClaim,
                       </span>
                       <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[12.5px] text-charcoal-600">
                         <Clock size={12} className="shrink-0" />
+                        <span>{ad ? 'Συμπλήρωσε τη φόρμα' : 'Ήρθε'}</span>
                         <span className="font-medium text-charcoal tabular-nums">{dateTime(l.createdAt)}</span>
                         <span>·</span><span>{ago(l.createdAt)}</span>
                       </span>
-                      {ad && <span className="mt-0.5 block truncate text-[12px] text-charcoal-600/80" data-no-tr>{ad}</span>}
                     </span>
                     <ChevronDown size={16} className={`mt-1 shrink-0 text-charcoal-600/60 transition-transform ${open ? 'rotate-180' : ''}`} />
                   </button>
