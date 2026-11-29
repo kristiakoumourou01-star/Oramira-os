@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { FileBarChart, Gift, Plus, Search, X, Trash2, Copy, Send, Handshake, Pencil, Power, Zap } from 'lucide-react';
+import { FileBarChart, Gift, Plus, Search, X, Trash2, Copy, Send, Handshake, Pencil, Power, Zap, Mail, MessageSquare, MessageCircle, Bell } from 'lucide-react';
 import { PopSelect } from '@/components/ui/PopSelect';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { toneFor } from '@/lib/status-tone-shared';
@@ -40,7 +40,8 @@ function fromPrefill(p: Prefill): { main: Main; channel: ChanFilter } {
   const t = p.tab ?? '';
   if (t === 'automations') return { main: 'automations', channel: 'all' };
   if (t === 'referrals') return { main: 'referrals', channel: 'all' };
-  const ch = (CHANNELS as string[]).includes(p.channel ?? '') ? (p.channel as CampaignChannel) : (CHANNELS as string[]).includes(t) ? (t as CampaignChannel) : 'all';
+  // Όπως στο FitnessCRM: κάθε κανάλι έχει τη δική του κάρτα· χωρίς επιλογή ανοίγει το Email.
+  const ch = (CHANNELS as string[]).includes(p.channel ?? '') ? (p.channel as CampaignChannel) : (CHANNELS as string[]).includes(t) ? (t as CampaignChannel) : 'email';
   return { main: 'campaigns', channel: ch };
 }
 
@@ -74,11 +75,14 @@ export function MarketingHub({ campaigns, groups, contacts, tags, prefill, refer
   const brief = chan === 'all' ? BRIEF_ALL : BRIEF[chan];
   const roleLabel = (r: string) => `Όλοι: ${ROLE_EL[r] ?? r}`;
   const go = (k: string) => {
-    setTab(k as Main); setPg(0); setQ('');
+    setPg(0); setQ('');
     const u = new URL(window.location.href);
-    u.search = k === 'campaigns' ? (chan === 'all' ? '?tab=campaigns' : `?tab=campaigns&channel=${chan}`) : `?tab=${k}`;
+    if ((CHANNELS as string[]).includes(k)) { setTab('campaigns'); setChan(k as CampaignChannel); u.search = `?tab=campaigns&channel=${k}`; }
+    else { setTab(k as Main); u.search = `?tab=${k}`; }
     window.history.replaceState(null, '', u.toString());
   };
+  const count = (c: CampaignChannel) => campaigns.filter((x) => x.channel === c).length;
+  const activeCard = tab === 'campaigns' ? (chan === 'all' ? 'email' : chan) : tab;
   const del = (c: CampaignRow) => {
     if (!confirm(`Διαγραφή της καμπάνιας «${c.name}»;`)) return;
     start(async () => { const r = await deleteCampaign(c.id); setMsg(r.ok ? { ok: true, text: 'Η καμπάνια διαγράφηκε.' } : { ok: false, text: r.error }); router.refresh(); });
@@ -87,14 +91,15 @@ export function MarketingHub({ campaigns, groups, contacts, tags, prefill, refer
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <button type="button" onClick={() => go('referrals')} className={`${link} ${tab === 'referrals' ? '!border-forest !bg-forest !text-white' : ''}`}><Gift size={14} /> Συστάσεις <span className="tabular-nums opacity-70">{referrals.codes.length}</span></button>
-        <button type="button" onClick={() => router.push('/reports?tab=campaigns')} className={link}><FileBarChart size={14} /> Αναφορές</button>
-        <button type="button" onClick={() => router.push('/benefits')} className={link}><Handshake size={14} /> Benefits</button>
-      </div>
-      <HubCards cols={2} active={tab} onSelect={go} cards={[
-        { key: 'campaigns', icon: Send, title: 'Καμπάνιες', value: campaigns.length, sub: 'Μηνύματα μία φορά: τώρα ή σε ημερομηνία' },
-        { key: 'automations', icon: Zap, title: 'Αυτοματισμοί', value: activeAutomations, sub: 'Μηνύματα που φεύγουν μόνα τους, κάθε μέρα' },
+      <HubCards cols={4} active={activeCard} onSelect={go} cards={[
+        { key: 'email', icon: Mail, title: 'Email', value: count('email'), sub: 'Καμπάνιες email' },
+        { key: 'sms', icon: MessageSquare, title: 'SMS', value: count('sms'), sub: 'Καμπάνιες με γραπτό μήνυμα' },
+        { key: 'whatsapp', icon: MessageCircle, title: 'WhatsApp', value: count('whatsapp'), sub: 'Μηνύματα WhatsApp' },
+        { key: 'push', icon: Bell, title: 'Push', value: count('push'), sub: 'Ειδοποιήσεις στο κινητό' },
+        { key: 'automations', icon: Zap, title: 'Αυτοματισμοί', value: activeAutomations, sub: 'Μηνύματα που φεύγουν μόνα τους' },
+        { key: 'referrals', icon: Gift, title: 'Συστάσεις', value: referrals.codes.length, sub: 'Κωδικοί σύστασης και εξαργυρώσεις' },
+        { key: 'reports', icon: FileBarChart, title: 'Αναφορές', sub: 'Αποτελέσματα καμπανιών', href: '/reports?tab=campaigns' },
+        { key: 'benefits', icon: Handshake, title: 'Benefits', sub: 'Εκπτώσεις συνεργατών για τους πελάτες σας', href: '/benefits' },
       ]} />
 
       {msg && <p className={`anim-fade rounded-xl border px-4 py-2.5 text-sm ${msg.ok ? 'border-forest/20 bg-forest/[0.05] text-forest' : 'border-signal-danger/30 bg-rose-50 text-signal-danger'}`}>{msg.text}</p>}
@@ -120,12 +125,6 @@ export function MarketingHub({ campaigns, groups, contacts, tags, prefill, refer
       {tab === 'campaigns' && (
         <div className="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0 rounded-2xl border border-stone-line bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-            <div className="flex flex-wrap items-center gap-1.5 border-b border-stone-line px-4 pb-3 pt-4 sm:px-5">
-              {(['all', ...CHANNELS] as ChanFilter[]).map((c) => {
-                const n = c === 'all' ? campaigns.length : campaigns.filter((x) => x.channel === c).length;
-                return <button key={c} type="button" onClick={() => { setChan(c); setPg(0); window.history.replaceState(null, '', c === 'all' ? '?tab=campaigns' : `?tab=campaigns&channel=${c}`); }} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] font-medium transition-colors ${chan === c ? 'border-forest bg-forest text-white' : 'border-stone-line text-charcoal-600 hover:text-charcoal'}`}>{c === 'all' ? <span>Όλα</span> : <span data-no-tr>{CHANNEL_NAME[c]}</span>}<span className="tabular-nums opacity-70">{n}</span></button>;
-              })}
-            </div>
             <div className="flex flex-wrap items-center gap-2 p-4 text-[14px] text-charcoal-600 sm:p-5">
               <span>Προβάλλονται</span>
               <PopSelect ariaLabel="Εγγραφές ανά σελίδα" width="w-[72px]" value={String(per)} onChange={(v) => { setPer(Number(v)); setPg(0); }} options={[['10', '10'], ['25', '25'], ['50', '50'], ['100', '100']]} />

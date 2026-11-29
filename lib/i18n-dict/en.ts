@@ -5655,4 +5655,10 @@ export const EN: Record<string, string> = {
 "Email δοκιμής": "Test email",
 "Αποστολή δοκιμής": "Send test",
 "Στάλθηκαν {} email δοκιμής": "Sent {} test emails",
+"Καμπάνιες email": "Email campaigns",
+"Καμπάνιες με γραπτό μήνυμα": "Text message campaigns",
+"Μηνύματα WhatsApp": "WhatsApp messages",
+"Ειδοποιήσεις στο κινητό": "Mobile push notifications",
+"Μηνύματα που φεύγουν μόνα τους": "Messages that send themselves",
+"Αποτελέσματα καμπανιών": "Campaign results",
 };
