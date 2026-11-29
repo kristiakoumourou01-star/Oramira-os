@@ -42,7 +42,8 @@ export async function getSignatureInfo(): Promise<SignatureInfo> {
     const { data } = await (createSupabaseServiceRoleClient() as any).from('org_settings').select('data').eq('id', 'org').maybeSingle();
     const o = mergeOrgSettings(data?.data ?? {});
     const b = o.business;
-    const v: SignatureInfo = { signature: o.communication.signature, phone: b.landline || b.mobile || '', email: o.communication.emailReplyTo || b.invoiceEmail || '', website: b.website || '' };
+    const { data: br } = await (createSupabaseServiceRoleClient() as any).from('org_branding').select('color_primary').eq('id', 'org').maybeSingle();
+    const v: SignatureInfo = { signature: o.communication.signature, phone: b.landline || b.mobile || '', email: o.communication.emailReplyTo || b.invoiceEmail || '', website: b.website || '', color: br?.color_primary || undefined };
     sigCache = { at: Date.now(), v };
     return v;
   } catch { return { signature: 'Oramira Ltd', phone: '', email: '', website: '' }; }
@@ -79,6 +80,9 @@ export async function sendMessage(args: SendArgs): Promise<{ status: string; pro
   } else {
     status = 'failed'; // no destination on file
   }
+
+  // Ό,τι δεν φεύγει πραγματικά (δεν έχει συνδεθεί υπηρεσία για το κανάλι) δεν καταγράφεται.
+  if (provider === 'log') return { status: 'skipped', provider };
 
   await supabase.from('contact_communications').insert({
     contact_id: args.contactId,

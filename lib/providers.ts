@@ -197,6 +197,11 @@ const gmailEmailAdapter: ChannelAdapter = {
  * adapter. The `integrations` table is the future home for admin-configured
  * credentials surfaced through the UI.
  */
+/** Υπάρχει πραγματική υπηρεσία αποστολής για το κανάλι (όχι μόνο καταγραφή); */
+export function channelConfigured(channel: Channel): boolean {
+  return getChannelAdapter(channel) !== logAdapter;
+}
+
 export function getChannelAdapter(channel: Channel): ChannelAdapter {
   if (channel === 'whatsapp') {
     if (process.env.META_WHATSAPP_TOKEN && process.env.META_WHATSAPP_PHONE_ID) return metaWhatsAppAdapter;
