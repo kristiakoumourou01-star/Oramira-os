@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { LABEL_CLASS, LABEL_COLORS } from '@/lib/pipeline-shared';
 import { Check, Plus, Trash2, Star, ChevronDown, ChevronRight, FileText, X, GripVertical } from 'lucide-react';
@@ -61,7 +61,17 @@ export function PipelineSettingsEditor({ initial, canEdit, vatRates }: { initial
     patch({ pipelines: [...v.pipelines, { key, name: 'Νέο pipeline', stages: [{ key: 'new', status: 'new', label: 'Νέο', probability: 5, maxDays: 2 }, { key: 'contacted', status: 'contacted', label: 'Επικοινωνία', probability: 20, maxDays: 5 }, { key: 'offer', status: 'offer', label: 'Προσφορά', probability: 60, maxDays: 10 }, { key: 'won', status: 'won', label: 'Κλείσιμο', probability: 100, maxDays: null }] }] });
     setOpen(key);
   };
-  const save = () => start(async () => { const r = await saveOrgSlice('pipelines', v); if (r.ok) { setMsg({ ok: true, text: 'Αποθηκεύτηκε.' }); router.refresh(); } else setMsg({ ok: false, text: r.error }); });
+  const save = () => start(async () => { const r = await saveOrgSlice('pipelines', v); if (r.ok) { setDirty(false); setMsg({ ok: true, text: 'Αποθηκεύτηκε.' }); router.refresh(); } else setMsg({ ok: false, text: r.error }); });
+  // Αυτόματη αποθήκευση: κάθε αλλαγή σώζεται μόνη της λίγο μετά (χωρίς να ψάχνετε το κουμπί).
+  const [dirty, setDirty] = useState(false);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (!canEdit) return;
+    setDirty(true);
+    const t = setTimeout(() => { start(async () => { const r = await saveOrgSlice('pipelines', v); if (r.ok) { setDirty(false); setMsg((m) => (m && !m.ok ? m : { ok: true, text: 'Αποθηκεύτηκε αυτόματα.' })); } else setMsg({ ok: false, text: r.error }); }); }, 900);
+    return () => clearTimeout(t);
+  }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
   const c = v.commission;
   const setC = (p: Partial<PipelineSettings['commission']>) => patch({ commission: { ...c, ...p } });
 
@@ -204,7 +214,8 @@ export function PipelineSettingsEditor({ initial, canEdit, vatRates }: { initial
       </div>
 
       {canEdit && (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-stone-line bg-white/95 px-4 py-2.5 shadow-sm backdrop-blur">
+          {dirty && !msg && <span className="text-sm text-charcoal-600">Αποθήκευση αλλαγών…</span>}
           <button type="button" disabled={pending} onClick={save} className="btn-primary"><Check size={14} /> {pending ? 'Αποθήκευση…' : 'Αποθήκευση'}</button>
           {msg && <span className={`text-sm ${msg.ok ? 'text-signal-success' : 'text-signal-danger'}`}>{msg.text}</span>}
           {msg?.ok && <UndoButton slice="pipelines" />}
