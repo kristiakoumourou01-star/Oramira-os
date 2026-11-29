@@ -139,11 +139,11 @@ export async function runAutomationsNow(): Promise<R<{ summary: string }>> {
 }
 
 /** Δοκιμή των email της σειράς leads (καλωσόρισμα + 3η/7η μέρα ανά στάδιο) σε μία διεύθυνση. */
-export async function testLeadEmails(to: string, lang: 'el' | 'en' | 'ru' = 'el'): Promise<R<{ sent: number; failed: number; skipped: number }>> {
+export async function testLeadEmails(to: string, lang: 'el' | 'en' | 'ru' = 'el', only?: string): Promise<R<{ sent: number; failed: number; skipped: number }>> {
   const me = await requireRole(['admin', 'management']);
   const email = String(to ?? '').trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'Μη έγκυρο email.' };
-  const r = await sendLeadEmailTests(email, ['el', 'en', 'ru'].includes(lang) ? lang : 'el', { name: 'Δοκιμή', project: 'ORA HOMES', agent: me.fullName ?? 'Oramira' });
+  const r = await sendLeadEmailTests(email, ['el', 'en', 'ru'].includes(lang) ? lang : 'el', { name: 'Δοκιμή', project: 'ORA HOMES', agent: me.fullName ?? 'Oramira' }, only && /^[a-z0-9_]{2,40}$/.test(only) ? only : undefined);
   if (!r.sent && !r.failed) return { ok: false, error: 'Δεν στάλθηκε τίποτα: δεν έχει συνδεθεί υπηρεσία email.' };
   return { ok: true, ...r } as any;
 }
