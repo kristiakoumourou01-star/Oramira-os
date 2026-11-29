@@ -16,7 +16,7 @@ import { mergeReservations, type ReservationSettings } from '@/lib/pricing-share
 import { lateBy, mergePipelines, pipelineOf, stageIndex } from '@/lib/pipeline-shared';
 import { runMarketingAutomations } from '@/lib/marketing-automations';
 import { langOf } from '@/lib/message-format-shared';
-import { audienceFor, digestText, dueSteps, localParts, nextCallWindow, mergeLeadAutomation, type DigestCounts, type LeadAutomationSettings } from '@/lib/lead-automation-shared';
+import { audienceFor, digestText, dueSteps, localParts, nextCallWindow, mergeLeadAutomation, stageEmail, stageEmailKeys, type DigestCounts, type LeadAutomationSettings, type SeqStep } from '@/lib/lead-automation-shared';
 
 /**
  * Oramira OS — Automation Center engine.
@@ -460,8 +460,11 @@ async function runSalesCadence(svc: Svc): Promise<RunResult> {
   const { data: leads } = await svc
     .from('leads')
     .select('id, status, created_at, entered_at, assigned_to, contact_id, first_response_at, contacts(full_name, email, phone, buyer_type, preferred_language, marketing_opt_in, tags), owner:assigned_to(full_name), projects:preferred_project_id(name)')
-    .in('status', ['new', 'contacted'])
+    .not('status', 'in', '("won","lost","nurture","retargeting","reactivation")')
     .gte('entered_at', new Date(now - horizon * 60 * 60 * 1000).toISOString());
+  // Τα email «ανάλογα με το στάδιο»: 1ο, 2ο… κατά σειρά ωρών.
+  const stageSteps = cfg.steps.filter((s) => s.templateKey === 'stage').sort((a, b) => a.afterHours - b.afterHours);
+  const slotOf = (s: SeqStep) => stageSteps.indexOf(s);
 
   let processed = 0; let stopped = 0;
   for (const l of (leads ?? []) as any[]) {
@@ -482,8 +485,13 @@ async function runSalesCadence(svc: Svc): Promise<RunResult> {
       if (t.note === 'Cadence: phone follow-up') done.add('call@48');
     }
     for (const tag of (c?.tags ?? []) as string[]) if (tag === 'Retargeting') for (const st of cfg.steps) if (st.action === 'retarget') done.add(`retarget@${st.afterHours}`);
-    const due = dueSteps(cfg.steps, ageH, done, replied, cfg.stopOnReply);
-    if (replied && cfg.stopOnReply) { stopped += 1; continue; }
+    stageSteps.forEach((st, i) => { const keys = stageEmailKeys(i); if ((sent ?? []).some((x: any) => keys.has(x.template_key))) done.add(`stage@${st.afterHours}`); });
+    // Τα WhatsApp / κλήση / retargeting τρέχουν μόνο όσο ο πελάτης δεν έχει απαντήσει και είναι ακόμη στην αρχή·
+    // τα email «ανάλογα με το στάδιο» τρέχουν παράλληλα σε κάθε ανοιχτό στάδιο (οδηγός, ενότητα 07).
+    const early = ['new', 'contacted', 'no_response'].includes(l.status);
+    const halted = !early || (replied && cfg.stopOnReply);
+    const due = dueSteps(cfg.steps, ageH, done, false, false).filter((s) => s.templateKey === 'stage' || !halted);
+    if (halted && !due.length) { if (replied && cfg.stopOnReply) stopped += 1; continue; }
     const audience = audienceFor(c?.preferred_language, c?.buyer_type, c?.phone, c?.full_name);
     const vars = { name: c?.full_name ?? 'there', project: l.projects?.name ?? 'Oramira', agent: l.owner?.full_name ?? 'Oramira' };
     // Ένα μήνυμα ανά εκτέλεση: ποτέ δύο μηνύματα στον ίδιο πελάτη την ίδια στιγμή.
@@ -505,7 +513,9 @@ async function runSalesCadence(svc: Svc): Promise<RunResult> {
         messaged = true;
         const to = step.action === 'email' ? c?.email : c?.phone;
         if (!to) continue;
-        await sendTemplate({ contactId: l.contact_id, leadId: l.id, channel: step.action, templateKey: step.templateKey, to, vars, audience });
+        const key = step.templateKey === 'stage' ? stageEmail(l.status, slotOf(step)) : step.templateKey;
+        if (!key) continue;
+        await sendTemplate({ contactId: l.contact_id, leadId: l.id, channel: step.action, templateKey: key, to, vars, audience });
         processed += 1;
       }
     }

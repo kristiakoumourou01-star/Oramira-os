@@ -5650,4 +5650,5 @@ export const EN: Record<string, string> = {
 "Φωτεινή εκδοχή του κύριου": "Bright version of the main colour",
 "Απαλό από το κύριο χρώμα": "Soft, from the main colour",
 "Από το δεύτερο χρώμα": "From the second colour",
+"Ανάλογα με το στάδιο": "Depends on the stage",
 };
