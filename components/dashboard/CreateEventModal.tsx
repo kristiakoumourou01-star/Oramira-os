@@ -144,7 +144,7 @@ export function CreateEventModal({ preset, leads = [], projects = [], team = [],
 
   return (
     <div className="ws-fade-in fixed inset-0 z-40 flex items-center justify-center bg-charcoal/30 p-4 backdrop-blur-[2px]" onClick={onClose}>
-      <div className="ws-pop flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_24px_60px_rgba(31,77,58,0.18)]" onClick={(e) => e.stopPropagation()}>
+      <div className="ws-pop flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_24px_60px_rgb(var(--c-forest)/0.18)]" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className="flex items-center justify-between border-b border-stone-line px-5 py-3.5">
           <h3 className="text-[17px] font-semibold text-charcoal">{editing ? 'Edit event' : 'New event'}</h3>

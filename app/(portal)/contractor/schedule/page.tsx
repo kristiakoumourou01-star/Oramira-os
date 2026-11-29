@@ -37,7 +37,7 @@ export default async function ContractorSchedulePage() {
       className="flex items-center justify-between gap-3 px-6 py-4 transition-colors hover:bg-stone/60"
     >
       <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-sand-100 text-forest">
+        <div className="flex h-9 w-9 items-center justify-center rounded-full icon-tile">
           {v.status === 'completed' ? <CheckCircle2 size={15} strokeWidth={1.75} /> : v.status === 'en_route' ? <Truck size={15} strokeWidth={1.75} /> : <CalendarClock size={15} strokeWidth={1.75} />}
         </div>
         <div>

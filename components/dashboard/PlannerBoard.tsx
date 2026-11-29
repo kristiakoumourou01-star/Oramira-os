@@ -242,7 +242,7 @@ export function PlannerBoard({ events: propEvents, leads = [], projects = [], te
         onPointerMove={dragging ? (ev) => setDrag((d) => (d && d.id === e.id ? { ...d, offset: Math.round((ev.clientY - d.startY) / SNAP_PX) * SNAP_PX } : d)) : undefined}
         onPointerUp={dragging ? () => endDrag(item) : undefined}
         onClick={!draggable && e.href ? () => router.push(e.href!) : undefined}
-        className={`group absolute flex flex-col overflow-hidden rounded-lg border-l-[3px] px-2 py-0.5 text-charcoal shadow-[0_1px_4px_rgba(31,77,58,0.05)] transition-all duration-200 ease-out hover:z-30 hover:-translate-y-px hover:shadow-[0_10px_24px_rgba(31,77,58,0.15)] ${e.color ? '' : BLOCK[e.type]} ${draggable ? 'cursor-grab' : 'cursor-pointer'} ${dragging ? 'z-50 cursor-grabbing opacity-90 shadow-[0_12px_30px_rgba(31,77,58,0.18)]' : ''} ${resizing ? 'z-50 shadow-[0_12px_30px_rgba(31,77,58,0.18)]' : ''} ${completed ? 'opacity-55 saturate-50' : ''} ${live && !dragging && !resizing ? 'ring-2 ring-forest/40 shadow-[0_0_0_3px_rgba(31,77,58,0.06)]' : ''}`}
+        className={`group absolute flex flex-col overflow-hidden rounded-lg border-l-[3px] px-2 py-0.5 text-charcoal shadow-[0_1px_4px_rgb(var(--c-forest)/0.05)] transition-all duration-200 ease-out hover:z-30 hover:-translate-y-px hover:shadow-[0_10px_24px_rgb(var(--c-forest)/0.15)] ${e.color ? '' : BLOCK[e.type]} ${draggable ? 'cursor-grab' : 'cursor-pointer'} ${dragging ? 'z-50 cursor-grabbing opacity-90 shadow-[0_12px_30px_rgb(var(--c-forest)/0.18)]' : ''} ${resizing ? 'z-50 shadow-[0_12px_30px_rgb(var(--c-forest)/0.18)]' : ''} ${completed ? 'opacity-55 saturate-50' : ''} ${live && !dragging && !resizing ? 'ring-2 ring-forest/40 shadow-[0_0_0_3px_rgb(var(--c-forest)/0.06)]' : ''}`}
         style={colorStyle}
       >
         <div className="flex items-center justify-between gap-1">
@@ -398,7 +398,7 @@ export function PlannerBoard({ events: propEvents, leads = [], projects = [], te
         )}
         {plannerTab === 'route' && routePlan ? <RoutePlan plan={routePlan} embedded /> : (<>
         {/* Quick add */}
-        <div className="mb-2.5 flex items-center gap-2 rounded-xl bg-forest/[0.06] px-3 py-1.5 shadow-[inset_0_0_0_1px_rgba(31,77,58,0.05)] transition-shadow focus-within:shadow-[inset_0_0_0_1px_rgba(200,169,107,0.55)]">
+        <div className="mb-2.5 flex items-center gap-2 rounded-xl bg-forest/[0.06] px-3 py-1.5 shadow-[inset_0_0_0_1px_rgb(var(--c-forest)/0.05)] transition-shadow focus-within:shadow-[inset_0_0_0_1px_rgba(200,169,107,0.55)]">
           <Plus size={14} className="text-forest" />
           <input value={quickAdd} onChange={(e) => setQuickAdd(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submitQuickAdd(); } }} placeholder="Quick add — e.g. Call Michael tomorrow at 11" className="min-w-0 flex-1 bg-transparent text-sm text-charcoal placeholder:text-charcoal-600/50 focus:outline-none" />
         </div>
@@ -449,7 +449,7 @@ export function PlannerBoard({ events: propEvents, leads = [], projects = [], te
           </div>
         )}
         {/* Sticky hour gutter + day columns (Day / 3-Day / Week) */}
-        <div className="relative max-h-[320px] overflow-y-auto rounded-xl bg-white shadow-[inset_0_0_0_1px_rgba(31,77,58,0.05)]">
+        <div className="relative max-h-[320px] overflow-y-auto rounded-xl bg-white shadow-[inset_0_0_0_1px_rgb(var(--c-forest)/0.05)]">
           <div className="flex" style={{ height: (END_HOUR - START_HOUR) * HOUR_PX }}>
             <div className="sticky left-0 z-20 shrink-0 bg-white" style={{ width: GUTTER_PX }}>
               {HOURS.map((h, i) => (
@@ -471,11 +471,11 @@ export function PlannerBoard({ events: propEvents, leads = [], projects = [], te
         <p className="mb-2.5 text-sm font-semibold text-charcoal">Quick actions</p>
         <div className="grid grid-cols-4 gap-2">
           {quickActions.map((a) => (
-            <button key={a.label} onClick={a.onClick} title={a.label} aria-label={a.label} className="flex aspect-square items-center justify-center rounded-xl bg-forest/[0.06] text-forest shadow-[inset_0_0_0_1px_rgba(31,77,58,0.06)] transition-all hover:-translate-y-0.5 hover:bg-forest/10 hover:shadow-[0_6px_16px_rgba(31,77,58,0.14)]">
+            <button key={a.label} onClick={a.onClick} title={a.label} aria-label={a.label} className="flex aspect-square items-center justify-center rounded-xl icon-tile transition-all hover:-translate-y-0.5">
               <a.icon size={17} strokeWidth={1.85} />
             </button>
           ))}
-          <Link href="/crm/leads" title="New lead" aria-label="New lead" className="flex aspect-square items-center justify-center rounded-xl bg-forest/[0.06] text-forest shadow-[inset_0_0_0_1px_rgba(31,77,58,0.06)] transition-all hover:-translate-y-0.5 hover:bg-forest/10 hover:shadow-[0_6px_16px_rgba(31,77,58,0.14)]">
+          <Link href="/crm/leads" title="New lead" aria-label="New lead" className="flex aspect-square items-center justify-center rounded-xl icon-tile transition-all hover:-translate-y-0.5">
             <UserPlus size={17} strokeWidth={1.85} />
           </Link>
         </div>
@@ -495,7 +495,7 @@ export function PlannerBoard({ events: propEvents, leads = [], projects = [], te
       {menu && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
-          <div className="fixed z-50 w-44 overflow-hidden rounded-xl border border-[#E8E0D2] bg-white py-1 shadow-[0_12px_40px_rgba(31,77,58,0.16)]" style={{ left: Math.min(menu.x, (typeof window !== 'undefined' ? window.innerWidth : 9999) - 190), top: menu.y }}>
+          <div className="fixed z-50 w-44 overflow-hidden rounded-xl border border-[#E8E0D2] bg-white py-1 shadow-[0_12px_40px_rgb(var(--c-forest)/0.16)]" style={{ left: Math.min(menu.x, (typeof window !== 'undefined' ? window.innerWidth : 9999) - 190), top: menu.y }}>
             <MenuItem icon={Pencil} label={menu.e.recurring ? 'Edit…' : 'Edit'} onClick={() => {
               if (menu.e.recurring) { setScopeDialog({ action: 'edit', eventId: menu.eventId, occurrenceISO: menu.e.occurrenceISO ?? menu.e.start, e: menu.e }); setMenu(null); return; }
               setPreset({ editId: menu.eventId, type: (menu.e.type === 'external' ? 'meeting' : menu.e.type), title: menu.e.title, startISO: menu.e.start, durationMin: menu.e.durationMin, priority: (menu.e.priority as any) ?? 'normal', color: menu.e.color }); setMenu(null);
@@ -516,7 +516,7 @@ export function PlannerBoard({ events: propEvents, leads = [], projects = [], te
       {/* recurring scope chooser */}
       {scopeDialog && (
         <div className="ws-fade-in fixed inset-0 z-50 flex items-center justify-center bg-charcoal/30 p-4" onClick={() => setScopeDialog(null)}>
-          <div className="ws-pop w-full max-w-xs rounded-[18px] bg-white p-5 shadow-[0_24px_60px_rgba(31,77,58,0.18)]" onClick={(ev) => ev.stopPropagation()}>
+          <div className="ws-pop w-full max-w-xs rounded-[18px] bg-white p-5 shadow-[0_24px_60px_rgb(var(--c-forest)/0.18)]" onClick={(ev) => ev.stopPropagation()}>
             <p className="mb-1 text-sm font-semibold text-charcoal">{scopeDialog.action === 'edit' ? 'Edit recurring event' : 'Cancel recurring event'}</p>
             <p className="mb-4 text-xs text-charcoal-600/60">Apply to which events in the series?</p>
             <div className="space-y-2">

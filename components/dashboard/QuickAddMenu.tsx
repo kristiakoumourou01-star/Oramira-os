@@ -35,7 +35,7 @@ export function QuickAddMenu() {
         <div className="anim-fade absolute left-0 top-full z-50 mt-1.5 w-60 overflow-hidden rounded-xl border border-stone-line bg-white py-1 text-charcoal shadow-[0_12px_32px_-8px_rgba(0,0,0,0.25)]">
           {ITEMS.map((it) => (
             <Link key={it.label} href={it.href} onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-3 py-2 text-[13.5px] hover:bg-forest/[0.06]">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-forest/[0.09] text-forest"><it.icon size={14} /></span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg icon-tile"><it.icon size={14} /></span>
               <span>{it.label}</span>
             </Link>
           ))}

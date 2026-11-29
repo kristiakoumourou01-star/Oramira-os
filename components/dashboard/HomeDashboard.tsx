@@ -83,7 +83,7 @@ export function HomeDashboard({ d, name, planner }: { d: HomeData; name: string;
           <ul className="max-h-[380px] divide-y divide-stone-line overflow-y-auto border-t border-stone-line">
             {d.activity.map((a, i) => {
               const Icon = a.kind === 'payment' ? CreditCard : a.kind === 'lead' ? UserPlus : a.kind === 'reservation' ? KeyRound : a.kind === 'contract' ? FileSignature : Eye;
-              const body = (<><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-forest/[0.08] text-forest"><Icon size={15} /></span><span className="min-w-0"><span className="block text-[14px] text-charcoal">{a.parts ? a.parts.map((x, k) => <span key={k}>{k > 0 && ' · '}{x.data ? <span data-no-tr>{x.t}</span> : <span>{x.t}</span>}</span>) : <span data-no-tr>{a.text}</span>}</span><span className="font-mono text-[12px] text-charcoal-600">{dt(a.at)}</span></span></>);
+              const body = (<><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg icon-tile"><Icon size={15} /></span><span className="min-w-0"><span className="block text-[14px] text-charcoal">{a.parts ? a.parts.map((x, k) => <span key={k}>{k > 0 && ' · '}{x.data ? <span data-no-tr>{x.t}</span> : <span>{x.t}</span>}</span>) : <span data-no-tr>{a.text}</span>}</span><span className="font-mono text-[12px] text-charcoal-600">{dt(a.at)}</span></span></>);
               return <li key={i}>{a.href ? <Link href={a.href} className="flex items-center gap-3 px-5 py-2.5 hover:bg-stone-50">{body}</Link> : <div className="flex items-center gap-3 px-5 py-2.5">{body}</div>}</li>;
             })}
             {d.activity.length === 0 && <li className={`px-5 py-8 text-center ${muted}`}>Καμία δραστηριότητα ακόμη.</li>}

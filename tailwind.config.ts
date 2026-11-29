@@ -36,6 +36,7 @@ const config: Config = {
           deep: 'rgb(var(--c-forest-deep) / <alpha-value>)',
           50: 'rgb(var(--c-forest-50) / <alpha-value>)',
         },
+        glow: 'rgb(var(--c-glow) / <alpha-value>)',
         sand: {
           DEFAULT: 'rgb(var(--c-sand) / <alpha-value>)',
           100: 'rgb(var(--c-sand-100) / <alpha-value>)',

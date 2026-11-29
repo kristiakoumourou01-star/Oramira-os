@@ -86,7 +86,7 @@ export function ProjectsBoard({ projects: initial, canEdit, stages, rawStages, c
     <div key={p.id} role="button" tabIndex={0} onClick={() => setOpenId(p.id)} onKeyDown={(e) => { if (e.key === 'Enter') setOpenId(p.id); }}
       draggable={compact && canEdit} onDragStart={(e) => { setDrag(p.id); e.dataTransfer.effectAllowed = 'move'; }} onDragEnd={() => { setDrag(null); setOver(null); }}
       className={compact ? `${laneRow} cursor-pointer ${drag === p.id ? 'opacity-40' : ''}` : 'cursor-pointer rounded-[14px] border border-stone-line bg-white p-4 shadow-sm transition-colors duration-150 hover:border-forest/40'}>
-      {!compact && <div className="mb-3 flex items-start justify-between"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-forest/[0.09] text-forest"><Building2 size={18} /></span><StatusPill tone={toneFor(p.status)} dot>{statusLabel(p.status)}</StatusPill></div>}
+      {!compact && <div className="mb-3 flex items-start justify-between"><span className="flex h-10 w-10 items-center justify-center rounded-xl icon-tile"><Building2 size={18} /></span><StatusPill tone={toneFor(p.status)} dot>{statusLabel(p.status)}</StatusPill></div>}
       <p className={compact ? 'font-semibold text-charcoal' : 'text-[17px] font-semibold text-charcoal'} data-no-tr>{p.name}</p>
       {p.location && <p className="mt-0.5 flex items-center gap-1 text-[13px] text-charcoal-600" data-no-tr><MapPin size={12} strokeWidth={1.75} /> {p.location}</p>}
       <div className={`${compact ? 'mt-1.5' : 'mt-3 border-t border-stone-line pt-3'} flex items-center justify-between text-[13px]`}>

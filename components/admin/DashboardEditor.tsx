@@ -94,7 +94,7 @@ export function DashboardEditor({ initial, roles, canEdit }: { initial: Dashboar
                   onDragEnd={() => { setDrag(null); setOver(null); }}
                   className={`relative flex items-center gap-3 rounded-xl border bg-white px-3 py-3 ${over === i && drag !== i ? 'border-forest ring-2 ring-forest/30' : 'border-stone-line'} ${drag === i ? 'opacity-50' : ''} ${b.visible ? '' : 'opacity-60'}`}>
                   <span className={`text-charcoal-600/40 ${canEdit ? 'cursor-grab active:cursor-grabbing' : ''}`} title="Σύρετε για αλλαγή σειράς"><GripVertical size={16} /></span>
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-forest/[0.07] text-forest"><LayoutGrid size={15} /></span>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg icon-tile"><LayoutGrid size={15} /></span>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-charcoal">{def.label}</p>
                     <p className="truncate text-xs text-charcoal-600/60">{def.hint}</p>

@@ -60,7 +60,7 @@ export function RolesAdmin({ roles, counts, people = [], migrationMissing }: { r
           return (
             <article key={choiceOf(c.sel)} className="flex flex-col rounded-[14px] border border-stone-line bg-white p-4 shadow-sm">
               <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-forest/[0.09] text-forest">{owner ? <Lock size={18} /> : <ShieldCheck size={18} />}</span>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl icon-tile">{owner ? <Lock size={18} /> : <ShieldCheck size={18} />}</span>
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-1.5">
                     <span className="truncate text-[16px] font-semibold text-charcoal" {...(c.system ? {} : { 'data-no-tr': true })}>{c.name}</span>

@@ -111,7 +111,7 @@ export function TeamTasks({ rows, staff, me, isLead, initialView, reports, group
                     <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label="Επιλογή" checked={sel.has(r.key)} onChange={() => toggle(r.key)} className="h-4 w-4 accent-[rgb(var(--c-forest))]" /></td>
                     <td className="min-w-[220px]">
                       <span className="flex items-center gap-2">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-forest/[0.09] text-forest">{r.kind === 'call' ? <PhoneCall size={14} /> : <ListChecks size={14} />}</span>
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg icon-tile">{r.kind === 'call' ? <PhoneCall size={14} /> : <ListChecks size={14} />}</span>
                         <span className="min-w-0">
                           <span className={`block max-w-[340px] truncate font-semibold text-charcoal ${r.status === 'done' ? 'line-through decoration-charcoal-600/40' : ''}`} data-no-tr>{r.title}</span>
                           <span className="flex flex-wrap gap-x-2 text-[12px] text-charcoal-600">

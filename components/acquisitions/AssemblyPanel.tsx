@@ -10,7 +10,7 @@ export function AssemblyPanel({ clusters }: { clusters: AssemblyCluster[] }) {
   if (clusters.length === 0) {
     return (
       <div className="panel flex flex-col items-center p-10 text-center">
-        <span className="mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-forest/8 text-forest"><Puzzle size={20} /></span>
+        <span className="mb-2 flex h-11 w-11 items-center justify-center rounded-2xl icon-tile"><Puzzle size={20} /></span>
         <p className="text-sm font-medium text-charcoal">No assembly clusters yet</p>
         <p className="mt-1 max-w-sm text-xs text-charcoal-600/60">Tag parcels with the same <span className="font-medium">assembly area</span> and once two or more owners share one, potential land-assembly plays will surface here.</p>
       </div>

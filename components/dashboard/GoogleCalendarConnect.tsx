@@ -28,7 +28,7 @@ export function GoogleCalendarConnect({ connected, configured, big = false }: { 
   if (big) {
     return (
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-stone-line bg-white px-4 py-3 shadow-[0_1px_2px_rgba(17,49,36,0.04)]">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest/10 text-forest"><Calendar size={18} /></span>
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl icon-tile"><Calendar size={18} /></span>
         <div className="min-w-[12rem] flex-1">
           <p className="text-sm font-semibold text-charcoal">Συνδέστε το Google Calendar σας</p>
           <p className="text-xs text-charcoal-600/75">Οι ξεναγήσεις και τα ραντεβού σας μπαίνουν αυτόματα στο ημερολόγιό σας. Συνδέεται μόνο το δικό σας.</p>

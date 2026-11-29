@@ -14,7 +14,7 @@ const LEG_TONE = { ok: 'text-charcoal-600/50', tight: 'text-champagne-600', conf
 export function RoutePlan({ plan, embedded = false }: { plan: RoutePlanData; embedded?: boolean }) {
   if (plan.stops.length === 0) {
     if (!embedded) return null; // nothing to route today
-    return <div className="flex flex-col items-center py-10 text-center"><span className="mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-forest/8 text-forest"><Route size={18} /></span><p className="text-sm text-charcoal-600/60">No viewings scheduled today — nothing to route.</p></div>;
+    return <div className="flex flex-col items-center py-10 text-center"><span className="mb-2 flex h-10 w-10 items-center justify-center rounded-2xl icon-tile"><Route size={18} /></span><p className="text-sm text-charcoal-600/60">No viewings scheduled today — nothing to route.</p></div>;
   }
 
   const legByToId = new Map(plan.legs.map((l) => [l.toId, l]));

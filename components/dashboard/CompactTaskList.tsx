@@ -73,7 +73,7 @@ export function CompactTaskList({ tasks }: { tasks: CompactTask[] }) {
       </div>
       {visible.length === 0 ? (
         <div className="rounded-xl border border-dashed border-forest/20 bg-forest/[0.03] p-5 text-center">
-          <span className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-full bg-forest/10 text-forest"><Sparkles size={16} strokeWidth={1.8} /></span>
+          <span className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-full icon-tile"><Sparkles size={16} strokeWidth={1.8} /></span>
           <p className="text-sm font-medium text-charcoal">{filter === 'overdue' ? 'Nothing overdue — you’re on top of it.' : filter === 'today' ? 'No tasks due today.' : 'Your task list is clear.'}</p>
           <p className="mt-1 text-xs text-charcoal-600/60">{filter === 'all' ? 'The system auto-creates tasks for hot leads, unpaid deposits, and expiring contracts — new items will land here.' : 'Use the planner above to schedule your next block, or check the Command Center for what matters most.'}</p>
         </div>

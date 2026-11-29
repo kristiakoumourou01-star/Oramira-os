@@ -65,7 +65,7 @@ export default async function ContractorCoordinationPage() {
           <ul className="divide-y divide-stone-line">
             {Array.from(assigned.entries()).map(([id, name]) => (
               <li key={id} className="flex items-center gap-3 py-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-sand-100 text-forest">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full icon-tile">
                   <HardHat size={16} strokeWidth={1.75} />
                 </div>
                 <p className="text-sm font-medium text-charcoal">{name}</p>

@@ -34,7 +34,7 @@ export function ContractorVisitList({ visits }: { visits: VisitRow[] }) {
 
   const Row = ({ v }: { v: VisitRow }) => (
     <li className="flex items-start gap-3 py-3">
-      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sand-100 text-forest">
+      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full icon-tile">
         {v.status === 'completed' ? <CheckCircle2 size={15} strokeWidth={1.75} /> : v.status === 'en_route' ? <Truck size={15} strokeWidth={1.75} /> : <CalendarClock size={15} strokeWidth={1.75} />}
       </div>
       <div className="flex-1">

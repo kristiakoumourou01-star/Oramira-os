@@ -20,7 +20,7 @@ export function Briefing({ tag, title, text, metrics }: { tag: string; title: st
 export function SideStat({ icon: I, label, value, note }: { icon: any; label: string; value: React.ReactNode; note: string }) {
   return (
     <div className="rounded-2xl border border-stone-line bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-      <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-forest/[0.09] text-forest"><I size={18} /></span><div><p className="text-[13px] text-charcoal-600">{label}</p><p className="text-2xl font-semibold text-charcoal" data-no-tr>{value}</p></div></div>
+      <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl icon-tile"><I size={18} /></span><div><p className="text-[13px] text-charcoal-600">{label}</p><p className="text-2xl font-semibold text-charcoal" data-no-tr>{value}</p></div></div>
       <p className="mt-2 text-[13px] leading-snug text-charcoal-600">{note}</p>
     </div>
   );

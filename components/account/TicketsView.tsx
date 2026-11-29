@@ -73,7 +73,7 @@ export function TicketsView({ rows, isAdmin, lang, openId }: { rows: TicketRow[]
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {cards.map((c) => (
           <div key={c.label} className="rounded-2xl border border-stone-line bg-white p-4 shadow-[0_1px_2px_rgba(17,49,36,0.04)]">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-charcoal-600/70"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-forest/10 text-forest"><c.icon size={14} /></span><span>{c.label}</span></div>
+            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-charcoal-600/70"><span className="flex h-7 w-7 items-center justify-center rounded-lg icon-tile"><c.icon size={14} /></span><span>{c.label}</span></div>
             <p className="mt-2 font-display text-3xl text-charcoal">{c.v}</p>
           </div>
         ))}
@@ -90,7 +90,7 @@ export function TicketsView({ rows, isAdmin, lang, openId }: { rows: TicketRow[]
         <table className="o-table w-full min-w-[640px] text-sm">
           <thead><tr><th>Θέμα</th>{isAdmin && <th>Από</th>}<th>Προτεραιότητα</th><th>Κατάσταση</th><th>Ενημέρωση</th></tr></thead>
           <tbody>
-            {list.length === 0 && <tr><td colSpan={isAdmin ? 5 : 4} className="py-14 text-center text-charcoal-600/70"><span className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-forest/10 text-forest"><MessageSquare size={20} /></span>Δεν υπάρχουν tickets ακόμη.</td></tr>}
+            {list.length === 0 && <tr><td colSpan={isAdmin ? 5 : 4} className="py-14 text-center text-charcoal-600/70"><span className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-2xl icon-tile"><MessageSquare size={20} /></span>Δεν υπάρχουν tickets ακόμη.</td></tr>}
             {list.map((r) => (
               <tr key={r.id} onClick={() => setOpenTicket(r.id)} className="cursor-pointer hover:bg-forest/[0.025]">
                 <td className="font-medium text-charcoal"><span data-no-tr>{r.subject}</span>{r.replies.length > 0 && <span className="ml-2 text-xs text-charcoal-600/60">· {r.replies.length} <span>απαντήσεις</span></span>}</td>
