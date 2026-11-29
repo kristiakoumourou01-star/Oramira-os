@@ -7,7 +7,7 @@ import { reapplyLiveBrand } from '@/lib/brand-live';
 type Theme = 'light' | 'dark' | 'system';
 const KEY = 'oramira:display';
 const OPTS: { v: Theme; label: string; icon: typeof Sun }[] = [
-  { v: 'light', label: 'Ανοιχτό', icon: Sun },
+  { v: 'light', label: 'Φωτεινό', icon: Sun },
   { v: 'dark', label: 'Σκούρο', icon: Moon },
   { v: 'system', label: 'Όπως η συσκευή', icon: Monitor },
 ];

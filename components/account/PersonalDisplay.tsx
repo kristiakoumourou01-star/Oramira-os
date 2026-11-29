@@ -30,7 +30,7 @@ function writeDisplay(patch: { scale?: number; reduceMotion?: boolean; theme?: T
   }
 }
 const THEMES: { v: Theme; label: string; hint: string; icon: typeof Sun }[] = [
-  { v: 'light', label: 'Ανοιχτό', hint: 'Προεπιλογή', icon: Sun },
+  { v: 'light', label: 'Φωτεινό', hint: 'Προεπιλογή', icon: Sun },
   { v: 'dark', label: 'Σκούρο', hint: 'Για χαμηλό φως', icon: Moon },
   { v: 'system', label: 'Όπως η συσκευή', hint: 'Ακολουθεί το σύστημα', icon: Monitor },
 ];

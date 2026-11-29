@@ -4,11 +4,11 @@ import { EmployeesPanel } from '@/components/admin/EmployeesPanel';
 import { PopSelect } from '@/components/ui/PopSelect';
 import { PhoneInput } from '@/components/ui/PhoneInput';
 import Link from 'next/link';
-import type { EmployeeHr } from '@/lib/staff-shared';
+import type { EmployeeHr, StaffStats } from '@/lib/staff-shared';
 
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { UserPlus, X, Mail, Eye, KeyRound, ShieldCheck, Copy, RefreshCw, UserX, UserCheck, History, MoreHorizontal } from 'lucide-react';
+import { UserPlus, X, Mail, Eye, KeyRound, ShieldCheck, Copy, RefreshCw, UserX, UserCheck, History, MoreHorizontal, Check } from 'lucide-react';
 import {
   inviteUser, assignRole, setUserActive, revokeInvite, inviteLink,
   createUserWithPassword, setUserPermissions, setUserPassword, getUserHistory,
@@ -26,6 +26,7 @@ function roleChoiceLabel(choice: string, roles: RolesSettings): string {
 }
 
 export interface AdminUser {
+  stats?: StaffStats;
   id: string;
   full_name: string | null;
   role: string;
@@ -469,8 +470,23 @@ export function UsersAdmin({
       {mode === 'employees' && (
         <EmployeesPanel
           canEdit canEditDocs={canEditDocs}
+          onDelete={(id) => { const u = users.find((x) => x.id === id)!; if (window.confirm(`Διαγραφή του/της «${u.full_name ?? ''}» από την ομάδα; Δεν θα μπορεί να συνδεθεί. Τα leads και το ιστορικό μένουν.`)) run(() => setUserActive(u.id, false)); }}
+          roleChoice={{
+            disabled: isPending,
+            options: [...INTERNAL_ROLES.map((r) => [r, ROLE_LABEL[r]] as [string, string]), ...roles.custom.map((c) => [`custom:${c.id}`, c.name] as [string, string])],
+            value: (id) => { const u = users.find((x) => x.id === id)!; return u.customRole && roles.custom.some((c) => c.id === u.customRole) ? `custom:${u.customRole}` : u.role; },
+            onChange: (id, v) => {
+              const u = users.find((x) => x.id === id)!; setImpErr(null); setRoleMsg(null);
+              startTransition(async () => {
+                const res = await assignRole(u.id, v);
+                if (!res.ok) setImpErr(res.error);
+                else setRoleMsg({ id: u.id, text: `Ο ρόλος του/της «${u.full_name ?? ''}» άλλαξε σε «${roleChoiceLabel(v, roles)}».` });
+                router.refresh();
+              });
+            },
+          }}
           msg={roleMsg ? <p className="text-[13px] text-forest">{roleMsg.text}</p> : null}
-          rows={users.map((u) => ({ id: u.id, full_name: u.full_name, role: u.role, is_active: u.is_active, email: u.email, hr: u.hr, self: u.id === currentUserId, mustChangePassword: u.mustChangePassword,
+          rows={users.map((u) => ({ id: u.id, full_name: u.full_name, role: u.role, is_active: u.is_active, email: u.email, hr: u.hr, stats: u.stats, self: u.id === currentUserId, mustChangePassword: u.mustChangePassword,
             roleLabel: roleChoiceLabel(u.customRole && roles.custom.some((c) => c.id === u.customRole) ? `custom:${u.customRole}` : u.role, roles) }))}
           toolbar={<>
             <button type="button" onClick={() => setShowInvite(true)} className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-stone-line px-2.5 text-[13px] text-charcoal hover:border-forest/30"><Mail size={14} strokeWidth={1.75} /> Πρόσκληση</button>
@@ -599,7 +615,17 @@ export function UsersAdmin({
 /** Αλλαγή ρόλου από τη γραμμή του πίνακα: μικρό αναδυόμενο μενού με ✓ στον τρέχοντα. */
 function RoleMenu({ value, roles, disabled, onPick }: { value: string; roles: RolesSettings; disabled?: boolean; onPick: (v: string) => void }) {
   const opts: [string, string][] = [...INTERNAL_ROLES.map((r) => [r, ROLE_LABEL[r]] as [string, string]), ...roles.custom.map((c) => [`custom:${c.id}`, c.name] as [string, string])];
-  return <span title="Ρόλος"><PopSelect ariaLabel="Ρόλος" width="w-full" value={value} onChange={(v) => { if (!disabled && v !== value) onPick(v); }} options={opts} /></span>;
+  // Λίστα επιλογών μέσα στο παράθυρο (όχι αναδυόμενο μενού που κόβεται).
+  return (
+    <div role="radiogroup" aria-label="Ρόλος" className="divide-y divide-stone-line/70 overflow-hidden rounded-xl border border-stone-line">
+      {opts.map(([v, l]) => (
+        <button key={v} type="button" role="radio" aria-checked={v === value} disabled={disabled} onClick={() => { if (v !== value) onPick(v); }}
+          className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-[14px] transition-colors ${v === value ? 'bg-forest/[0.08] font-medium text-forest' : 'text-charcoal hover:bg-stone-100'}`}>
+          <span>{l}</span>{v === value && <Check size={16} />}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /** Μενού «⋯» με τις ενέργειες λογαριασμού, για να μένει ο πίνακας καθαρός. */

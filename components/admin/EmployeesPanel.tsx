@@ -2,7 +2,8 @@
 
 import { useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Columns3, Search, X, Pencil, FileText, IdCard, Upload, Users, UserMinus, CalendarClock, Plane, Phone, Mail } from 'lucide-react';
+import Link from 'next/link';
+import { Columns3, Search, X, Pencil, FileText, IdCard, Upload, Users, UserMinus, CalendarClock, Plane, Phone, Mail, LayoutGrid, List, Trash2, CalendarOff, CalendarDays } from 'lucide-react';
 import { PopSelect } from '@/components/ui/PopSelect';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { PhoneInput } from '@/components/ui/PhoneInput';
@@ -11,10 +12,11 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { getDocumentUrl } from '@/app/actions/storage';
 import { getEmployeeDocUploadUrl, recordEmployeeDoc } from '@/app/actions/hr-docs';
 import { saveEmployeeRecord, type EmployeeRecordInput } from '@/app/actions/employees';
-import { DOC_KIND_EL, EMPLOYMENT_TYPES, EMPLOYMENT_TYPE_EL, EMPTY_HR, isTerminated, type EmployeeDoc, type EmployeeHr } from '@/lib/staff-shared';
+import { DOC_KIND_EL, EMPLOYMENT_TYPES, EMPLOYMENT_TYPE_EL, EMPTY_HR, isTerminated, type EmployeeDoc, type EmployeeHr, type StaffStats } from '@/lib/staff-shared';
+import { DATE_TAG, currentLocale } from '@/lib/locale-shared';
 import { formatCurrency } from '@/lib/format';
 
-export interface EmployeeRowIn { id: string; full_name: string | null; role: string; is_active: boolean; email?: string | null; hr?: EmployeeHr; roleLabel: string; self: boolean; mustChangePassword?: boolean }
+export interface EmployeeRowIn { id: string; full_name: string | null; role: string; is_active: boolean; email?: string | null; hr?: EmployeeHr; roleLabel: string; self: boolean; mustChangePassword?: boolean; stats?: StaffStats }
 
 const ddmmyyyy = (iso: string | null | undefined) => { if (!iso) return '—'; const d = iso.slice(0, 10).split('-'); return d.length === 3 ? `${d[2]}/${d[1]}/${d[0]}` : '—'; };
 const COLS: [string, string][] = [
@@ -31,7 +33,10 @@ const iconBtn = 'flex h-8 w-8 items-center justify-center rounded-full text-char
  * στήλες που διαλέγετε (πρώτη μέρα, τερματισμός, σύμβαση, προσωπικά στοιχεία…),
  * γρήγορη προβολή με όλα τα στοιχεία και τα έγγραφα, και επεξεργασία καρτέλας.
  */
-export function EmployeesPanel({ rows, actions, toolbar, canEdit, canEditDocs, msg }: {
+export function EmployeesPanel({ rows, actions, toolbar, canEdit, canEditDocs, msg, roleChoice, onDelete }: {
+  onDelete?: (id: string) => void;
+  /** Αλλαγή ρόλου από τον πίνακα (drop down στη στήλη «Ρόλος»). */
+  roleChoice?: { options: [string, string][]; value: (id: string) => string; onChange: (id: string, v: string) => void; disabled?: boolean };
   rows: EmployeeRowIn[]; actions: (id: string) => React.ReactNode; toolbar?: React.ReactNode; canEdit: boolean; canEditDocs: boolean; msg?: React.ReactNode;
 }) {
   const [q, setQ] = useState('');
@@ -42,6 +47,8 @@ export function EmployeesPanel({ rows, actions, toolbar, canEdit, canEditDocs, m
   const [pageNo, setPageNo] = useState(0);
   const [cols, setCols] = useState<string[]>(() => { try { const v = JSON.parse(localStorage.getItem(LS) ?? 'null'); if (Array.isArray(v)) return v; } catch { /* */ } return DEFAULT_COLS; });
   const [colsOpen, setColsOpen] = useState(false);
+  const [mode, setModeS] = useState<'cards' | 'list'>(() => { try { return localStorage.getItem(LS + ':mode') === 'list' ? 'list' : 'cards'; } catch { return 'cards'; } });
+  const setMode = (m: 'cards' | 'list') => { setModeS(m); try { localStorage.setItem(LS + ':mode', m); } catch { /* */ } };
   const [view, setView] = useState<EmployeeRowIn | null>(null);
   const [edit, setEdit] = useState<EmployeeRowIn | null>(null);
   const has = (k: string) => cols.includes(k);
@@ -83,7 +90,12 @@ export function EmployeesPanel({ rows, actions, toolbar, canEdit, canEditDocs, m
             <span>Προβάλλονται</span>
             <PopSelect ariaLabel="Εγγραφές ανά σελίδα" width="w-[72px]" value={String(per)} onChange={(v) => { setPer(Number(v)); setPageNo(0); }} options={[['10', '10'], ['25', '25'], ['50', '50'], ['100', '100']]} />
             <span>εγγραφές</span>
-            <div className="relative">
+            <span className="inline-flex rounded-lg border border-stone-line bg-white p-0.5">
+              {([['cards', LayoutGrid, 'Κάρτες'], ['list', List, 'Λίστα']] as const).map(([m, I, l]) => (
+                <button key={m} type="button" onClick={() => setMode(m)} title={l} aria-label={l} className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[13px] ${mode === m ? 'bg-forest text-white' : 'text-charcoal-600 hover:bg-stone-100'}`}><I size={14} /> <span className="hidden sm:inline">{l}</span></button>
+              ))}
+            </span>
+            {mode === 'list' && <div className="relative">
               <button type="button" onClick={() => setColsOpen((o) => !o)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-stone-100 px-2.5 text-[13px] font-medium text-charcoal transition-colors hover:bg-stone-200"><Columns3 size={14} /> Στήλες</button>
               {colsOpen && (
                 <div className="anim-pop absolute left-0 top-[calc(100%+4px)] z-40 w-60 rounded-lg bg-white p-1 shadow-md ring-1 ring-charcoal/10">
@@ -95,7 +107,7 @@ export function EmployeesPanel({ rows, actions, toolbar, canEdit, canEditDocs, m
                   <button type="button" onClick={() => { setCols(DEFAULT_COLS); try { localStorage.removeItem(LS); } catch { /* */ } }} className="mt-1 w-full border-t border-stone-line px-2 py-1.5 text-left text-sm text-charcoal hover:bg-stone-50">↺ Επαναφορά</button>
                 </div>
               )}
-            </div>
+            </div>}
             <span className="ml-auto flex flex-wrap gap-2">{toolbar}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -113,6 +125,15 @@ export function EmployeesPanel({ rows, actions, toolbar, canEdit, canEditDocs, m
           </div>
           {msg}
         </div>
+        {mode === 'cards' ? (
+          <div className="border-t border-stone-line p-4 sm:p-5">
+            {list.length === 0 ? <p className="py-10 text-center text-sm text-charcoal-600">Κανένας υπάλληλος με αυτά τα φίλτρα.</p> : (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {list.map((r) => <StaffCard key={r.id} r={r} roleChoice={roleChoice} canEdit={canEdit} onView={() => setView(r)} onEdit={() => setEdit(r)} onDelete={onDelete && !r.self ? () => onDelete(r.id) : undefined} />)}
+              </div>
+            )}
+          </div>
+        ) : (<>
 
         <div className="overflow-x-auto border-t border-stone-line">
           <table className="o-table">
@@ -132,7 +153,9 @@ export function EmployeesPanel({ rows, actions, toolbar, canEdit, canEditDocs, m
                     {has('dept') && <td>{hr.department || '—'}</td>}
                     {has('email') && <td data-no-tr><span className="block max-w-[180px] truncate" title={r.email ?? ''}>{r.email || '—'}</span></td>}
                     {has('mobile') && <td data-no-tr>{hr.phone || '—'}</td>}
-                    {has('role') && <td><StatusPill tone={r.role === 'owner' || r.role === 'admin' ? 'violet' : 'blue'}>{r.roleLabel}</StatusPill></td>}
+                    {has('role') && <td onClick={roleChoice && !r.self ? (e) => e.stopPropagation() : undefined}>{roleChoice && !r.self
+                      ? <PopSelect width="min-w-[160px]" ariaLabel="Ρόλος" value={roleChoice.value(r.id)} onChange={(v) => roleChoice.onChange(r.id, v)} options={roleChoice.options} />
+                      : <StatusPill tone={r.role === 'owner' || r.role === 'admin' ? 'violet' : 'blue'}>{r.roleLabel}</StatusPill>}</td>}
                     {has('type') && <td>{hr.employmentType ? EMPLOYMENT_TYPE_EL[hr.employmentType] ?? hr.employmentType : '—'}</td>}
                     {has('start') && <td>{ddmmyyyy(hr.startDate)}</td>}
                     {has('end') && <td className={hr.endDate ? 'font-medium text-charcoal' : ''} title={hr.terminationReason ?? ''}>{ddmmyyyy(hr.endDate)}</td>}
@@ -160,6 +183,7 @@ export function EmployeesPanel({ rows, actions, toolbar, canEdit, canEditDocs, m
           </table>
         </div>
         <Pager from={list.length ? pg * per + 1 : 0} to={Math.min(list.length, pg * per + per)} total={list.length} page={pg} pages={pages} onPage={setPageNo} />
+        </>)}
       </div>
 
       {view && <QuickView r={view} canEdit={canEdit} canEditDocs={canEditDocs} onClose={() => setView(null)} onEdit={() => { setEdit(view); setView(null); }} />}
@@ -348,6 +372,53 @@ function EditDialog({ r, onClose }: { r: EmployeeRowIn; onClose: () => void }) {
           <button type="button" onClick={onClose} className="inline-flex h-9 items-center rounded-[10px] border border-stone-line px-4 text-[14px] text-charcoal hover:border-forest/30">Άκυρο</button>
           <button type="button" disabled={pending} onClick={save} className="inline-flex h-9 items-center rounded-[10px] bg-forest px-4 text-[14px] font-medium text-white hover:bg-forest/90">{pending ? 'Αποθήκευση…' : 'Αποθήκευση'}</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+const fmtDT = (iso: string) => { try { return new Date(iso).toLocaleString(DATE_TAG[currentLocale().lang], { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch { return iso; } };
+
+/** Κάρτα υπαλλήλου, όπως το Staff του FitnessCRM. */
+function StaffCard({ r, roleChoice, canEdit, onView, onEdit, onDelete }: {
+  r: EmployeeRowIn; canEdit: boolean; onView: () => void; onEdit: () => void; onDelete?: () => void;
+  roleChoice?: { options: [string, string][]; value: (id: string) => string; onChange: (id: string, v: string) => void };
+}) {
+  const s = r.stats;
+  const hr = r.hr ?? EMPTY_HR;
+  const initials = (r.full_name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
+  const stat = (label: string, value: React.ReactNode) => <div><p className="text-[12.5px] text-charcoal-600">{label}</p><p className="text-[15px] font-semibold tabular-nums text-charcoal">{value}</p></div>;
+  return (
+    <div className="flex flex-col rounded-2xl border border-stone-line bg-white p-5 transition-shadow hover:shadow-[0_2px_10px_rgba(0,0,0,0.05)]">
+      <div className="flex items-start gap-3">
+        <button type="button" onClick={onView} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-forest text-[15px] font-semibold text-white" data-no-tr>{initials}</button>
+        <button type="button" onClick={onView} className="min-w-0 flex-1 text-left">
+          <p className="text-[16px] font-semibold leading-snug text-charcoal" data-no-tr>{r.full_name ?? '—'}{r.self && <span className="ml-1 text-[13px] font-normal text-charcoal-600">(εσείς)</span>}</p>
+          {hr.jobTitle && <p className="truncate text-[12.5px] text-charcoal-600" data-no-tr>{hr.jobTitle}</p>}
+        </button>
+        {roleChoice && !r.self
+          ? <PopSelect width="min-w-[130px]" ariaLabel="Ρόλος" value={roleChoice.value(r.id)} onChange={(v) => roleChoice.onChange(r.id, v)} options={roleChoice.options} />
+          : <span className="shrink-0 rounded-full border border-stone-line px-2.5 py-0.5 text-[12.5px] font-medium text-charcoal">{r.roleLabel}</span>}
+      </div>
+      <div className="mt-4 flex items-baseline gap-2">
+        <span className="text-[30px] font-semibold leading-none tabular-nums text-charcoal">{s?.upcomingViewings ?? 0}</span>
+        <span className="text-[13px] text-charcoal-600">επερχόμενες προβολές</span>
+      </div>
+      <Link href="/sales/activities" className="mt-3 inline-flex w-fit items-center rounded-lg border border-stone-line px-3 py-1.5 text-[13px] font-medium text-charcoal hover:border-forest/30">Προβολή ραντεβού</Link>
+      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
+        {stat('Ανοιχτά leads', s?.openLeads ?? 0)}
+        {stat('Κλεισίματα μήνα', s?.wonMonth ?? 0)}
+        {stat('Εκκρεμή follow-ups', s?.dueFollowUps ?? 0)}
+        <div><p className="text-[12.5px] text-charcoal-600">Κατάσταση</p><div className="mt-0.5"><EmpStatus active={r.is_active} terminated={isTerminated(hr)} onLeave={hr.onLeaveToday} /></div></div>
+      </div>
+      <div className="mt-4 space-y-1.5 text-[13px] text-charcoal-600">
+        <p className="flex items-center gap-2"><CalendarDays size={15} className="shrink-0" />{s?.nextViewing ? <span data-no-tr>{fmtDT(s.nextViewing)}</span> : <span>Καμία επερχόμενη προβολή</span>}</p>
+        <p className="flex items-center gap-2"><CalendarOff size={15} className="shrink-0" />{s?.nextLeave ? <span data-no-tr>{ddmmyyyy(s.nextLeave.start)} – {ddmmyyyy(s.nextLeave.end)}</span> : <span>Καμία επερχόμενη άδεια</span>}</p>
+      </div>
+      <div className="mt-auto flex flex-wrap items-center gap-1 border-t border-stone-line pt-3 text-[13px]" style={{ marginTop: '1rem' }}>
+        {canEdit && <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-charcoal hover:bg-stone-100"><Pencil size={14} /> Επεξεργασία</button>}
+        <Link href="/settings/users?tab=leave" className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-charcoal hover:bg-stone-100"><CalendarOff size={14} /> Άδειες</Link>
+        {onDelete && <button type="button" onClick={onDelete} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-signal-danger hover:bg-signal-danger/10"><Trash2 size={14} /> Διαγραφή</button>}
       </div>
     </div>
   );

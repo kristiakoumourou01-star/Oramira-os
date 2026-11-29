@@ -28,3 +28,9 @@ export const EMPTY_HR: EmployeeHr = {
 
 /** Τερματισμένος = έχει ημερομηνία λήξης συνεργασίας που έχει περάσει. */
 export const isTerminated = (hr: Pick<EmployeeHr, 'endDate'>) => !!hr.endDate && hr.endDate <= new Date().toISOString().slice(0, 10);
+
+/** Κάρτα υπαλλήλου (όπως το Staff του FitnessCRM): αριθμοί από leads, προβολές, follow-ups, άδειες. */
+export interface StaffStats {
+  openLeads: number; upcomingViewings: number; wonMonth: number; dueFollowUps: number;
+  nextViewing: string | null; nextLeave: { start: string; end: string } | null;
+}
