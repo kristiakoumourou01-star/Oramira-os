@@ -105,7 +105,7 @@ export async function loadHome(): Promise<HomeData> {
   const attention: Attention[] = [];
   const push = (n: number, text: string, href: string, tone: 'warn' | 'info' = 'warn') => { if (n > 0) attention.push({ text, href, tone }); };
   push(overdue.length, `${overdue.length} δόσεις καθυστερούν (${eur(overdue.reduce((s, x) => s + x.amount, 0))})`, '/financials');
-  push(expiring.length, `${expiring.length} κρατήσεις λήγουν μέσα σε 7 μέρες`, '/sales/deals');
+  push(expiring.length, `${expiring.length} κρατήσεις λήγουν μέσα σε 7 μέρες`, '/sales/reservations');
   push(uncontacted.length, `${uncontacted.length} leads χωρίς πρώτη επικοινωνία πάνω από 48 ώρες`, '/sales/follow-ups');
   push(quiet.length, `${quiet.length} leads χωρίς επαφή πάνω από 14 μέρες`, '/sales/deals?view=list');
   push(unsigned.length, `${unsigned.length} συμβόλαια περιμένουν υπογραφή`, '/sales/deals');

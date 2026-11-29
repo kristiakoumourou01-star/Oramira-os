@@ -5621,4 +5621,8 @@ export const EN: Record<string, string> = {
 "Ο κωδικός άλλαξε.": "Your password has been changed.",
 "Επιβεβαίωση κωδικού": "Confirm password",
 "σε ομάδα": "in a group",
+"Οι ενεργές κρατήσεις μονάδων. Ανοίξτε μια μονάδα για συμβόλαιο, παράταση ή ακύρωση.": "Active unit reservations. Open a unit to make a contract, extend or cancel.",
+"Λήγει": "Expires",
+"Δεν υπάρχουν ενεργές κρατήσεις.": "No active reservations.",
+"Άνοιγμα μονάδας": "Open unit",
 };
