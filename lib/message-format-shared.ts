@@ -81,11 +81,13 @@ export function emailFooterHtml(info: SignatureInfo, lang: MsgLang, marketing: b
   ].filter(Boolean).join('');
   // Το logo της εταιρείας είναι για σκούρο φόντο· στο λευκό email μπαίνει μόνο το όνομα.
   const logo = '';
-  return `<div ${MARK} style="margin-top:28px">`
-    + (s ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:520px"><tr><td style="border-top:1px solid #e5e5e5;padding-top:18px">`
-      + `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${logo}`
-      + `<td style="vertical-align:middle;${font}"><div style="font-size:17px;font-weight:700;color:#1f1f1f;letter-spacing:.3px">${esc(s)}</div></td></tr></table>`
-      + `<div style="width:44px;height:2px;background:${color};margin:12px 0 10px;line-height:2px;font-size:0">&nbsp;</div>`
+  // Απαλή απόχρωση του κύριου χρώματος για το φόντο της κάρτας (ξεχωρίζει, ταιριάζει με την παλέτα).
+  const tint = (t: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(color.slice(i, i + 2), 16) + (255 - parseInt(color.slice(i, i + 2), 16)) * t).toString(16).padStart(2, '0')).join('');
+  void logo;
+  return `<div ${MARK} style="margin-top:26px">`
+    + (s ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate;width:100%;max-width:520px;background:${tint(0.92)};border:1px solid ${tint(0.75)};border-left:4px solid ${color};border-radius:10px"><tr><td style="padding:16px 18px">`
+      + `<div style="${font};font-size:17px;font-weight:700;color:${color};letter-spacing:.3px">${esc(s)}</div>`
+      + `<div style="width:36px;height:2px;background:${color};margin:8px 0 10px;line-height:2px;font-size:0">&nbsp;</div>`
       + (rows ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows}</table>` : '')
       + `</td></tr></table>` : '')
     + (marketing ? `<div style="margin-top:14px;${font};font-size:11px;line-height:1.5;color:#9a9a9a">${esc(UNSUB[lang])}</div>` : '')
