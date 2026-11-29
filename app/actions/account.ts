@@ -8,6 +8,7 @@ import { logActivity } from '@/lib/activity';
 import { readImpersonationTarget, clearImpersonationCookie } from '@/lib/impersonation';
 import { getOrgSettingsRaw } from '@/lib/org-settings';
 import { passwordProblem } from '@/lib/security-shared';
+import { mergeUiPrefs, type UiPrefs } from '@/lib/user-prefs-shared';
 
 export type ChangePasswordState = { ok?: boolean; error?: string };
 
@@ -71,4 +72,22 @@ export async function signOutEverywhere(): Promise<void> {
   await supabase.auth.signOut({ scope: 'global' });
   await clearImpersonationCookie();
   redirect('/login');
+}
+
+/**
+ * Ο λογαριασμός μου → Διάταξη / Dashboard. Αποθηκεύει μόνο στο δικό μου προφίλ.
+ * `null` σε ένα κομμάτι = επαναφορά στις ρυθμίσεις της εταιρείας.
+ */
+export async function saveMyUiPrefs(patch: { layout?: UiPrefs['layout'] | null; dashboard?: UiPrefs['dashboard'] | null }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const me = await requireProfile();
+  if (me.impersonator) return { ok: false, error: 'Σε «Προβολή ως» δεν αλλάζουν οι προτιμήσεις του χρήστη.' };
+  const svc = createSupabaseServiceRoleClient() as any;
+  const { data } = await svc.from('profiles').select('ui_prefs').eq('id', me.id).maybeSingle();
+  const cur: any = { ...(data?.ui_prefs ?? {}) };
+  if ('layout' in patch) { if (patch.layout) cur.layout = patch.layout; else delete cur.layout; }
+  if ('dashboard' in patch) { if (patch.dashboard) cur.dashboard = patch.dashboard; else delete cur.dashboard; }
+  const { error } = await svc.from('profiles').update({ ui_prefs: mergeUiPrefs(cur) }).eq('id', me.id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath('/', 'layout');
+  return { ok: true };
 }

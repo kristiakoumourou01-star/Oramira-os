@@ -18,10 +18,15 @@ import { DATE_TAG, currentLocale } from '@/lib/locale-shared';
 import { SettingsFrame, type FrameGroup } from '@/components/ui/SettingsFrame';
 import { isCalendarConnected } from '@/lib/calendar-sync';
 import { GoogleCalendarConnect } from '@/components/dashboard/GoogleCalendarConnect';
+import { MyLayoutPrefs, MyDashboardPrefs } from '@/components/account/MyLayoutPrefs';
+import { getOrgSettings } from '@/lib/org-settings';
+import { getUiPrefs } from '@/lib/user-prefs';
+import { START_SCREENS } from '@/lib/org-settings-shared';
+import { layoutFor } from '@/lib/dashboard-shared';
 
 export const dynamic = 'force-dynamic';
 
-type Tab = 'info' | 'appearance' | 'logs' | 'tickets' | 'faq' | 'news' | 'notifications' | 'logout';
+type Tab = 'info' | 'appearance' | 'layout' | 'dashboard' | 'logs' | 'tickets' | 'faq' | 'news' | 'notifications' | 'logout';
 
 const ACTION_LABEL: Record<string, string> = {
   login: 'Σύνδεση', login_failed: 'Αποτυχημένη σύνδεση', logout: 'Αποσύνδεση', impersonation_started: 'Προβολή ως χρήστης', impersonation_stopped: 'Τέλος προβολής ως χρήστης', reassigned: 'Ανάθεση', completed: 'Ολοκλήρωση', created_from_deal: 'Δημιουργία από Deal Analyzer', converted_to_project: 'Μετατροπή σε έργο', prices_changed: 'Αλλαγή τιμών', role_changed: 'Αλλαγή ρόλου', permissions_changed: 'Αλλαγή δικαιωμάτων', follow_up_done: 'Follow-up ολοκληρώθηκε', milestone_added: 'Νέο στάδιο κατασκευής', contacts_merged: 'Συγχώνευση επαφών', communication_logged: 'Καταγραφή επικοινωνίας', password_changed: 'Αλλαγή κωδικού', logout_everywhere: 'Αποσύνδεση από όλες τις συσκευές', profile_updated: 'Ενημέρωση προφίλ',
@@ -39,7 +44,7 @@ function fmt(d: string) {
 export default async function AccountPage({ searchParams }: { searchParams: { tab?: string; t?: string } }) {
   const me = await requireProfile();
   const isAdmin = me.role === 'admin';
-  const allowed: Tab[] = ['info', 'appearance', 'logs', 'tickets', 'faq', 'news', 'notifications', 'logout'];
+  const allowed: Tab[] = ['info', 'appearance', 'layout', 'dashboard', 'logs', 'tickets', 'faq', 'news', 'notifications', 'logout'];
   const tab: Tab = allowed.includes(searchParams.tab as Tab) ? (searchParams.tab as Tab) : 'info';
   const supabase = await createSupabaseServerClient();
   const { data: auth } = await supabase.auth.getUser();
@@ -90,6 +95,15 @@ export default async function AccountPage({ searchParams }: { searchParams: { ta
     );
   } else if (tab === 'appearance') {
     body = <PersonalDisplay lang={requestLocale().lang} num={requestLocale().num} />;
+  } else if (tab === 'layout') {
+    const [org, mine] = await Promise.all([getOrgSettings(), getUiPrefs(me.id)]);
+    const l = org.layout;
+    body = <MyLayoutPrefs mine={mine.layout} screens={START_SCREENS} company={{ startScreen: l.startScreen, sidebarDefault: l.sidebarDefault ?? (l.sidebarCompact ? 'icons' : 'full'), sidebarAccordion: l.sidebarAccordion !== false }} />;
+  } else if (tab === 'dashboard') {
+    const [org, mine] = await Promise.all([getOrgSettings(), getUiPrefs(me.id)]);
+    // Το Command Center φαίνεται μόνο σε Admin / Management.
+    const hidden = ['admin', 'management'].includes(me.role) ? [] : ['command'];
+    body = <MyDashboardPrefs mine={mine.dashboard} company={layoutFor(org.dashboard, me.role, me.customRoleId)} hidden={hidden} />;
   } else if (tab === 'logs') {
     const since = new Date(Date.now() - 30 * 864e5).toISOString();
     let qy = svc.from('activity_log').select('id, entity_type, action, actor_id, metadata, created_at').gte('created_at', since).order('created_at', { ascending: false }).limit(2000);
@@ -142,6 +156,8 @@ export default async function AccountPage({ searchParams }: { searchParams: { ta
     { label: 'Προφίλ', items: [
       { label: 'Πληροφορίες', href: '/account?tab=info', icon: 'user', sub: 'Το προφίλ σας και τα στοιχεία σύνδεσης.' },
       { label: 'Εμφάνιση', href: '/account?tab=appearance', icon: 'appearance', sub: 'Θέμα, μέγεθος γραμμάτων και γλώσσα — μόνο για εσάς.' },
+      { label: 'Διάταξη', href: '/account?tab=layout', icon: 'layout', sub: 'Αρχική οθόνη και πλαϊνό μενού — μόνο για εσάς.' },
+      { label: 'Dashboard', href: '/account?tab=dashboard', icon: 'dashboard', sub: 'Ποια κουτιά βλέπετε στον Πίνακα — μόνο για εσάς.' },
       { label: 'Logs', href: '/account?tab=logs', icon: 'logs' },
     ] },
     { label: 'Υποστήριξη', items: [

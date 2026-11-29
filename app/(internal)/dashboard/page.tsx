@@ -21,6 +21,7 @@ import { GoogleCalendarConnect } from '@/components/dashboard/GoogleCalendarConn
 import { computeLeaveSummary } from '@/lib/leave';
 import { getGoogleEventsForUser, isCalendarConnected } from '@/lib/calendar-sync';
 import { getEnrichedLeads } from '@/lib/leads';
+import { getUiPrefs } from '@/lib/user-prefs';
 import { getOrgSettings } from '@/lib/org-settings';
 import { Wallet, FileText, BadgePercent, Bell, CheckSquare, Plane, Video, Target, Flame, Clock, TrendingUp, CalendarClock } from 'lucide-react';
 import { formatDayMonth, formatWeekdayTime, formatCurrency } from '@/lib/format';
@@ -68,7 +69,9 @@ export default async function DashboardPage() {
     ]);
   const routePlan = await buildRoutePlan(supabase, profile.id);
   // Which boxes, in which order and width (Settings → Dashboard, per role).
-  const blocks = layoutFor((await getOrgSettings()).dashboard, profile.role, profile.customRoleId).filter((b) => b.visible);
+  // Ο λογαριασμός μου → Dashboard: η δική μου σειρά/ορατότητα, αλλιώς της εταιρείας.
+  const mine = (await getUiPrefs(profile.id)).dashboard;
+  const blocks = (mine ?? layoutFor((await getOrgSettings()).dashboard, profile.role, profile.customRoleId)).filter((b) => b.visible);
   // Executive Command Center — CEO-level cross-module board, admins/management only.
   const isExec = ['admin', 'management'].includes(me?.role ?? profile.role);
   // Το Command Center έχει δική του σελίδα (/command-center).
