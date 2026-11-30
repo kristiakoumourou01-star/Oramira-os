@@ -80,13 +80,15 @@ export function emailFooterHtml(info: SignatureInfo, lang: MsgLang, marketing: b
     ig && row('instagram', url(ig), `@${handle(ig)}`),
     fb && row('facebook', url(fb), 'Facebook'),
   ].filter(Boolean).join('');
-  // Το logo της εταιρείας (έκδοση για ανοιχτό φόντο) και από κάτω η επωνυμία.
-  const logo = base && info.hasLogo ? `<img src="${esc(`${base}/api/public/brand-logo`)}" height="34" alt="${esc(s)}" style="display:block;border:0;height:34px;width:auto;max-width:180px;margin:0 0 6px">` : '';
+  // Κλασική υπογραφή: το σήμα της εταιρείας αριστερά, κάθετη γραμμή, δεξιά η επωνυμία και τα στοιχεία.
+  const logo = base && info.hasLogo ? `<td style="padding:0 16px 0 0;vertical-align:top;border-right:1px solid #e3e3e3"><img src="${esc(`${base}/api/public/brand-logo`)}" width="48" height="48" alt="${esc(s)}" style="display:block;border:0;width:48px;height:48px"></td>` : '';
   return `<div ${MARK} style="margin-top:28px">`
-    + (s ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:520px"><tr><td style="border-top:1px solid #e6e6e6;padding-top:16px">`
-      + logo
-      + `<div style="${font};font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${color};margin:0 0 10px">${esc(s)}</div>`
+    + (s ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:520px"><tr><td style="border-top:1px solid #e6e6e6;padding-top:18px">`
+      + `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${logo}`
+      + `<td style="padding:0 0 0 ${logo ? 16 : 0}px;vertical-align:top">`
+      + `<div style="${font};font-size:13px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:${color};margin:0 0 8px">${esc(s)}</div>`
       + (rows ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows}</table>` : '')
+      + `</td></tr></table>`
       + `</td></tr></table>` : '')
     + (marketing ? `<div style="margin-top:14px;${font};font-size:11px;line-height:1.5;color:#9a9a9a">${esc(UNSUB[lang])}</div>` : '')
     + '</div>';
