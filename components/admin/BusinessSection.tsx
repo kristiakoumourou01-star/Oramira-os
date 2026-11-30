@@ -209,6 +209,8 @@ export function BusinessSection({ initial, companyName, canEdit, logoUrl = null,
         <div className="grid gap-3 sm:grid-cols-2">
           {field('Email τιμολογίων', 'invoiceEmail', 'accounts@company.cy', 'email')}
           {field('Ιστοσελίδα', 'website', 'company.cy')}
+          {field('Instagram', 'instagram', 'instagram.com/oramira')}
+          {field('Facebook', 'facebook', 'facebook.com/oramira')}
         </div>
         <label className="block">
           <FieldLabel>Υποσέλιδο εγγράφων</FieldLabel>
