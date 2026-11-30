@@ -44,7 +44,7 @@ export async function getSignatureInfo(): Promise<SignatureInfo> {
     const b = o.business;
     const { data: br } = await (createSupabaseServiceRoleClient() as any).from('org_branding').select('color_primary, logo_url').eq('id', 'org').maybeSingle();
     const base = process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '');
-    const v: SignatureInfo = { signature: o.communication.signature, phone: b.landline || b.mobile || '', email: o.communication.emailReplyTo || b.invoiceEmail || '', website: b.website || '', instagram: b.instagram || '', facebook: b.facebook || '', color: br?.color_primary || undefined, baseUrl: base || undefined, hasLogo: !!(o.appearance?.logoOnLight || br?.logo_url) };
+    const v: SignatureInfo = { signature: o.communication.signature, phone: b.landline || b.mobile || '', email: o.communication.emailReplyTo || b.invoiceEmail || '', website: b.website || '', instagram: b.instagram || '', facebook: b.facebook || '', color: br?.color_primary || undefined, baseUrl: base || undefined, hasLogo: !!o.appearance?.logoOnLight };
     sigCache = { at: Date.now(), v };
     return v;
   } catch { return { signature: 'Oramira Ltd', phone: '', email: '', website: '' }; }
