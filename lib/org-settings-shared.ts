@@ -22,7 +22,7 @@ export interface BusinessSettings {
   registrationNo: string; vatNo: string; licence: string;
   invoiceEmail: string; website: string; footer: string; offices: Office[];
   /** Social media (εμφανίζονται στην υπογραφή των email). */
-  instagram?: string; facebook?: string;
+  instagram?: string; facebook?: string; linkedin?: string;
   /** Ταυτότητα: επίσημη επωνυμία και εμπορική ονομασία. */
   officialName: string; tradingName: string;
   /** Διεύθυνση & επικοινωνία (με αναζήτηση στον χάρτη). */
