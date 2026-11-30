@@ -79,15 +79,18 @@ export function emailFooterHtml(info: SignatureInfo, lang: MsgLang, marketing: b
     li && btn('linkedin', url(li), 'LinkedIn'),
     phone && btn('whatsapp', `https://wa.me/${digits.replace(/^\+/, '')}`, 'WhatsApp'),
   ].filter(Boolean).join('');
+  // Τηλέφωνο & ιστοσελίδα με μικρό στρογγυλό εικονίδιο (εικόνα: το κυπαρισσί μένει ίδιο και σε dark mode).
+  const mini = (k: string) => (base ? `<img src="${esc(`${base}/api/public/email-icon?i=${k}&s=box&v=3&c=${color.slice(1)}`)}" width="16" height="16" alt="" style="display:inline-block;vertical-align:middle;border:0;width:16px;height:16px;margin:0 6px 0 0">` : '');
   const contact = [
-    phone && `<span style="color:${color};font-weight:bold">T</span>&nbsp;<a href="tel:${esc(digits)}" style="color:#444444;text-decoration:none">${esc(phone)}</a>`,
-    web && `<a href="${esc(url(web))}" style="color:#444444;text-decoration:none">${esc(short(web))}</a>`,
-  ].filter(Boolean).join('&nbsp;&nbsp;|&nbsp;&nbsp;');
+    phone && `<a href="tel:${esc(digits)}" style="color:#444444;text-decoration:none;white-space:nowrap">${mini('phone')}<span style="vertical-align:middle">${esc(phone)}</span></a>`,
+    web && `<a href="${esc(url(web))}" style="color:#444444;text-decoration:none;white-space:nowrap">${mini('web')}<span style="vertical-align:middle">${esc(short(web))}</span></a>`,
+  ].filter(Boolean).join('&nbsp;&nbsp;&nbsp;');
   const tagline = (info.tagline ?? '').trim();
   const logo = base && info.hasLogo ? `<td style="padding:0 14px 0 0;vertical-align:middle"><img src="${esc(`${base}/api/public/brand-logo?v=2`)}" width="56" height="56" alt="${esc(s)}" style="display:block;border:0;width:56px;height:56px"></td>` : '';
   return `<div ${MARK} style="margin-top:22px">`
     + (s ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;${font}"><tr>${logo}`
-      + `<td style="border-left:2px solid ${color};padding:0 0 0 14px;vertical-align:middle">`
+      + (base ? `<td style="padding:0;vertical-align:middle;width:2px"><img src="${esc(`${base}/api/public/email-icon?i=bar&c=${color.slice(1)}`)}" width="2" height="72" alt="" style="display:block;border:0;width:2px;height:72px"></td>` : '')
+      + `<td style="${base ? '' : `border-left:2px solid ${color};`}padding:0 0 0 14px;vertical-align:middle">`
       + `<div style="font-size:15px;font-weight:bold;color:#222222">${esc(s)}</div>`
       + (tagline ? `<div style="font-size:12px;color:#777777;margin:2px 0 0">${esc(tagline)}</div>` : '')
       + (contact ? `<div style="font-size:12px;color:#444444;margin:6px 0 0">${contact}</div>` : '')
