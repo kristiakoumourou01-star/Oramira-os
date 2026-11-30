@@ -5666,4 +5666,10 @@ export const EN: Record<string, string> = {
 "3η μέρα": "Day 3",
 "7η μέρα": "Day 7",
 "Όλα (11)": "All (11)",
+"Βήμα {}": "Step {}",
+"Ημέρα {}": "Day {}",
+"Εργασία στον υπεύθυνο, στις καλύτερες ώρες κλήσης.": "A task for the owner, at the best call times.",
+"Μπαίνει στο κοινό retargeting των διαφημίσεων.": "Added to the ads retargeting audience.",
+"Το email αλλάζει ανάλογα με το στάδιο του πελάτη.": "The email changes with the customer's stage.",
+"Ώρες από τη στιγμή που ήρθε το lead. Τα WhatsApp, η κλήση και το retargeting σταματούν όταν απαντήσει ή προχωρήσει ο πελάτης· τα email «ανάλογα με το στάδιο» φεύγουν σε κάθε ανοιχτό στάδιο.": "Hours from when the lead arrived. WhatsApp, the call and retargeting stop when the customer replies or moves on; “depends on the stage” emails go out at every open stage.",
 };

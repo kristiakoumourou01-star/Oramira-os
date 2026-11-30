@@ -5,7 +5,7 @@ import { LangTabs } from '@/components/marketing/LangTabs';
 import { textWithSignature, type MsgLang } from '@/lib/message-format-shared';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Check, Shuffle, MessageCircle, BellRing, ListOrdered, Sun, Plus, Trash2, Palmtree, CalendarCheck } from 'lucide-react';
+import { Check, Shuffle, MessageCircle, BellRing, ListOrdered, Sun, Plus, Trash2, Palmtree, CalendarCheck, Mail, Phone, Target } from 'lucide-react';
 import { saveOrgSlice } from '@/app/actions/org-settings';
 import { testLeadEmails } from '@/app/actions/marketing-automations';
 import { UndoButton } from '@/components/admin/UndoButton';
@@ -196,34 +196,51 @@ export function LeadAutomationForm({ initial, canEdit, team, part = 'settings', 
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h4 className="flex items-center gap-2"><ListOrdered size={16} /> Follow-up sequence</h4>
-            <p className="text-xs text-charcoal-600/60">Για leads που μένουν στο «Νέο» ή «Επικοινωνία». Ώρες από τη στιγμή που ήρθε το lead.</p>
+            <p className="text-xs text-charcoal-600/60">Ώρες από τη στιγμή που ήρθε το lead. Τα WhatsApp, η κλήση και το retargeting σταματούν όταν απαντήσει ή προχωρήσει ο πελάτης· τα email «ανάλογα με το στάδιο» φεύγουν σε κάθε ανοιχτό στάδιο.</p>
           </div>
           <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" disabled={!canEdit} checked={v.sequence.enabled} onChange={(e) => set((x) => ({ ...x, sequence: { ...x.sequence, enabled: e.target.checked } }))} /> Ενεργό</label>
         </div>
-        <ol className={`space-y-2 ${v.sequence.enabled ? '' : 'opacity-50'}`}>
-          {steps.map((s, i) => (
-            <li key={i} className="flex flex-wrap items-center gap-2 rounded-md border border-stone-line px-3 py-2 text-sm">
-              <span className="figure w-5 text-charcoal-600/60">{i + 1}.</span>
-              <span>Μετά από</span>
-              <input className="input w-20 py-1" type="number" min={1} max={1440} disabled={!canEdit} value={s.afterHours}
-                onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, afterHours: Number(e.target.value) } : x)))} />
-              <span>ώρες</span>
-              <select className="input w-auto py-1" disabled={!canEdit} value={s.action}
-                onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, action: e.target.value as SeqAction, templateKey: e.target.value === 'call_task' || e.target.value === 'retarget' ? '' : x.templateKey || 'follow_up' } : x)))}>
-                {(Object.keys(ACTION_EL) as SeqAction[]).map((a) => <option key={a} value={a}>{ACTION_EL[a]}</option>)}
-              </select>
-              {s.action !== 'call_task' && s.action !== 'retarget' && (
-                <select className="input w-auto py-1" disabled={!canEdit} value={s.templateKey} onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, templateKey: e.target.value } : x)))}>
-                  {SEQUENCE_TEMPLATES.map((k) => <option key={k} value={k}>{TEMPLATE_EL[k]}</option>)}
+        {/* Κάθε βήμα ως «widget»: κανάλι, πότε, ποιο μήνυμα. */}
+        <ol className={`grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 ${v.sequence.enabled ? '' : 'opacity-50'}`}>
+          {steps.map((s, i) => {
+            const Icon = s.action === 'email' ? Mail : s.action === 'call_task' ? Phone : s.action === 'retarget' ? Target : MessageCircle;
+            const day = s.afterHours % 24 === 0 ? s.afterHours / 24 : null;
+            const setStep = (p: Partial<SeqStep>) => setSteps(steps.map((x, j) => (j === i ? { ...x, ...p } : x)));
+            return (
+              <li key={i} className="box-card relative flex flex-col gap-3 rounded-2xl border border-stone-line bg-white p-4">
+                <div className="flex items-start gap-3">
+                  <span className="icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"><Icon size={18} /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-charcoal-600">Βήμα {i + 1}</p>
+                    <p className="text-[16px] font-semibold text-charcoal">{day ? <span>Ημέρα {day}</span> : <span>{s.afterHours} ώρες</span>}</p>
+                  </div>
+                  {canEdit && <button type="button" onClick={() => setSteps(steps.filter((_, j) => j !== i))} className="text-charcoal-600/50 hover:text-signal-danger" aria-label="Αφαίρεση βήματος"><Trash2 size={15} /></button>}
+                </div>
+                <label className="flex items-center gap-2 text-[13px] text-charcoal-600">
+                  <span>Μετά από</span>
+                  <input className="input h-8 w-20 py-1 text-sm" type="number" min={1} max={1440} disabled={!canEdit} value={s.afterHours} onChange={(e) => setStep({ afterHours: Number(e.target.value) })} />
+                  <span>ώρες</span>
+                </label>
+                <select className="input h-9 py-1 text-sm" aria-label="Κανάλι" disabled={!canEdit} value={s.action}
+                  onChange={(e) => setStep({ action: e.target.value as SeqAction, templateKey: e.target.value === 'call_task' || e.target.value === 'retarget' ? '' : s.templateKey || 'follow_up' })}>
+                  {(Object.keys(ACTION_EL) as SeqAction[]).map((a) => <option key={a} value={a}>{ACTION_EL[a]}</option>)}
                 </select>
-              )}
-              {canEdit && <button type="button" onClick={() => setSteps(steps.filter((_, j) => j !== i))} className="ml-auto text-charcoal-600/50 hover:text-signal-danger" aria-label="Αφαίρεση βήματος"><Trash2 size={14} /></button>}
+                {s.action !== 'call_task' && s.action !== 'retarget'
+                  ? <select className="input h-9 py-1 text-sm" aria-label="Μήνυμα" disabled={!canEdit} value={s.templateKey} onChange={(e) => setStep({ templateKey: e.target.value })}>
+                      {SEQUENCE_TEMPLATES.map((k) => <option key={k} value={k}>{TEMPLATE_EL[k]}</option>)}
+                    </select>
+                  : <p className="text-[12.5px] text-charcoal-600">{s.action === 'call_task' ? 'Εργασία στον υπεύθυνο, στις καλύτερες ώρες κλήσης.' : 'Μπαίνει στο κοινό retargeting των διαφημίσεων.'}</p>}
+                {s.templateKey === 'stage' && <p className="text-[12px] text-charcoal-600">Το email αλλάζει ανάλογα με το στάδιο του πελάτη.</p>}
+              </li>
+            );
+          })}
+          {canEdit && steps.length < 12 && (
+            <li>
+              <button type="button" onClick={() => setSteps([...steps, { afterHours: (steps[steps.length - 1]?.afterHours ?? 0) + 24, action: 'whatsapp', templateKey: 'follow_up' }])}
+                className="flex h-full min-h-[150px] w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-line text-[13px] font-medium text-charcoal-600 transition-colors hover:border-forest/40 hover:text-forest"><Plus size={18} /> Βήμα</button>
             </li>
-          ))}
+          )}
         </ol>
-        {canEdit && steps.length < 12 && (
-          <button type="button" className="btn-ghost text-xs" onClick={() => setSteps([...steps, { afterHours: (steps[steps.length - 1]?.afterHours ?? 0) + 24, action: 'whatsapp', templateKey: 'follow_up' }])}><Plus size={13} /> Βήμα</button>
-        )}
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-0.5" disabled={!canEdit} checked={v.sequence.stopOnReply} onChange={(e) => set((x) => ({ ...x, sequence: { ...x.sequence, stopOnReply: e.target.checked } }))} />
           <span>Σταματά μόλις απαντήσει ο πελάτης<span className="block text-[11px] text-charcoal-600/60">Εισερχόμενο μήνυμα (WhatsApp, email, φόρμα) μετά τη δημιουργία του lead.</span></span>
