@@ -1,3 +1,4 @@
+import { ImageResponse } from 'next/og';
 import { createSupabaseServiceRoleClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -9,9 +10,14 @@ export async function GET() {
   const [{ data: s }, { data }] = await Promise.all([db.from('org_settings').select('data').eq('id', 'org').maybeSingle(), db.from('org_branding').select('logo_url').eq('id', 'org').maybeSingle()]);
   const url: string | null = s?.data?.appearance?.logoOnLight || data?.logo_url || null;
   if (!url) return new Response('No logo', { status: 404 });
-  if (/^https?:\/\//i.test(url)) return Response.redirect(url, 302);
-  const m = /^data:([^;,]+);base64,(.+)$/.exec(url);
-  if (!m) return new Response('No logo', { status: 404 });
-  const bytes = Uint8Array.from(Buffer.from(m[2], 'base64'));
-  return new Response(bytes, { headers: { 'Content-Type': m[1], 'Cache-Control': 'public, max-age=3600' } });
+  // Σε λευκό κύκλο, ώστε να φαίνεται και όταν ο πελάτης έχει σκούρο θέμα (dark mode) στο email.
+  return new ImageResponse(
+    (
+      <div style={{ width: 112, height: 112, borderRadius: 56, background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={url} width={100} height={100} alt="" style={{ objectFit: 'contain' }} />
+      </div>
+    ),
+    { width: 112, height: 112, headers: { 'Cache-Control': 'public, max-age=3600' } },
+  );
 }

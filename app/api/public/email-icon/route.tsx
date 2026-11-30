@@ -26,12 +26,13 @@ export function GET(req: Request) {
   const u = new URL(req.url);
   const icon = ICONS[u.searchParams.get('i') ?? ''] ?? ICONS.web;
   const c = /^[0-9a-fA-F]{6}$/.test(u.searchParams.get('c') ?? '') ? `#${u.searchParams.get('c')}` : '#2F6F6A';
+  // Λεπτό λευκό περίγραμμα: δεν φαίνεται σε λευκό φόντο, αλλά κρατά το κουμπί ορατό σε dark mode.
   // s=box: λευκό γεμάτο εικονίδιο σε στρογγυλό κουμπί στο χρώμα (social της υπογραφής).
   const box = u.searchParams.get('s') === 'box';
   const filled = FILLED[u.searchParams.get('i') ?? ''];
   return new ImageResponse(
     box && filled ? (
-      <div style={{ width: 64, height: 64, borderRadius: 32, background: c, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ width: 64, height: 64, borderRadius: 32, background: c, border: '3px solid #ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <svg width="36" height="36" viewBox="0 0 24 24" fill="#ffffff"><path d={filled} /></svg>
       </div>
     ) : (

@@ -70,7 +70,7 @@ export function emailFooterHtml(info: SignatureInfo, lang: MsgLang, marketing: b
   const font = 'font-family:Arial,Helvetica,sans-serif';
   // Κουμπάκια social: λευκό εικονίδιο σε τετράγωνο στο χρώμα της εταιρείας.
   const btn = (k: string, href: string, label: string) => (base
-    ? `<a href="${esc(href)}" title="${esc(label)}" style="display:inline-block;margin:0 6px 0 0;text-decoration:none"><img src="${esc(`${base}/api/public/email-icon?i=${k}&s=box&v=2&c=${color.slice(1)}`)}" width="22" height="22" alt="${esc(label)}" style="display:block;border:0;width:22px;height:22px"></a>`
+    ? `<a href="${esc(href)}" title="${esc(label)}" style="display:inline-block;margin:0 6px 0 0;text-decoration:none"><img src="${esc(`${base}/api/public/email-icon?i=${k}&s=box&v=3&c=${color.slice(1)}`)}" width="22" height="22" alt="${esc(label)}" style="display:block;border:0;width:22px;height:22px"></a>`
     : `<a href="${esc(href)}" style="color:${color};text-decoration:none;margin-right:8px;font-size:12px">${esc(label)}</a>`);
   const ig = (info.instagram ?? '').trim(), fb = (info.facebook ?? '').trim(), li = (info.linkedin ?? '').trim();
   const social = [
@@ -84,7 +84,7 @@ export function emailFooterHtml(info: SignatureInfo, lang: MsgLang, marketing: b
     web && `<a href="${esc(url(web))}" style="color:#444444;text-decoration:none">${esc(short(web))}</a>`,
   ].filter(Boolean).join('&nbsp;&nbsp;|&nbsp;&nbsp;');
   const tagline = (info.tagline ?? '').trim();
-  const logo = base && info.hasLogo ? `<td style="padding:0 14px 0 0;vertical-align:middle"><img src="${esc(`${base}/api/public/brand-logo`)}" width="56" height="56" alt="${esc(s)}" style="display:block;border:0;width:56px;height:56px"></td>` : '';
+  const logo = base && info.hasLogo ? `<td style="padding:0 14px 0 0;vertical-align:middle"><img src="${esc(`${base}/api/public/brand-logo?v=2`)}" width="56" height="56" alt="${esc(s)}" style="display:block;border:0;width:56px;height:56px"></td>` : '';
   return `<div ${MARK} style="margin-top:22px">`
     + (s ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;${font}"><tr>${logo}`
       + `<td style="border-left:2px solid ${color};padding:0 0 0 14px;vertical-align:middle">`
