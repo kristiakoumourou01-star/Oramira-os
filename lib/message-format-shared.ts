@@ -79,12 +79,11 @@ export function emailFooterHtml(info: SignatureInfo, lang: MsgLang, marketing: b
     li && btn('linkedin', url(li), 'LinkedIn'),
     phone && btn('whatsapp', `https://wa.me/${digits.replace(/^\+/, '')}`, 'WhatsApp'),
   ].filter(Boolean).join('');
-  // Τηλέφωνο & ιστοσελίδα με μικρό στρογγυλό εικονίδιο (εικόνα: το κυπαρισσί μένει ίδιο και σε dark mode).
-  const mini = (k: string) => (base ? `<img src="${esc(`${base}/api/public/email-icon?i=${k}&s=box&v=3&c=${color.slice(1)}`)}" width="16" height="16" alt="" style="display:inline-block;vertical-align:middle;border:0;width:16px;height:16px;margin:0 6px 0 0">` : '');
+  // Τηλέφωνο & ιστοσελίδα: απλό κείμενο (χωρίς χρώμα).
   const contact = [
-    phone && `<a href="tel:${esc(digits)}" style="color:#444444;text-decoration:none;white-space:nowrap">${mini('phone')}<span style="vertical-align:middle">${esc(phone)}</span></a>`,
-    web && `<a href="${esc(url(web))}" style="color:#444444;text-decoration:none;white-space:nowrap">${mini('web')}<span style="vertical-align:middle">${esc(short(web))}</span></a>`,
-  ].filter(Boolean).join('&nbsp;&nbsp;&nbsp;');
+    phone && `<a href="tel:${esc(digits)}" style="color:#444444;text-decoration:none;white-space:nowrap">${esc(phone)}</a>`,
+    web && `<a href="${esc(url(web))}" style="color:#444444;text-decoration:none;white-space:nowrap">${esc(short(web))}</a>`,
+  ].filter(Boolean).join('&nbsp;&nbsp;|&nbsp;&nbsp;');
   const tagline = (info.tagline ?? '').trim();
   const logo = base && info.hasLogo ? `<td style="padding:0 14px 0 0;vertical-align:middle"><img src="${esc(`${base}/api/public/brand-logo?v=2`)}" width="56" height="56" alt="${esc(s)}" style="display:block;border:0;width:56px;height:56px"></td>` : '';
   return `<div ${MARK} style="margin-top:22px">`
