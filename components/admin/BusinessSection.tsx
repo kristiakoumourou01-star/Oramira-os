@@ -211,6 +211,7 @@ export function BusinessSection({ initial, companyName, canEdit, logoUrl = null,
           {field('Ιστοσελίδα', 'website', 'company.cy')}
           {field('Instagram', 'instagram', 'instagram.com/oramira')}
           {field('Facebook', 'facebook', 'facebook.com/oramira')}
+          {field('LinkedIn', 'linkedin', 'linkedin.com/company/oramira')}
         </div>
         <label className="block">
           <FieldLabel>Υποσέλιδο εγγράφων</FieldLabel>

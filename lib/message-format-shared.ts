@@ -19,7 +19,9 @@ export interface SignatureInfo {
   /** «Υπογραφή μηνυμάτων», π.χ. «Oramira Ltd». Κενό = χωρίς υπογραφή. */
   signature: string;
   phone: string; email: string; website: string;
-  instagram?: string; facebook?: string;
+  instagram?: string; facebook?: string; linkedin?: string;
+  /** Υπότιτλος κάτω από την επωνυμία (π.χ. «Real Estate Development · Limassol, Cyprus»). */
+  tagline?: string;
   /** Χρώμα εταιρείας για τα κουμπιά της υπογραφής (hex). */
   color?: string;
   /** Η διεύθυνση της εφαρμογής (για τα εικονίδια / το logo της υπογραφής). */
@@ -58,37 +60,38 @@ const CARD_LABELS: Record<MsgLang, { call: string; site: string; mail: string; w
 export function emailFooterHtml(info: SignatureInfo, lang: MsgLang, marketing: boolean): string {
   const s = info.signature.trim();
   if (!s && !marketing) return '';
-  const color = /^#[0-9a-f]{6}$/i.test(info.color ?? '') ? info.color! : '#2F6F6A';
-  const L = CARD_LABELS[lang];
+  // Σκούρο κυπαρισσί (ή το χρώμα υπογραφής των Ρυθμίσεων).
+  const color = /^#[0-9a-f]{6}$/i.test(info.color ?? '') ? info.color! : '#1E3A2F';
   const phone = info.phone.trim(), web = info.website.trim();
   const digits = phone.replace(/[^\d+]/g, '');
   const url = (u: string) => (/^https?:\/\//i.test(u) ? u : `https://${u}`);
-  const short = (u: string) => u.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
-  const handle = (u: string) => { const m = /(?:instagram|facebook)\.com\/([^/?#]+)/i.exec(u); return m ? m[1] : short(u); };
-  const ig = (info.instagram ?? '').trim(), fb = (info.facebook ?? '').trim();
+  const short = (u: string) => u.replace(/^https?:\/\//i, '').replace(/\/$/, '');
   const base = (info.baseUrl ?? '').replace(/\/$/, '');
   const font = 'font-family:Arial,Helvetica,sans-serif';
-  // Μικρά εικονίδια στο χρώμα της εταιρείας (PNG από την εφαρμογή· αλλιώς τίποτα).
-  const icon = (k: string) => (base ? `<img src="${esc(`${base}/api/public/email-icon?i=${k}&c=${color.slice(1)}`)}" width="18" height="18" alt="" style="display:block;border:0;width:18px;height:18px">` : '');
-  const row = (k: string, href: string, text: string) =>
-    `<tr><td style="padding:2px 8px 2px 0;vertical-align:middle"><a href="${esc(href)}" style="text-decoration:none">${icon(k)}</a></td>`
-    + `<td style="padding:2px 0;vertical-align:middle;${font};font-size:13px"><a href="${esc(href)}" style="color:#3a3a3a;text-decoration:none">${esc(text)}</a></td></tr>`;
-  const rows = [
-    phone && row('phone', `tel:${digits}`, phone),
-    phone && row('whatsapp', `https://wa.me/${digits.replace(/^\+/, '')}`, L.wa),
-    web && row('web', url(web), short(web)),
-    ig && row('instagram', url(ig), `@${handle(ig)}`),
-    fb && row('facebook', url(fb), 'Facebook'),
+  // Κουμπάκια social: λευκό εικονίδιο σε τετράγωνο στο χρώμα της εταιρείας.
+  const btn = (k: string, href: string, label: string) => (base
+    ? `<a href="${esc(href)}" title="${esc(label)}" style="display:inline-block;margin:0 6px 0 0;text-decoration:none"><img src="${esc(`${base}/api/public/email-icon?i=${k}&s=box&c=${color.slice(1)}`)}" width="22" height="22" alt="${esc(label)}" style="display:block;border:0;width:22px;height:22px"></a>`
+    : `<a href="${esc(href)}" style="color:${color};text-decoration:none;margin-right:8px;font-size:12px">${esc(label)}</a>`);
+  const ig = (info.instagram ?? '').trim(), fb = (info.facebook ?? '').trim(), li = (info.linkedin ?? '').trim();
+  const social = [
+    fb && btn('facebook', url(fb), 'Facebook'),
+    ig && btn('instagram', url(ig), 'Instagram'),
+    li && btn('linkedin', url(li), 'LinkedIn'),
+    phone && btn('whatsapp', `https://wa.me/${digits.replace(/^\+/, '')}`, 'WhatsApp'),
   ].filter(Boolean).join('');
-  // Κλασική υπογραφή: το σήμα της εταιρείας αριστερά, κάθετη γραμμή, δεξιά η επωνυμία και τα στοιχεία.
-  const logo = base && info.hasLogo ? `<td style="padding:0 16px 0 0;vertical-align:top;border-right:1px solid #e3e3e3"><img src="${esc(`${base}/api/public/brand-logo`)}" width="48" height="48" alt="${esc(s)}" style="display:block;border:0;width:48px;height:48px"></td>` : '';
-  return `<div ${MARK} style="margin-top:28px">`
-    + (s ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:520px"><tr><td style="border-top:1px solid #e6e6e6;padding-top:18px">`
-      + `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${logo}`
-      + `<td style="padding:0 0 0 ${logo ? 16 : 0}px;vertical-align:top">`
-      + `<div style="${font};font-size:13px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:${color};margin:0 0 8px">${esc(s)}</div>`
-      + (rows ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows}</table>` : '')
-      + `</td></tr></table>`
+  const contact = [
+    phone && `<span style="color:${color};font-weight:bold">T</span>&nbsp;<a href="tel:${esc(digits)}" style="color:#444444;text-decoration:none">${esc(phone)}</a>`,
+    web && `<a href="${esc(url(web))}" style="color:#444444;text-decoration:none">${esc(short(web))}</a>`,
+  ].filter(Boolean).join('&nbsp;&nbsp;|&nbsp;&nbsp;');
+  const tagline = (info.tagline ?? '').trim();
+  const logo = base && info.hasLogo ? `<td style="padding:0 14px 0 0;vertical-align:middle"><img src="${esc(`${base}/api/public/brand-logo`)}" width="56" height="56" alt="${esc(s)}" style="display:block;border:0;width:56px;height:56px"></td>` : '';
+  return `<div ${MARK} style="margin-top:22px">`
+    + (s ? `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;${font}"><tr>${logo}`
+      + `<td style="border-left:2px solid ${color};padding:0 0 0 14px;vertical-align:middle">`
+      + `<div style="font-size:15px;font-weight:bold;color:#222222">${esc(s)}</div>`
+      + (tagline ? `<div style="font-size:12px;color:#777777;margin:2px 0 0">${esc(tagline)}</div>` : '')
+      + (contact ? `<div style="font-size:12px;color:#444444;margin:6px 0 0">${contact}</div>` : '')
+      + (social ? `<div style="margin:8px 0 0">${social}</div>` : '')
       + `</td></tr></table>` : '')
     + (marketing ? `<div style="margin-top:14px;${font};font-size:11px;line-height:1.5;color:#9a9a9a">${esc(UNSUB[lang])}</div>` : '')
     + '</div>';
@@ -99,18 +102,13 @@ export function emailFooterHtml(info: SignatureInfo, lang: MsgLang, marketing: b
  * στο χρώμα της εταιρείας επάνω, ευανάγνωστη γραμματοσειρά. Πίνακες + inline
  * styles για Gmail / Outlook / κινητό.
  */
-export function emailLayout(inner: string, info: SignatureInfo | null): string {
+export function emailLayout(inner: string, _info: SignatureInfo | null): string {
   if (inner.includes('data-oramira-layout')) return inner;
-  const color = /^#[0-9a-f]{6}$/i.test(info?.color ?? '') ? info!.color! : '#2F6F6A';
-  // Κείμενο πριν την πρώτη παράγραφο (π.χ. «Αγαπητέ/ή …,») γίνεται κι αυτό παράγραφος.
+  // Απλό, «ανθρώπινο» email: λευκό, χωρίς κουτιά· μόνο ευανάγνωστη γραμματοσειρά και κενά.
   const lead = /^([^<]+)(<p>)/.exec(inner);
   if (lead) inner = `<p>${lead[1].trim()}</p>${inner.slice(lead[1].length)}`;
   const body = inner.replace(/<p>/g, '<p style="margin:0 0 14px">').replace(/<ul>/g, '<ul style="margin:0 0 14px;padding-left:20px">').replace(/<li>/g, '<li style="margin:0 0 6px">');
-  return `<div data-oramira-layout style="background:#f4f5f4;padding:24px 12px;margin:0">`
-    + `<table role="presentation" align="center" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e6e8e6;border-radius:12px;overflow:hidden">`
-    + `<tr><td style="height:4px;line-height:4px;font-size:0;background:${color}">&nbsp;</td></tr>`
-    + `<tr><td style="padding:28px 32px 26px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#2b2b2b">${body}</td></tr>`
-    + `</table></div>`;
+  return `<div data-oramira-layout style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#222222;max-width:620px">${body}</div>`;
 }
 
 /** Βάζει την υπογραφή στο σώμα, ανάλογα με το κανάλι. Το push μένει ως έχει. */
