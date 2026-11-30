@@ -70,7 +70,7 @@ export function emailFooterHtml(info: SignatureInfo, lang: MsgLang, marketing: b
   const font = 'font-family:Arial,Helvetica,sans-serif';
   // Κουμπάκια social: λευκό εικονίδιο σε τετράγωνο στο χρώμα της εταιρείας.
   const btn = (k: string, href: string, label: string) => (base
-    ? `<a href="${esc(href)}" title="${esc(label)}" style="display:inline-block;margin:0 6px 0 0;text-decoration:none"><img src="${esc(`${base}/api/public/email-icon?i=${k}&s=box&c=${color.slice(1)}`)}" width="22" height="22" alt="${esc(label)}" style="display:block;border:0;width:22px;height:22px"></a>`
+    ? `<a href="${esc(href)}" title="${esc(label)}" style="display:inline-block;margin:0 6px 0 0;text-decoration:none"><img src="${esc(`${base}/api/public/email-icon?i=${k}&s=box&v=2&c=${color.slice(1)}`)}" width="22" height="22" alt="${esc(label)}" style="display:block;border:0;width:22px;height:22px"></a>`
     : `<a href="${esc(href)}" style="color:${color};text-decoration:none;margin-right:8px;font-size:12px">${esc(label)}</a>`);
   const ig = (info.instagram ?? '').trim(), fb = (info.facebook ?? '').trim(), li = (info.linkedin ?? '').trim();
   const social = [
