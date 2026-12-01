@@ -35,7 +35,7 @@ export async function getPropertyDocUploadUrl(projectId: string, unitId: string 
 }
 
 /** Βήμα 2: καταχώριση με τίτλο, κατηγορία, περιγραφή και σημειώσεις. */
-export async function recordPropertyDoc(input: { projectId: string; unitId: string | null; path: string; title: string; category?: string; description?: string; notes?: string }): Promise<R> {
+export async function recordPropertyDoc(input: { projectId: string; unitId: string | null; path: string; title: string; category?: string; description?: string; notes?: string }): Promise<R<{ id?: string }>> {
   const me = await requirePermission('property', 'edit');
   const { projectId, unitId, path } = input;
   if (!UUID.test(projectId) || !path.startsWith(`projects/${projectId}/property/${unitId ?? 'common'}/`)) return { ok: false, error: 'Μη έγκυρο αρχείο.' };
@@ -49,7 +49,7 @@ export async function recordPropertyDoc(input: { projectId: string; unitId: stri
   if (error) { await svc.storage.from(BUCKET).remove([path]); return { ok: false, error: error.message }; }
   await logActivity({ entityType: unitId ? 'unit' : 'project', entityId: unitId ?? projectId, action: 'document_uploaded', metadata: { title: input.title } });
   revalidatePath('/property');
-  return { ok: true };
+  return { ok: true, id: data?.id };
 }
 
 /** Αλλαγή τίτλου / κατηγορίας / περιγραφής / σημειώσεων. */
