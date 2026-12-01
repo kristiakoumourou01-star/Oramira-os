@@ -111,13 +111,22 @@ export default async function PropertyManagementPage({ searchParams }: { searchP
 
   const tabs: HubTabDef[] = [
     {
+      id: 'map', label: 'Χάρτης έργου', icon: 'Map', value: mapData.houses.length, sub: 'Διαδραστικός χάρτης με τα σπίτια', content: (
+        <div className="rounded-2xl border border-stone-line bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-6">
+          {mapData.houses.length === 0
+            ? <Empty text="Δεν υπάρχουν ακόμη σπίτια. Προσθέστε μονάδες για να στηθεί ο χάρτης." />
+            : <SiteMap houses={mapData.houses} media={media} unitDetails={mapData.unitDetails} unitBasePath={`/projects/${selected.id}/units`} />}
+        </div>
+      ),
+    },
+    {
       id: 'houses', label: 'Σπίτια', icon: 'Home', value: (units ?? []).length, sub: `${owners.length} με ιδιοκτήτη`, content: (
         <Table head={['Μονάδα', 'Κατάσταση', 'Ιδιοκτήτης', 'Χρήση', '']} empty={(units ?? []).length === 0 && 'Δεν υπάρχουν μονάδες σε αυτό το έργο.'}>
           {(units ?? []).map((u: any) => (
             <tr key={u.id}>
               <td className="o-strong" data-no-tr><span className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${STATUS_STYLES[toDisplayStatus(u.status)].dot}`} /> {u.unit_number}</span></td>
               <td>{STATUS_STYLES[toDisplayStatus(u.status)].label}</td>
-              <td data-no-tr>{u.owner?.full_name ?? '—'}</td>
+              <td data-no-tr>{u.buyer_contact_id ? <Link href={`/crm/${u.buyer_contact_id}`} className="hover:text-forest hover:underline">{u.owner?.full_name ?? '—'}</Link> : '—'}</td>
               <td>{u.occupancy_status ? OCC[u.occupancy_status] ?? u.occupancy_status : '—'}</td>
               <td className="text-right">{openLink(u.id)}</td>
             </tr>
@@ -184,7 +193,7 @@ export default async function PropertyManagementPage({ searchParams }: { searchP
       <WorkspaceHeader
         eyebrow="Διαχείριση ακινήτων"
         title={selected.name}
-        description="Χάρτης έργου, σπίτια, ιδιοκτήτες, συντήρηση, έγγραφα, εγγυήσεις και ιστορικό ιδιοκτησίας."
+        description="Σπίτια, ιδιοκτήτες, συντήρηση, χρεώσεις, έγγραφα και εγγυήσεις του έργου σε ένα μέρος."
         action={<Link href={`/projects/${selected.id}/map`} className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-stone-line bg-white px-3 text-[14px] text-charcoal hover:border-forest/30"><MapIcon size={14} strokeWidth={1.75} /> Χάρτης & σχέδια</Link>}
       />
 
@@ -199,39 +208,26 @@ export default async function PropertyManagementPage({ searchParams }: { searchP
         </div>
       )}
 
-      {/* Επιλογή έργου: κάρτες, με μονάδες και ανοιχτά αιτήματα ιδιοκτητών */}
-      {visibleProjects.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Επιλογή έργου: μικρά «chips» (το επιλεγμένο γεμάτο), με μονάδες και ανοιχτά αιτήματα */}
+      {visibleProjects.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-[13px] text-charcoal-600">Έργο:</span>
           {visibleProjects.map((p) => {
             const on = p.id === selected.id;
-            const nUnits = unitCount.get(p.id) ?? 0;
             const nOpen = openCount.get(p.id) ?? 0;
             return (
               <Link key={p.id} href={`/property?dev=${p.id}${cityQuery}`} aria-current={on ? 'page' : undefined}
-                className={`group relative flex items-center gap-3 rounded-[14px] border px-4 py-3 shadow-sm transition-colors duration-150 ${on ? 'border-forest bg-forest text-white' : 'border-stone-line bg-white text-charcoal hover:border-forest/40'}`}>
-                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${on ? 'bg-white/15 text-white' : 'bg-forest/[0.09] text-forest'}`}><Building2 size={18} /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold" data-no-tr>{p.name}</span>
-                  <span className={`block truncate text-[13px] ${on ? 'text-white/85' : 'text-charcoal-600'}`}>{[p.location, `${nUnits} μονάδες`].filter(Boolean).join(' · ')}</span>
-                </span>
-                {nOpen > 0 && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold bg-rose-50 text-signal-danger`} title="Ανοιχτά αιτήματα ιδιοκτητών">{nOpen}</span>}
+                className={`inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-[13px] font-medium transition-colors ${on ? 'border-forest bg-forest text-white' : 'border-stone-line bg-white text-charcoal hover:border-forest/40'}`}>
+                <Building2 size={14} /><span data-no-tr>{p.name}</span>
+                <span className={`tabular-nums ${on ? 'text-white/80' : 'text-charcoal-600'}`}>{unitCount.get(p.id) ?? 0}</span>
+                {nOpen > 0 && <span className="rounded-full bg-rose-50 px-1.5 text-[11px] font-semibold text-signal-danger" title="Ανοιχτά αιτήματα ιδιοκτητών">{nOpen}</span>}
               </Link>
             );
           })}
         </div>
       )}
 
-      {/* HERO — interactive site map */}
-      <div className="rounded-2xl border border-stone-line bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-6">
-        <p className="mb-4 flex items-center gap-2 text-[16px] font-semibold text-charcoal"><MapIcon size={16} className="text-forest" strokeWidth={1.75} /> Διαδραστικός χάρτης έργου</p>
-        {mapData.houses.length === 0 ? (
-          <Empty text="Δεν υπάρχουν ακόμη σπίτια. Προσθέστε μονάδες για να στηθεί ο χάρτης." />
-        ) : (
-          <SiteMap houses={mapData.houses} media={media} unitDetails={mapData.unitDetails} unitBasePath={`/projects/${selected.id}/units`} />
-        )}
-      </div>
-
-      <HubTabs tabs={tabs} initial={searchParams?.tab} cols={3} />
+      <HubTabs tabs={tabs} initial={searchParams?.tab ?? 'houses'} cols={4} />
     </div>
   );
 }

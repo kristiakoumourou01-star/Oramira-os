@@ -47,7 +47,9 @@ export async function changeUnitOwner(p: { unitId: string; contactId: string | n
     const patch: Record<string, unknown> = { buyer_contact_id: p.contactId, updated_at: new Date().toISOString() };
     if (unit.status === 'available' || unit.status === 'reserved') patch.status = 'sold';
     await s.from('units').update(patch).eq('id', p.unitId);
-    await s.from('contacts').update({ is_homeowner: true }).eq('id', p.contactId);
+    await s.from('contacts').update({ is_homeowner: true, is_buyer: true }).eq('id', p.contactId);
+    // Ο ιδιοκτήτης είναι πελάτης: αν η καρτέλα του είχε αρχειοθετηθεί, ξαναενεργοποιείται.
+    await s.from('contacts').update({ status: 'active' }).eq('id', p.contactId).eq('status', 'archived');
     const { data: prof } = await s.from('profiles').select('id, role').eq('contact_id', p.contactId).maybeSingle();
     if (prof && prof.role === 'buyer') await s.from('profiles').update({ role: 'homeowner' }).eq('id', prof.id);
   } else {

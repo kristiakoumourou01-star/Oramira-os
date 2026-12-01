@@ -137,7 +137,9 @@ export async function assignUnitOwner(params: {
     .from('units')
     .update({ buyer_contact_id: params.contactId, occupancy_status: params.occupancyStatus ?? 'owner_occupied', updated_at: new Date().toISOString() })
     .eq('id', params.unitId);
-  await supabase.from('contacts').update({ is_homeowner: true }).eq('id', params.contactId);
+  await supabase.from('contacts').update({ is_homeowner: true, is_buyer: true }).eq('id', params.contactId);
+    // Ο ιδιοκτήτης είναι πελάτης: αν η καρτέλα του είχε αρχειοθετηθεί, ξαναενεργοποιείται.
+    await supabase.from('contacts').update({ status: 'active' }).eq('id', params.contactId).eq('status', 'archived');
 
   // Layer a buyer profile up to homeowner (never demote staff).
   const { data: prof } = await supabase.from('profiles').select('id, role').eq('contact_id', params.contactId).maybeSingle();
