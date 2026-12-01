@@ -138,6 +138,8 @@ export async function assignUnitOwner(params: {
     .update({ buyer_contact_id: params.contactId, occupancy_status: params.occupancyStatus ?? 'owner_occupied', updated_at: new Date().toISOString() })
     .eq('id', params.unitId);
   await supabase.from('contacts').update({ is_homeowner: true, is_buyer: true }).eq('id', params.contactId);
+  // Χρεώσεις της μονάδας χωρίς πελάτη περνούν στον ιδιοκτήτη, ώστε να φαίνονται στην καρτέλα του.
+  await (supabase as any).from('unit_charges').update({ contact_id: params.contactId }).eq('unit_id', params.unitId).is('contact_id', null);
     // Ο ιδιοκτήτης είναι πελάτης: αν η καρτέλα του είχε αρχειοθετηθεί, ξαναενεργοποιείται.
     await supabase.from('contacts').update({ status: 'active' }).eq('id', params.contactId).eq('status', 'archived');
 

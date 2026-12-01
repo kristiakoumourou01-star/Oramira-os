@@ -100,7 +100,7 @@ export default async function PropertyManagementPage({ searchParams }: { searchP
 
   const sx = supabase as any;
   const feeRes = unitIds.length ? await sx.from('units').select('id, annual_maintenance_fee').in('id', unitIds) : { data: [], error: null };
-  const chRes = unitIds.length ? await sx.from('unit_charges').select('id, unit_id, kind, description, amount, status, due_date, created_at, contact:contact_id(full_name)').in('unit_id', unitIds).order('created_at', { ascending: false }) : { data: [], error: null };
+  const chRes = unitIds.length ? await sx.from('unit_charges').select('id, unit_id, contact_id, kind, description, amount, status, due_date, created_at, contact:contact_id(full_name)').in('unit_id', unitIds).order('created_at', { ascending: false }) : { data: [], error: null };
   const feesReady = !feeRes.error && !chRes.error;
   const feeById = new Map(((feeRes.data ?? []) as any[]).map((u) => [u.id, u.annual_maintenance_fee != null ? Number(u.annual_maintenance_fee) : null]));
   const pendingCharges = ((chRes.data ?? []) as any[]).filter((c) => c.status === 'pending');
@@ -177,8 +177,8 @@ export default async function PropertyManagementPage({ searchParams }: { searchP
     {
       id: 'fees', label: 'Χρεώσεις & συντήρηση', icon: 'Receipt', value: pendingCharges.length, sub: 'Εκκρεμείς χρεώσεις ιδιοκτητών', content: (
         <AnnualFeesPanel projectId={selected.id} canEdit={canEditProperty} ready={feesReady}
-          units={(units ?? []).map((u: any) => ({ id: u.id, unitNumber: u.unit_number, owner: u.owner?.full_name ?? null, fee: feeById.get(u.id) ?? null }))}
-          charges={((chRes.data ?? []) as any[]).map((c) => ({ id: c.id, unitId: c.unit_id, unitNumber: numberById.get(c.unit_id) ?? '—', owner: c.contact?.full_name ?? null, kind: c.kind, description: c.description, amount: Number(c.amount), status: c.status, dueDate: c.due_date, createdAt: c.created_at }))} />
+          units={(units ?? []).map((u: any) => ({ id: u.id, unitNumber: u.unit_number, owner: u.owner?.full_name ?? null, ownerId: u.buyer_contact_id ?? null, fee: feeById.get(u.id) ?? null }))}
+          charges={((chRes.data ?? []) as any[]).map((c) => ({ id: c.id, unitId: c.unit_id, unitNumber: numberById.get(c.unit_id) ?? '—', owner: c.contact?.full_name ?? null, ownerId: c.contact_id ?? null, kind: c.kind, description: c.description, amount: Number(c.amount), status: c.status, dueDate: c.due_date, createdAt: c.created_at }))} />
       ),
     },
     {

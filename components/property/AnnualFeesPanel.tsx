@@ -13,8 +13,8 @@ import { CHARGE_KIND, CHARGE_STATUS } from '@/lib/unit-history-shared';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { parseAmount } from '@/lib/amount';
 
-export interface FeeUnit { id: string; unitNumber: string; owner: string | null; fee: number | null }
-export interface FeeCharge { id: string; unitId: string; unitNumber: string; owner: string | null; kind: string; description: string | null; amount: number; status: string; dueDate: string | null; createdAt: string }
+export interface FeeUnit { id: string; unitNumber: string; owner: string | null; ownerId: string | null; fee: number | null }
+export interface FeeCharge { id: string; unitId: string; unitNumber: string; owner: string | null; ownerId: string | null; kind: string; description: string | null; amount: number; status: string; dueDate: string | null; createdAt: string }
 
 /** Ετήσια συντήρηση & χρεώσεις ιδιοκτητών ενός έργου. */
 export function AnnualFeesPanel({ projectId, units, charges, canEdit, ready }: { projectId: string; units: FeeUnit[]; charges: FeeCharge[]; canEdit: boolean; ready: boolean }) {
@@ -26,6 +26,8 @@ export function AnnualFeesPanel({ projectId, units, charges, canEdit, ready }: {
   const [stF, setStF] = useState('pending');
   const [pageNo, setPageNo] = useState(0);
   const per = 25;
+  const dueSum = charges.filter((c) => c.status === 'pending').reduce((a, c) => a + c.amount, 0);
+  const paidSum = charges.filter((c) => c.status === 'paid').reduce((a, c) => a + c.amount, 0);
   const list = charges.filter((c) => !stF || c.status === stF);
   const pages = Math.max(1, Math.ceil(list.length / per));
   const pg = Math.min(pageNo, pages - 1);
@@ -59,7 +61,7 @@ export function AnnualFeesPanel({ projectId, units, charges, canEdit, ready }: {
               {units.map((u) => (
                 <tr key={u.id}>
                   <td className="o-strong" data-no-tr><Link href={`/projects/${projectId}/units/${u.id}?tab=history`} className="hover:text-forest">{u.unitNumber}</Link></td>
-                  <td data-no-tr>{u.owner ?? '—'}</td>
+                  <td data-no-tr>{u.ownerId ? <Link href={`/crm/${u.ownerId}?tab=deals`} className="hover:text-forest hover:underline">{u.owner ?? '—'}</Link> : '—'}</td>
                   <td>{canEdit ? (
                     <form className="flex max-w-[220px] gap-1.5" onSubmit={(e) => { e.preventDefault(); save(u); }}>
                       <input className="input h-8 py-1 text-[13px]" inputMode="decimal" value={fees[u.id] ?? ''} onChange={(e) => setFees((f) => ({ ...f, [u.id]: e.target.value }))} placeholder="—" aria-label="Ετήσιο ποσό" />
@@ -76,7 +78,10 @@ export function AnnualFeesPanel({ projectId, units, charges, canEdit, ready }: {
 
       <div className="overflow-hidden rounded-2xl border border-stone-line bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
-          <p className="font-semibold text-charcoal">Χρεώσεις ιδιοκτητών</p>
+          <div>
+            <p className="font-semibold text-charcoal">Χρεώσεις ιδιοκτητών</p>
+            <p className="flex flex-wrap gap-x-3 text-[13px] text-charcoal-600"><span>Εκκρεμούν στο έργο:</span> <span className="tabular-nums font-medium text-signal-danger">{formatCurrency(dueSum)}</span> <span>Πληρωμένες:</span> <span className="tabular-nums font-medium text-forest">{formatCurrency(paidSum)}</span></p>
+          </div>
           <PopSelect width="min-w-[150px]" ariaLabel="Κατάσταση" value={stF} onChange={(v) => { setStF(v); setPageNo(0); }} options={[['', 'Όλες'], ...Object.entries(CHARGE_STATUS)]} />
         </div>
         <div className="overflow-x-auto border-t border-stone-line">
@@ -85,8 +90,8 @@ export function AnnualFeesPanel({ projectId, units, charges, canEdit, ready }: {
             <tbody>
               {list.slice(pg * per, pg * per + per).map((c) => (
                 <tr key={c.id}>
-                  <td className="o-strong" data-no-tr>{c.unitNumber}</td>
-                  <td data-no-tr>{c.owner ?? '—'}</td>
+                  <td className="o-strong" data-no-tr><Link href={`/projects/${projectId}/units/${c.unitId}?tab=history`} className="hover:text-forest">{c.unitNumber}</Link></td>
+                  <td data-no-tr>{c.ownerId ? <Link href={`/crm/${c.ownerId}?tab=deals`} className="hover:text-forest hover:underline">{c.owner ?? '—'}</Link> : <span className="text-signal-danger">Χωρίς πελάτη</span>}</td>
                   <td>{CHARGE_KIND[c.kind] ?? c.kind}</td>
                   <td data-no-tr><span className="block max-w-[220px] truncate">{c.description ?? '—'}</span></td>
                   <td className="tabular-nums">{formatDate(c.dueDate ?? c.createdAt)}</td>

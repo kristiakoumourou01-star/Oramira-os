@@ -32,6 +32,9 @@ import { loadFamily, loadGroupTagOptions, loadOtpStatus, loadPhotoUrl } from '@/
 import { genderLabel, profileFromRow } from '@/lib/customer-card-shared';
 import { getCustomers } from '@/lib/customers';
 import { loadContactProperties } from '@/lib/unit-history';
+import { CHARGE_KIND, CHARGE_STATUS } from '@/lib/unit-history-shared';
+import { StatusPill } from '@/components/ui/StatusPill';
+import { toneFor } from '@/lib/status-tone-shared';
 import { ContactDocuments, type DocRow } from '@/components/crm/ContactDocuments';
 import { KycPanel } from '@/components/crm/KycPanel';
 import { TaskList } from '@/components/ui/TaskList';
@@ -358,6 +361,11 @@ export default async function ContactDetailPage({ params, searchParams }: { para
       contact!.is_investor ? supabase.from('investors').select('id').eq('contact_id', contact!.id).maybeSingle() : Promise.resolve({ data: null }),
     ]);
     const cIds = ((contracts ?? []) as any[]).map((x) => x.id);
+    // Χρεώσεις συντήρησης / υπηρεσιών του πελάτη (ανά έργο και μονάδα).
+    const { data: charges } = await (supabase as any).from('unit_charges').select('id, kind, description, amount, status, due_date, created_at, units(id, unit_number, project_id, projects(name))').eq('contact_id', contact!.id).order('created_at', { ascending: false });
+    const chList = ((charges ?? []) as any[]).filter((c) => c.status !== 'cancelled');
+    const chDue = chList.filter((c) => c.status === 'pending').reduce((a, c) => a + Number(c.amount), 0);
+    const chPaid = chList.filter((c) => c.status === 'paid').reduce((a, c) => a + Number(c.amount), 0);
     const [{ data: sched }, { data: pays }, { data: holdings }] = await Promise.all([
       cIds.length ? supabase.from('payment_schedules').select('id, contract_id, installment_number, description, due_date, amount').in('contract_id', cIds).order('installment_number') : Promise.resolve({ data: [] as any[] }),
       cIds.length ? supabase.from('payments').select('id, contract_id, payment_schedule_id, amount_paid, paid_at, method').in('contract_id', cIds).order('paid_at', { ascending: false }) : Promise.resolve({ data: [] as any[] }),
@@ -432,6 +440,26 @@ export default async function ContactDetailPage({ params, searchParams }: { para
             )}
           </div>
         </div>
+
+        {chList.length > 0 && (
+          <div className="panel p-6">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h4>Χρεώσεις & συντήρηση</h4>
+              <span className="flex flex-wrap gap-3 text-sm"><span>Εκκρεμούν:</span> <span className="figure font-medium text-signal-danger">{formatCurrency(chDue)}</span> <span>Πληρωμένες:</span> <span className="figure font-medium text-forest">{formatCurrency(chPaid)}</span></span>
+            </div>
+            <div className="overflow-x-auto"><table className="o-table"><thead><tr><th>Έργο · Μονάδα</th><th>Είδος</th><th>Περιγραφή</th><th>Λήξη</th><th>Ποσό</th><th>Κατάσταση</th></tr></thead>
+              <tbody>{chList.map((c) => (
+                <tr key={c.id}>
+                  <td className="o-strong">{c.units ? <Link href={`/property?dev=${c.units.project_id}&tab=fees`} className="hover:text-forest" data-no-tr>{c.units.projects?.name ?? '—'} · {c.units.unit_number}</Link> : '—'}</td>
+                  <td>{CHARGE_KIND[c.kind] ?? c.kind}</td>
+                  <td data-no-tr><span className="block max-w-[220px] truncate">{c.description ?? '—'}</span></td>
+                  <td className="figure">{formatDate(c.due_date ?? c.created_at)}</td>
+                  <td className="figure">{formatCurrency(Number(c.amount))}</td>
+                  <td><StatusPill tone={toneFor(c.status)} dot>{CHARGE_STATUS[c.status] ?? c.status}</StatusPill></td>
+                </tr>
+              ))}</tbody></table></div>
+          </div>
+        )}
 
         {((contracts ?? []) as any[]).map((k) => {
           const rows = ((sched ?? []) as any[]).filter((s) => s.contract_id === k.id);

@@ -5700,4 +5700,9 @@ export const EN: Record<string, string> = {
 "Στεγάνωση / μόνωση": "Waterproofing / insulation",
 "Ηλιακός / θερμοσίφωνας": "Solar water heater",
 "Άνοιγμα έργου →": "Open project →",
+  "Εκκρεμούν:": "Pending:",
+  "Πληρωμένες:": "Paid:",
+  "Έργο · Μονάδα": "Project · Unit",
+  "Εκκρεμούν στο έργο:": "Pending in project:",
+  "Χωρίς πελάτη": "No customer",
 };
