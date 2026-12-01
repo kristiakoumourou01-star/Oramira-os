@@ -13,6 +13,9 @@ import { WorkspaceHeader } from '@/components/ui/WorkspaceHeader';
 import { STATUS_STYLES, toDisplayStatus } from '@/lib/development-map';
 import { formatDate } from '@/lib/format';
 import { AnnualFeesPanel } from '@/components/property/AnnualFeesPanel';
+import { ProjectsMap, type MapProjectPin } from '@/components/property/ProjectsMap';
+import { WarrantiesPanel, type WarrantyRow } from '@/components/property/WarrantiesPanel';
+import { geocodeText } from '@/lib/geocode';
 
 const OPEN = ['open', 'acknowledged', 'in_progress', 'awaiting_parts', 'reopened'];
 const Panel = ({ children }: { children: React.ReactNode }) => <div className="panel p-6">{children}</div>;
@@ -48,8 +51,16 @@ export default async function PropertyManagementPage({ searchParams }: { searchP
   const canEditProperty = effectiveCan(me.role, me.moduleAccess, 'property', 'edit', me.permissions);
   const supabase = await createSupabaseServerClient();
 
-  const { data: projects } = await supabase.from('projects').select('id, name, location').order('name');
-  if (!projects || projects.length === 0) {
+  const { data: projects0 } = await supabase.from('projects').select('id, name, location, latitude, longitude').order('name');
+  // Έργα χωρίς θέση στον χάρτη: βρίσκουμε τη θέση από την τοποθεσία τους (μία φορά, και αποθηκεύεται).
+  const projects = await Promise.all(((projects0 ?? []) as any[]).map(async (p) => {
+    if (p.latitude != null || !p.location) return p;
+    const g = await geocodeText(p.location);
+    if (!g) return p;
+    await (createSupabaseServiceRoleClient() as any).from('projects').update({ latitude: g.lat, longitude: g.lng }).eq('id', p.id);
+    return { ...p, latitude: g.lat, longitude: g.lng };
+  }));
+  if (projects.length === 0) {
     return (
       <div className="space-y-5">
         <WorkspaceHeader eyebrow="Διαχείριση ακινήτων" title="Ακίνητα" />
@@ -83,7 +94,7 @@ export default async function PropertyManagementPage({ searchParams }: { searchP
   const unitIds = (units ?? []).map((u) => u.id);
   const [{ data: tickets }, { data: warranties }, { data: ownership }] = await Promise.all([
     unitIds.length ? supabase.from('maintenance_tickets').select('id, title, status, unit_id, created_at').in('unit_id', unitIds).order('created_at', { ascending: false }) : Promise.resolve({ data: [] as any[] }),
-    unitIds.length ? supabase.from('warranties').select('id, name, ends_on, unit_id').in('unit_id', unitIds).order('ends_on', { ascending: true }) : Promise.resolve({ data: [] as any[] }),
+    unitIds.length ? (supabase as any).from('warranties').select('id, unit_id, category, starts_on, ends_on, notes, document_id, doc:document_id(bucket, storage_path, title)').in('unit_id', unitIds).order('ends_on', { ascending: true }) : Promise.resolve({ data: [] as any[] }),
     unitIds.length ? supabase.from('unit_ownership_history').select('id, transfer_date, created_at, unit_id, next:new_contact_id(full_name), prev:previous_contact_id(full_name)').in('unit_id', unitIds).order('created_at', { ascending: false }).limit(12) : Promise.resolve({ data: [] as any[] }),
   ]);
 
@@ -94,7 +105,8 @@ export default async function PropertyManagementPage({ searchParams }: { searchP
   const feeById = new Map(((feeRes.data ?? []) as any[]).map((u) => [u.id, u.annual_maintenance_fee != null ? Number(u.annual_maintenance_fee) : null]));
   const pendingCharges = ((chRes.data ?? []) as any[]).filter((c) => c.status === 'pending');
   const numberById = new Map((units ?? []).map((u) => [u.id, u.unit_number]));
-  const owners = (units ?? []).filter((u: any) => u.buyer_contact_id);
+  // Ιδιοκτήτης = πουλημένη μονάδα με αγοραστή (όχι απλή κράτηση).
+  const owners = (units ?? []).filter((u: any) => u.buyer_contact_id && ['sold', 'completed', 'handed_over'].includes(u.status));
   const openTickets = (tickets ?? []).filter((t: any) => OPEN.includes(t.status));
   const houseHref = (id: string) => `/projects/${selected.id}/units/${id}`;
 
@@ -111,11 +123,18 @@ export default async function PropertyManagementPage({ searchParams }: { searchP
 
   const tabs: HubTabDef[] = [
     {
-      id: 'map', label: 'Χάρτης έργου', icon: 'Map', value: mapData.houses.length, sub: 'Διαδραστικός χάρτης με τα σπίτια', content: (
-        <div className="rounded-2xl border border-stone-line bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-6">
-          {mapData.houses.length === 0
-            ? <Empty text="Δεν υπάρχουν ακόμη σπίτια. Προσθέστε μονάδες για να στηθεί ο χάρτης." />
-            : <SiteMap houses={mapData.houses} media={media} unitDetails={mapData.unitDetails} unitBasePath={`/projects/${selected.id}/units`} />}
+      id: 'map', label: 'Χάρτης', icon: 'Map', value: projects.filter((p: any) => p.latitude != null).length, sub: 'Πού βρίσκεται κάθε έργο', content: (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-stone-line bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-5">
+            <ProjectsMap selectedId={selected.id} canEdit={canEditProperty}
+              projects={projects.map((p: any): MapProjectPin => ({ id: p.id, name: p.name, location: p.location, lat: p.latitude != null ? Number(p.latitude) : null, lng: p.longitude != null ? Number(p.longitude) : null, units: unitCount.get(p.id) ?? 0, open: openCount.get(p.id) ?? 0 }))} />
+          </div>
+          <div className="rounded-2xl border border-stone-line bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-5">
+            <p className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-charcoal"><MapIcon size={16} className="text-forest" strokeWidth={1.75} /> <span>Κάτοψη έργου: σπίτια</span></p>
+            {mapData.houses.length === 0
+              ? <Empty text="Δεν υπάρχουν ακόμη σπίτια. Προσθέστε μονάδες για να στηθεί η κάτοψη." />
+              : <SiteMap houses={mapData.houses} media={media} unitDetails={mapData.unitDetails} unitBasePath={`/projects/${selected.id}/units`} />}
+          </div>
         </div>
       ),
     },
@@ -169,12 +188,9 @@ export default async function PropertyManagementPage({ searchParams }: { searchP
       ),
     },
     {
-      id: 'warranties', label: 'Εγγυήσεις', icon: 'ShieldCheck', value: (warranties ?? []).length, sub: 'Ανά μονάδα, με λήξη', content: (
-        <Table head={['Εγγύηση', 'Μονάδα', 'Λήξη']} empty={(warranties ?? []).length === 0 && 'Δεν έχουν καταχωρηθεί εγγυήσεις.'}>
-          {(warranties ?? []).map((w: any) => (
-            <tr key={w.id}><td className="o-strong" data-no-tr>{w.name}</td><td data-no-tr>{numberById.get(w.unit_id) ?? '—'}</td><td>{w.ends_on ? formatDate(w.ends_on) : '—'}</td></tr>
-          ))}
-        </Table>
+      id: 'warranties', label: 'Εγγυήσεις', icon: 'ShieldCheck', value: (warranties ?? []).length, sub: 'Ανά σπίτι, με έγγραφο και λήξη', content: (
+        <WarrantiesPanel projectId={selected.id} canEdit={canEditProperty} units={(units ?? []).map((u: any) => ({ id: u.id, label: u.unit_number ?? 'Μονάδα' }))}
+          rows={((warranties ?? []) as any[]).map((w): WarrantyRow => ({ id: w.id, unitId: w.unit_id, category: w.category ?? '—', startsOn: w.starts_on, endsOn: w.ends_on, notes: w.notes, documentId: w.document_id ?? null, doc: w.doc?.storage_path ? { bucket: w.doc.bucket, path: w.doc.storage_path, title: w.doc.title } : null }))} />
       ),
     },
     {

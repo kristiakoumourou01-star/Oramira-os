@@ -773,9 +773,9 @@ async function runAutoCalendarEvents(svc: Svc): Promise<RunResult> {
 
   // Warranty (document / lease) expiries → assigned to an admin.
   if (admins[0]) {
-    const { data: warranties } = await svc.from('warranties').select('id, name, ends_on').gte('ends_on', todayISO).lte('ends_on', in60);
+    const { data: warranties } = await svc.from('warranties').select('id, category, ends_on').gte('ends_on', todayISO).lte('ends_on', in60);
     for (const w of warranties ?? []) {
-      if (await ensureSystemEvent(svc, { profileId: admins[0], title: `Warranty expiry — ${w.name}`, startAt: at9(w.ends_on), source: 'warranty_expiry', sourceKey: `warranty_expiry:${w.id}` })) { created += 1; await notifyStaffOnce(svc, admins, '/property', 'Warranty expiring', `${w.name} warranty ends on ${w.ends_on}.`, 'warranty_expiring'); }
+      if (await ensureSystemEvent(svc, { profileId: admins[0], title: `Warranty expiry — ${w.category}`, startAt: at9(w.ends_on), source: 'warranty_expiry', sourceKey: `warranty_expiry:${w.id}` })) { created += 1; await notifyStaffOnce(svc, admins, '/property', 'Warranty expiring', `${w.category} warranty ends on ${w.ends_on}.`, 'warranty_expiring'); }
     }
   }
 
