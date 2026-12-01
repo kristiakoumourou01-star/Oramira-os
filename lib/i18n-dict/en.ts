@@ -5672,4 +5672,8 @@ export const EN: Record<string, string> = {
 "Μπαίνει στο κοινό retargeting των διαφημίσεων.": "Added to the ads retargeting audience.",
 "Το email αλλάζει ανάλογα με το στάδιο του πελάτη.": "The email changes with the customer's stage.",
 "Ώρες από τη στιγμή που ήρθε το lead. Τα WhatsApp, η κλήση και το retargeting σταματούν όταν απαντήσει ή προχωρήσει ο πελάτης· τα email «ανάλογα με το στάδιο» φεύγουν σε κάθε ανοιχτό στάδιο.": "Hours from when the lead arrived. WhatsApp, the call and retargeting stop when the customer replies or moves on; “depends on the stage” emails go out at every open stage.",
+"Χάρτης έργου": "Project map",
+"Διαδραστικός χάρτης με τα σπίτια": "Interactive map of the houses",
+"Σπίτια, ιδιοκτήτες, συντήρηση, χρεώσεις, έγγραφα και εγγυήσεις του έργου σε ένα μέρος.": "Houses, owners, maintenance, charges, documents and warranties of the project in one place.",
+"Έργο:": "Project:",
 };
