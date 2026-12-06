@@ -5842,4 +5842,5 @@ export const EN: Record<string, string> = {
   "Δεν υπάρχουν εκκαθαριστικά για αυτό το έτος.": "No payslips for this year.",
   "Αύξηση": "Raise",
   "Αρχικός μισθός": "Starting salary",
+  "Όλοι οι μήνες": "All months",
 };

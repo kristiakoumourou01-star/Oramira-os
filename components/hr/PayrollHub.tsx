@@ -41,6 +41,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
   const [slipEdit, setSlipEdit] = useState<PayrollSlip | null>(null);
   const [profile, setProfile] = useState<PayrollEmployee | null>(null);
   const [fYear, setFYear] = useState('');
+  const [fMonth, setFMonth] = useState('');
   const [fTitle, setFTitle] = useState('');
   const [fRole, setFRole] = useState('');
   const [fEmp, setFEmp] = useState('');
@@ -50,7 +51,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
   const yearOpts = Array.from(new Set([thisYear - 2, thisYear - 1, thisYear, thisYear + 1, ...slips.map((x) => Number(x.period.slice(0, 4)))])).sort((a, b) => b - a);
   const titles = Array.from(new Set(employees.map((e) => e.jobTitle).filter(Boolean))) as string[];
   const roles = Array.from(new Set(employees.map((e) => e.role).filter(Boolean)));
-  const passes = (x: PayrollSlip) => { const e = empById.get(x.profileId); return (!fYear || x.period.startsWith(fYear)) && (!fTitle || e?.jobTitle === fTitle) && (!fRole || e?.role === fRole) && (!fEmp || x.profileId === fEmp) && (!fStatus || x.status === fStatus); };
+  const passes = (x: PayrollSlip) => { const e = empById.get(x.profileId); return (!fYear || x.period.startsWith(fYear)) && (!fMonth || x.period.slice(5, 7) === fMonth) && (!fTitle || e?.jobTitle === fTitle) && (!fRole || e?.role === fRole) && (!fEmp || x.profileId === fEmp) && (!fStatus || x.status === fStatus); };
   const empPasses = (e: PayrollEmployee) => (!fTitle || e.jobTitle === fTitle) && (!fRole || e.role === fRole) && (!fEmp || e.id === fEmp);
   const [co, setCo] = useState(company);
 
@@ -59,7 +60,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
     for (const s of slips) if (passes(s)) m.set(s.period, [...(m.get(s.period) ?? []), s]);
     return Array.from(m.entries()).sort((a, b) => b[0].localeCompare(a[0]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slips, fYear, fTitle, fRole, fEmp, fStatus]);
+  }, [slips, fYear, fMonth, fTitle, fRole, fEmp, fStatus]);
   const missing = (e: PayrollEmployee) => e.payroll.excluded ? [] : [!(Number(e.agreedSalary) > 0) && 'μισθός', !e.payroll.siNo && 'αρ. ΚΑ', !e.payroll.idCard && 'ταυτότητα', !e.payroll.taxId && 'ΑΦΤ'].filter(Boolean) as string[];
   const run = (fn: () => Promise<{ ok: boolean; error?: string } & Record<string, any>>, ok: (r: any) => string) => start(async () => { const r = await fn(); setMsg(r.ok ? { ok: true, text: ok(r) } : { ok: false, text: r.error ?? 'Σφάλμα' }); router.refresh(); });
   const generate = () => run(() => generatePayrollRun({ period, paymentDate: payDate || null, extras }), (r) => {
@@ -117,11 +118,12 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-stone-line bg-white px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
         <span className="flex items-center gap-1.5 text-[13px] font-semibold text-charcoal"><Filter size={14} className="text-forest" /> Φίλτρα</span>
         <PopSelect width="w-[120px]" ariaLabel="Έτος" value={fYear} onChange={setFYear} options={[['', 'Όλα τα έτη'], ...yearOpts.map((y) => [String(y), String(y)] as [string, string])]} />
+        <PopSelect width="min-w-[140px]" ariaLabel="Μήνας" value={fMonth} onChange={setFMonth} options={[['', 'Όλοι οι μήνες'], ...Array.from({ length: 12 }, (_, i) => [String(i + 1).padStart(2, '0'), monthLabel(i + 1)] as [string, string])]} />
         {titles.length > 0 && <PopSelect width="min-w-[150px]" ariaLabel="Θέση" value={fTitle} onChange={setFTitle} options={[['', 'Όλες οι θέσεις'], ...titles.map((t) => [t, t] as [string, string])]} />}
         <PopSelect width="min-w-[150px]" ariaLabel="Ρόλος" value={fRole} onChange={setFRole} options={[['', 'Όλοι οι ρόλοι'], ...roles.map((r) => [r, r] as [string, string])]} />
         <PopSelect searchable width="min-w-[170px]" ariaLabel="Υπάλληλος" value={fEmp} onChange={setFEmp} options={[['', 'Όλοι οι υπάλληλοι'], ...employees.map((e) => [e.id, e.name] as [string, string])]} />
         <PopSelect width="min-w-[140px]" ariaLabel="Κατάσταση" value={fStatus} onChange={setFStatus} options={[['', 'Όλες οι καταστάσεις'], ...Object.entries(PAYSLIP_STATUS)]} />
-        {(fYear || fTitle || fRole || fEmp || fStatus) && <button type="button" className="text-[13px] font-medium text-forest hover:underline" onClick={() => { setFYear(''); setFTitle(''); setFRole(''); setFEmp(''); setFStatus(''); }}>Καθαρισμός</button>}
+        {(fYear || fMonth || fTitle || fRole || fEmp || fStatus) && <button type="button" className="text-[13px] font-medium text-forest hover:underline" onClick={() => { setFYear(''); setFMonth(''); setFTitle(''); setFRole(''); setFEmp(''); setFStatus(''); }}>Καθαρισμός</button>}
       </div>
 
       <div className="space-y-3">
