@@ -2,8 +2,9 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarPlus, Check, ChevronDown, Download, FileText, Pencil, RotateCcw, Trash2, Wallet, X, Building2, AlertTriangle, BadgeCheck } from 'lucide-react';
+import { CalendarPlus, Check, ChevronDown, Download, FileText, Pencil, RotateCcw, Trash2, Wallet, X, Building2, AlertTriangle, BadgeCheck, TrendingUp, UserRound, Filter } from 'lucide-react';
 import { StatusPill } from '@/components/ui/StatusPill';
+import { PopSelect } from '@/components/ui/PopSelect';
 import { toneFor } from '@/lib/status-tone-shared';
 import { generatePayrollRun, approvePayslips, markPayrollPaid, deleteDraftPayslip, reopenPayslip, savePayrollDetails, saveCompanyPayroll, payslipPdfUrl, updatePayslip, type RunExtra } from '@/app/actions/payroll';
 import { TRANSACTION_LINES, type EmployeePayroll, type SlipInputs } from '@/lib/payroll';
@@ -11,13 +12,15 @@ import { PAYSLIP_STATUS } from '@/lib/payslip-shared';
 import { DATE_TAG, currentLocale } from '@/lib/locale-shared';
 import { formatCurrency } from '@/lib/format';
 
-export interface PayrollEmployee { id: string; name: string; jobTitle: string | null; agreedSalary: number | null; salaryBasis: string | null; employmentStart: string | null; payroll: EmployeePayroll }
+export interface SalaryChange { id: string; salary: number; basis: string; from: string; note: string | null }
+export interface PayrollEmployee { id: string; name: string; jobTitle: string | null; agreedSalary: number | null; salaryBasis: string | null; employmentStart: string | null; payroll: EmployeePayroll; role: string; history: SalaryChange[] }
 export interface PayrollSlip { id: string; profileId: string; employee: string; period: string; status: string; paymentDate: string | null; b: Record<string, any> }
 
 const lbl = 'mb-1 block text-[12px] font-semibold uppercase tracking-wide text-charcoal-600';
 const money = (n: number | undefined) => formatCurrency(Number(n ?? 0));
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const lastDay = (period: string) => { const [y, m] = period.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
+const monthLabel = (m: number) => new Date(2026, m - 1, 1).toLocaleDateString(DATE_TAG[currentLocale().lang], { month: 'long' });
 const monthName = (period: string) => { const [y, m] = period.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString(DATE_TAG[currentLocale().lang], { month: 'long', year: 'numeric' }); };
 
 /**
@@ -36,13 +39,27 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
   const [open, setOpen] = useState<string | null>(slips[0]?.period ?? null);
   const [edit, setEdit] = useState<PayrollEmployee | null>(null);
   const [slipEdit, setSlipEdit] = useState<PayrollSlip | null>(null);
+  const [profile, setProfile] = useState<PayrollEmployee | null>(null);
+  const [fYear, setFYear] = useState('');
+  const [fTitle, setFTitle] = useState('');
+  const [fRole, setFRole] = useState('');
+  const [fEmp, setFEmp] = useState('');
+  const [fStatus, setFStatus] = useState('');
+  const empById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
+  const thisYear = new Date().getFullYear();
+  const yearOpts = Array.from(new Set([thisYear - 2, thisYear - 1, thisYear, thisYear + 1, ...slips.map((x) => Number(x.period.slice(0, 4)))])).sort((a, b) => b - a);
+  const titles = Array.from(new Set(employees.map((e) => e.jobTitle).filter(Boolean))) as string[];
+  const roles = Array.from(new Set(employees.map((e) => e.role).filter(Boolean)));
+  const passes = (x: PayrollSlip) => { const e = empById.get(x.profileId); return (!fYear || x.period.startsWith(fYear)) && (!fTitle || e?.jobTitle === fTitle) && (!fRole || e?.role === fRole) && (!fEmp || x.profileId === fEmp) && (!fStatus || x.status === fStatus); };
+  const empPasses = (e: PayrollEmployee) => (!fTitle || e.jobTitle === fTitle) && (!fRole || e.role === fRole) && (!fEmp || e.id === fEmp);
   const [co, setCo] = useState(company);
 
   const months = useMemo(() => {
     const m = new Map<string, PayrollSlip[]>();
-    for (const s of slips) m.set(s.period, [...(m.get(s.period) ?? []), s]);
+    for (const s of slips) if (passes(s)) m.set(s.period, [...(m.get(s.period) ?? []), s]);
     return Array.from(m.entries()).sort((a, b) => b[0].localeCompare(a[0]));
-  }, [slips]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slips, fYear, fTitle, fRole, fEmp, fStatus]);
   const missing = (e: PayrollEmployee) => e.payroll.excluded ? [] : [!(Number(e.agreedSalary) > 0) && 'μισθός', !e.payroll.siNo && 'αρ. ΚΑ', !e.payroll.idCard && 'ταυτότητα', !e.payroll.taxId && 'ΑΦΤ'].filter(Boolean) as string[];
   const run = (fn: () => Promise<{ ok: boolean; error?: string } & Record<string, any>>, ok: (r: any) => string) => start(async () => { const r = await fn(); setMsg(r.ok ? { ok: true, text: ok(r) } : { ok: false, text: r.error ?? 'Σφάλμα' }); router.refresh(); });
   const generate = () => run(() => generatePayrollRun({ period, paymentDate: payDate || null, extras }), (r) => {
@@ -73,7 +90,8 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
               <p className="flex items-center gap-2 font-semibold text-charcoal"><CalendarPlus size={17} className="text-forest" /> Νέα μισθοδοσία μήνα</p>
               <p className="text-[13px] text-charcoal-600">Δημιουργεί πρόχειρο εκκαθαριστικό για κάθε υπάλληλο με μισθό. Μετά ελέγχετε και εγκρίνετε — μόνο τότε το βλέπει ο υπάλληλος.</p>
             </div>
-            <label className="block"><span className={lbl}>Μήνας</span><input type="month" className="input h-10" value={period} onChange={(e) => { setPeriod(e.target.value); if (e.target.value) setPayDate(lastDay(e.target.value)); }} /></label>
+            <div><span className={lbl}>Μήνας</span><PopSelect width="min-w-[150px]" ariaLabel="Μήνας" value={period.slice(5, 7)} onChange={(v) => { const p = `${period.slice(0, 4)}-${v}`; setPeriod(p); setPayDate(lastDay(p)); }} options={Array.from({ length: 12 }, (_, i) => [String(i + 1).padStart(2, '0'), monthLabel(i + 1)] as [string, string])} /></div>
+            <div><span className={lbl}>Έτος</span><PopSelect width="w-[100px]" ariaLabel="Έτος" value={period.slice(0, 4)} onChange={(v) => { const p = `${v}-${period.slice(5, 7)}`; setPeriod(p); setPayDate(lastDay(p)); }} options={yearOpts.map((y) => [String(y), String(y)] as [string, string])} /></div>
             <label className="block"><span className={lbl}>Ημ. πληρωμής</span><input type="date" className="input h-10" value={payDate} onChange={(e) => setPayDate(e.target.value)} /></label>
             <button type="button" className="btn-secondary h-10" onClick={() => setShowExtras((x) => !x)}>Έκτακτα ποσά <ChevronDown size={14} className={showExtras ? 'rotate-180' : ''} /></button>
             <button type="button" className="btn-primary h-10" disabled={pending || !period} onClick={generate}><Wallet size={15} /> {pending ? 'Υπολογισμός…' : 'Δημιουργία μισθοδοσίας'}</button>
@@ -95,6 +113,16 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
           )}
         </div>
       )}
+
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-stone-line bg-white px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-charcoal"><Filter size={14} className="text-forest" /> Φίλτρα</span>
+        <PopSelect width="w-[120px]" ariaLabel="Έτος" value={fYear} onChange={setFYear} options={[['', 'Όλα τα έτη'], ...yearOpts.map((y) => [String(y), String(y)] as [string, string])]} />
+        {titles.length > 0 && <PopSelect width="min-w-[150px]" ariaLabel="Θέση" value={fTitle} onChange={setFTitle} options={[['', 'Όλες οι θέσεις'], ...titles.map((t) => [t, t] as [string, string])]} />}
+        <PopSelect width="min-w-[150px]" ariaLabel="Ρόλος" value={fRole} onChange={setFRole} options={[['', 'Όλοι οι ρόλοι'], ...roles.map((r) => [r, r] as [string, string])]} />
+        <PopSelect searchable width="min-w-[170px]" ariaLabel="Υπάλληλος" value={fEmp} onChange={setFEmp} options={[['', 'Όλοι οι υπάλληλοι'], ...employees.map((e) => [e.id, e.name] as [string, string])]} />
+        <PopSelect width="min-w-[140px]" ariaLabel="Κατάσταση" value={fStatus} onChange={setFStatus} options={[['', 'Όλες οι καταστάσεις'], ...Object.entries(PAYSLIP_STATUS)]} />
+        {(fYear || fTitle || fRole || fEmp || fStatus) && <button type="button" className="text-[13px] font-medium text-forest hover:underline" onClick={() => { setFYear(''); setFTitle(''); setFRole(''); setFEmp(''); setFStatus(''); }}>Καθαρισμός</button>}
+      </div>
 
       <div className="space-y-3">
         {months.length === 0 && <p className="rounded-2xl border border-stone-line bg-white p-6 text-sm text-charcoal-600">Δεν υπάρχει ακόμη μισθοδοσία. Διαλέξτε μήνα και πατήστε «Δημιουργία μισθοδοσίας».</p>}
@@ -131,7 +159,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
                       <tbody>
                         {rows.map((r) => (
                           <tr key={r.id}>
-                            <td className="o-strong" data-no-tr>{r.employee}</td>
+                            <td className="o-strong"><button type="button" className="text-left hover:text-forest hover:underline" onClick={() => { const e = empById.get(r.profileId); if (e) setProfile(e); }} data-no-tr>{r.employee}</button></td>
                             <td className="text-right tabular-nums">{money(r.b.grossPay)}</td>
                             <td className="text-right tabular-nums">{money(r.b.socialInsuranceEmployee)}</td>
                             <td className="text-right tabular-nums">{money(r.b.gesyEmployee)}</td>
@@ -172,14 +200,14 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
         <div className="overflow-x-auto border-t border-stone-line">
           <table className="o-table">
             <thead><tr><th>Υπάλληλος</th><th className="text-right">Μισθός</th><th>Βάση</th><th>13ος</th><th>Λείπουν</th><th /></tr></thead>
-            <tbody>{employees.map((e) => { const miss = missing(e); return (
+            <tbody>{employees.filter(empPasses).map((e) => { const miss = missing(e); return (
               <tr key={e.id}>
-                <td className="o-strong"><span data-no-tr>{e.name}</span>{e.jobTitle && <span className="block text-[12px] font-normal text-charcoal-600" data-no-tr>{e.jobTitle}</span>}</td>
+                <td className="o-strong"><button type="button" onClick={() => setProfile(e)} className="text-left hover:text-forest hover:underline" data-no-tr>{e.name}</button><span className="block text-[12px] font-normal text-charcoal-600"><span data-no-tr>{e.jobTitle ?? ''}</span>{e.jobTitle ? ' · ' : ''}<span>{e.role}</span></span></td>
                 <td className="text-right tabular-nums">{e.agreedSalary ? money(e.agreedSalary) : '—'}</td>
                 <td>{e.salaryBasis === 'net' ? 'Καθαρός μισθός' : 'Μικτός μισθός'}</td>
                 <td>{e.payroll.hasThirteenth ? 'Ναι' : 'Όχι'}</td>
                 <td>{e.payroll.excluded ? <span className="text-[12px] text-charcoal-600">Εκτός μισθοδοσίας</span> : miss.length ? <span className="flex flex-wrap items-center gap-1 text-[12px] text-signal-warning"><AlertTriangle size={13} /> {miss.map((x) => <span key={x} className="rounded-full border border-signal-warning/30 px-2 py-0.5">{x}</span>)}</span> : <span className="inline-flex items-center gap-1 text-[12px] text-forest"><Check size={13} /> Πλήρη</span>}</td>
-                <td className="text-right">{canEdit && <button type="button" onClick={() => setEdit(e)} className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-stone-line px-2.5 text-[12px] text-charcoal hover:border-forest/40"><Pencil size={13} /> Στοιχεία</button>}</td>
+                <td className="text-right"><button type="button" onClick={() => setProfile(e)} className="mr-1.5 inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-stone-line px-2.5 text-[12px] text-charcoal hover:border-forest/40"><UserRound size={13} /> Προφίλ</button>{canEdit && <button type="button" onClick={() => setEdit(e)} className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-stone-line px-2.5 text-[12px] text-charcoal hover:border-forest/40"><Pencil size={13} /> Στοιχεία</button>}</td>
               </tr>
             ); })}</tbody>
           </table>
@@ -198,6 +226,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
       </div>
 
       {edit && <DetailsDialog e={edit} onClose={() => setEdit(null)} onDone={(t) => { setEdit(null); setMsg({ ok: true, text: t }); router.refresh(); }} />}
+      {profile && <ProfileDialog e={profile} slips={slips.filter((x) => x.profileId === profile.id)} onClose={() => setProfile(null)} onEdit={canEdit ? () => { setEdit(profile); setProfile(null); } : undefined} onPdf={pdf} />}
       {slipEdit && <SlipDialog s={slipEdit} onClose={() => setSlipEdit(null)} onDone={(t) => { setSlipEdit(null); setMsg({ ok: true, text: t }); router.refresh(); }} />}
     </div>
   );
@@ -207,15 +236,18 @@ function DetailsDialog({ e, onClose, onDone }: { e: PayrollEmployee; onClose: ()
   const [salary, setSalary] = useState(e.agreedSalary != null ? String(e.agreedSalary) : '');
   const [basis, setBasis] = useState<'gross' | 'net'>(e.salaryBasis === 'net' ? 'net' : 'gross');
   const [startDate, setStartDate] = useState(e.employmentStart ?? '');
+  const [effFrom, setEffFrom] = useState(new Date().toISOString().slice(0, 10));
+  const [note, setNote] = useState('');
   const [d, setD] = useState<EmployeePayroll>({ providentEmployeePct: 0, providentEmployerPct: 0, medicalEmployee: 0, medicalEmployer: 0, allowances: 0, hasThirteenth: false, ...e.payroll });
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const set = (p: Partial<EmployeePayroll>) => setD((x) => ({ ...x, ...p }));
   const n = (v: string) => { const x = Number(v.replace(',', '.')); return Number.isFinite(x) ? x : 0; };
+  const changed = e.agreedSalary != null && n(salary) !== Number(e.agreedSalary);
   const txt = (k: keyof EmployeePayroll, label: string, ph = '') => <label className="block"><span className={lbl}>{label}</span><input className="input" value={String(d[k] ?? '')} placeholder={ph} onChange={(ev) => set({ [k]: ev.target.value } as any)} /></label>;
   const numf = (k: keyof EmployeePayroll, label: string, ph = '0') => <label className="block"><span className={lbl}>{label}</span><input className="input" inputMode="decimal" value={d[k] ? String(d[k]) : ''} placeholder={ph} onChange={(ev) => set({ [k]: n(ev.target.value) } as any)} /></label>;
   const save = () => start(async () => {
-    const r = await savePayrollDetails(e.id, { agreedSalary: n(salary), salaryBasis: basis, employmentStart: startDate || null, data: d });
+    const r = await savePayrollDetails(e.id, { agreedSalary: n(salary), salaryBasis: basis, employmentStart: startDate || null, data: d, effectiveFrom: changed ? effFrom : null, note: changed ? note : undefined });
     if (r.ok) onDone(`Τα στοιχεία μισθοδοσίας του/της ${e.name} αποθηκεύτηκαν.`); else setErr(r.error);
   });
   return (
@@ -228,6 +260,13 @@ function DetailsDialog({ e, onClose, onDone }: { e: PayrollEmployee; onClose: ()
             <label className="block"><span className={lbl}>Ο μισθός είναι</span><select className="input" value={basis} onChange={(ev) => setBasis(ev.target.value as 'gross' | 'net')}><option value="gross">Μικτός μισθός</option><option value="net">Καθαρός (υπολογίζεται ο μικτός)</option></select></label>
             <label className="block"><span className={lbl}>Ημ. πρόσληψης</span><input type="date" className="input" value={startDate} onChange={(ev) => setStartDate(ev.target.value)} /></label>
           </div>
+          {changed && (
+            <div className="grid gap-3 rounded-xl border border-forest/30 bg-forest/[0.04] p-3 sm:grid-cols-2">
+              <p className="flex items-center gap-1.5 text-[13px] font-semibold text-forest sm:col-span-2"><TrendingUp size={14} /> <span>Αλλαγή μισθού</span> <span className="tabular-nums" data-no-tr>{formatCurrency(Number(e.agreedSalary))} → {formatCurrency(n(salary))}</span></p>
+              <label className="block"><span className={lbl}>Ισχύει από</span><input type="date" className="input" value={effFrom} onChange={(ev) => setEffFrom(ev.target.value)} /></label>
+              <label className="block"><span className={lbl}>Σημείωση</span><input className="input" value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="π.χ. Ετήσια αύξηση" /></label>
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-3">
             {txt('employeeNo', 'Αρ. υπαλλήλου')}{txt('idCard', 'Αρ. ταυτότητας')}{txt('siNo', 'Αρ. Κοιν. Ασφαλίσεων')}
             {txt('taxId', 'ΑΦΤ (Tax Id)')}{txt('iban', 'IBAN')}{numf('weeklyHours', 'Ώρες εβδομάδας', 'π.χ. 40')}
@@ -300,6 +339,70 @@ function SlipDialog({ s, onClose, onDone }: { s: PayrollSlip; onClose: () => voi
           {err && <p className="text-sm text-signal-danger">{err}</p>}
         </div>
         <div className="flex justify-end gap-2 border-t border-stone-line px-6 py-4"><button type="button" className="btn-ghost" onClick={onClose}>Ακύρωση</button><button type="button" className="btn-primary" disabled={pending} onClick={save}>{pending ? 'Αποθήκευση…' : 'Αποθήκευση & επανυπολογισμός'}</button></div>
+      </div>
+    </div>
+  );
+}
+
+/** Πλήρες προφίλ μισθοδοσίας υπαλλήλου: μισθός, αυξήσεις, όλα τα εκκαθαριστικά και σύνολα ανά έτος. */
+function ProfileDialog({ e, slips, onClose, onEdit, onPdf }: { e: PayrollEmployee; slips: PayrollSlip[]; onClose: () => void; onEdit?: () => void; onPdf: (id: string) => void }) {
+  const years = Array.from(new Set(slips.map((x) => x.period.slice(0, 4)))).sort().reverse();
+  const [year, setYear] = useState(years[0] ?? String(new Date().getFullYear()));
+  const list = slips.filter((x) => x.period.startsWith(year)).sort((a, b) => b.period.localeCompare(a.period));
+  const sum = (k: string) => list.reduce((a, r) => a + Number(r.b[k] ?? 0), 0);
+  const hist = [...e.history].sort((a, b) => a.from.localeCompare(b.from));
+  const tag = DATE_TAG[currentLocale().lang];
+  const kpi = (l: string, v: string) => <div className="rounded-xl border border-stone-line px-3 py-2"><p className="text-[11px] uppercase tracking-wide text-charcoal-600">{l}</p><p className="text-[15px] font-semibold tabular-nums text-charcoal">{v}</p></div>;
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-charcoal/30 sm:items-center sm:p-4" onClick={onClose}>
+      <div className="flex max-h-[94vh] w-full max-w-4xl flex-col rounded-t-2xl bg-white shadow-overlay sm:rounded-2xl" onClick={(ev) => ev.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3 border-b border-stone-line px-6 py-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full icon-tile text-[14px] font-semibold" data-no-tr>{e.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</span>
+            <div><h3 className="text-xl" data-no-tr>{e.name}</h3><p className="text-[13px] text-charcoal-600"><span data-no-tr>{e.jobTitle ?? ''}</span>{e.jobTitle ? ' · ' : ''}<span>{e.role}</span>{e.employmentStart && <> · <span>Από</span> <span>{new Date(e.employmentStart).toLocaleDateString(tag)}</span></>}</p></div>
+          </div>
+          <span className="flex items-center gap-2">{onEdit && <button type="button" onClick={onEdit} className="btn-secondary h-9 text-[13px]"><Pencil size={14} /> Στοιχεία</button>}<button type="button" onClick={onClose} aria-label="Κλείσιμο"><X size={18} /></button></span>
+        </div>
+        <div className="space-y-5 overflow-y-auto px-6 py-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {kpi('Τρέχων μισθός', e.agreedSalary ? formatCurrency(e.agreedSalary) : '—')}
+            {kpi(`Μικτά ${year}`, formatCurrency(sum('grossPay')))}
+            {kpi(`Καθαρά ${year}`, formatCurrency(sum('netPayable')))}
+            {kpi(`Κόστος εργοδότη ${year}`, formatCurrency(sum('employerCost')))}
+          </div>
+
+          <div>
+            <p className="mb-2 flex items-center gap-1.5 font-semibold text-charcoal"><TrendingUp size={15} className="text-forest" /> Ιστορικό μισθού</p>
+            {hist.length === 0 ? <p className="text-sm text-charcoal-600">Δεν έχει καταγραφεί μισθός.</p> : (
+              <div className="overflow-x-auto rounded-xl border border-stone-line"><table className="o-table">
+                <thead><tr><th>Από</th><th className="text-right">Μισθός</th><th>Βάση</th><th className="text-right">Αλλαγή</th><th>Σημείωση</th></tr></thead>
+                <tbody>{hist.map((h, i) => { const prev = hist[i - 1]; const pct = prev && prev.salary ? ((h.salary - prev.salary) / prev.salary) * 100 : null; return (
+                  <tr key={h.id}><td className="tabular-nums">{new Date(h.from).toLocaleDateString(tag)}</td><td className="text-right font-semibold tabular-nums">{formatCurrency(h.salary)}</td><td>{h.basis === 'net' ? 'Καθαρός μισθός' : 'Μικτός μισθός'}</td>
+                    <td className={`text-right tabular-nums ${pct == null ? '' : pct >= 0 ? 'text-forest' : 'text-signal-danger'}`}>{pct == null ? '—' : `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`}</td><td data-no-tr>{h.note ?? ''}</td></tr>
+                ); })}</tbody>
+              </table></div>
+            )}
+          </div>
+
+          <div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="font-semibold text-charcoal">Εκκαθαριστικά & πληρωμές</p>
+              {years.length > 0 && <PopSelect width="w-[100px]" ariaLabel="Έτος" value={year} onChange={setYear} options={years.map((y) => [y, y] as [string, string])} />}</div>
+            {list.length === 0 ? <p className="text-sm text-charcoal-600">Δεν υπάρχουν εκκαθαριστικά για αυτό το έτος.</p> : (
+              <div className="overflow-x-auto rounded-xl border border-stone-line"><table className="o-table">
+                <thead><tr><th>Μήνας</th><th>Πληρωμή</th><th className="text-right">Μικτά</th><th className="text-right">Αποκοπές</th><th className="text-right">Καθαρά</th><th className="text-right">Κόστος εργοδότη</th><th>Κατάσταση</th><th /></tr></thead>
+                <tbody>
+                  {list.map((r) => (
+                    <tr key={r.id}><td className="o-strong capitalize">{monthName(r.period)}</td><td className="tabular-nums">{r.paymentDate ? new Date(r.paymentDate).toLocaleDateString(tag) : '—'}</td>
+                      <td className="text-right tabular-nums">{money(r.b.grossPay)}</td><td className="text-right tabular-nums">{money(Number(r.b.totalDeductions ?? 0) + Number(r.b.advances ?? 0))}</td><td className="text-right font-semibold tabular-nums">{money(r.b.netPayable)}</td><td className="text-right tabular-nums">{money(r.b.employerCost)}</td>
+                      <td><StatusPill tone={toneFor(r.status)} dot>{PAYSLIP_STATUS[r.status] ?? r.status}</StatusPill></td>
+                      <td className="text-right"><span className="inline-flex gap-0.5"><a href={`/payslips/${r.id}`} target="_blank" rel="noopener noreferrer" title="Προβολή" aria-label="Προβολή" className="flex h-8 w-8 items-center justify-center rounded-full text-charcoal-600 hover:bg-forest/10 hover:text-forest"><FileText size={15} /></a><button type="button" onClick={() => onPdf(r.id)} title="PDF" aria-label="PDF" className="flex h-8 w-8 items-center justify-center rounded-full text-charcoal-600 hover:bg-forest/10 hover:text-forest"><Download size={15} /></button></span></td></tr>
+                  ))}
+                  <tr className="bg-stone-50 font-semibold"><td>Σύνολο</td><td /><td className="text-right tabular-nums">{money(sum('grossPay'))}</td><td className="text-right tabular-nums">{money(sum('totalDeductions') + sum('advances'))}</td><td className="text-right tabular-nums">{money(sum('netPayable'))}</td><td className="text-right tabular-nums">{money(sum('employerCost'))}</td><td /><td /></tr>
+                </tbody>
+              </table></div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
