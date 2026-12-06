@@ -1,6 +1,6 @@
 import { requirePermission } from '@/lib/auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { INTERNAL_ROLES } from '@/lib/permissions';
+import { INTERNAL_ROLES, ROLE_LABEL } from '@/lib/permissions';
 import { LeaveManager } from '@/components/hr/LeaveManager';
 import { effectiveCan } from '@/lib/permissions';
 import { PayrollHub, type PayrollEmployee, type PayrollSlip } from '@/components/hr/PayrollHub';
@@ -32,7 +32,7 @@ export default async function HRWorkspacePage({ searchParams }: { searchParams: 
 
   const [{ data: pending }, { data: employees }, { data: payslips }, { data: contracts }, { data: commissions }, { data: staff }] = await Promise.all([
     supabase.from('leave_requests').select('id').eq('status', 'pending').order('created_at', { ascending: false }),
-    supabase.from('profiles').select('id, full_name, job_title, agreed_salary, salary_basis, employment_start_date').in('role', INTERNAL_ROLES).eq('is_active', true).order('full_name'),
+    supabase.from('profiles').select('id, full_name, job_title, role, agreed_salary, salary_basis, employment_start_date').in('role', INTERNAL_ROLES).eq('is_active', true).order('full_name'),
     (supabase as any).from('payslips').select('id, profile_id, period, status, payment_date, breakdown, profiles!payslips_profile_id_fkey(full_name)').order('period', { ascending: false }).limit(1200),
     supabase.from('employee_contracts').select('id, type, title, status, start_date, expiry_date, profiles(full_name)').order('created_at', { ascending: false }),
     supabase.from('commissions').select('id, base_value, commission_pct, amount, status, created_at, profiles(full_name)').order('created_at', { ascending: false }).limit(50),
@@ -49,9 +49,9 @@ export default async function HRWorkspacePage({ searchParams }: { searchParams: 
   const teamScores = await buildTeamPerformance(supabase, INTERNAL_ROLES);
 
   const slipRows: PayrollSlip[] = ((payslips ?? []) as any[]).map((p) => ({ id: p.id, profileId: p.profile_id, employee: p.profiles?.full_name ?? '—', period: p.period, status: p.status, paymentDate: p.payment_date, b: p.breakdown ?? {} }));
-  const { data: payData } = await (supabase as any).from('employee_payroll').select('profile_id, data');
+  const [{ data: payData }, { data: histData }] = await Promise.all([(supabase as any).from('employee_payroll').select('profile_id, data'), (supabase as any).from('salary_history').select('id, profile_id, salary, basis, effective_from, note, created_at').order('effective_from', { ascending: false }).order('created_at', { ascending: false })]);
   const payOf = new Map(((payData ?? []) as any[]).map((r) => [r.profile_id, r.data ?? {}]));
-  const payrollEmps: PayrollEmployee[] = ((employees ?? []) as any[]).map((e) => ({ id: e.id, name: e.full_name ?? '—', jobTitle: e.job_title ?? null, agreedSalary: e.agreed_salary != null ? Number(e.agreed_salary) : null, salaryBasis: e.salary_basis ?? null, employmentStart: e.employment_start_date ?? null, payroll: payOf.get(e.id) ?? {} }));
+  const payrollEmps: PayrollEmployee[] = ((employees ?? []) as any[]).map((e) => ({ id: e.id, name: e.full_name ?? '—', jobTitle: e.job_title ?? null, agreedSalary: e.agreed_salary != null ? Number(e.agreed_salary) : null, salaryBasis: e.salary_basis ?? null, employmentStart: e.employment_start_date ?? null, payroll: payOf.get(e.id) ?? {}, role: ROLE_LABEL[e.role as keyof typeof ROLE_LABEL] ?? e.role, history: ((histData ?? []) as any[]).filter((h) => h.profile_id === e.id).map((h) => ({ id: h.id, salary: Number(h.salary), basis: h.basis, from: h.effective_from, note: h.note ?? null })) }));
   const company = await loadCompanyPayroll();
   const contractRows: ContractRow[] = (contracts ?? []).map((c: any) => ({ id: c.id, employee: c.profiles?.full_name ?? null, type: c.type, title: c.title, status: c.status, start_date: c.start_date, expiry_date: c.expiry_date }));
   const commissionRows: CommissionRow[] = (commissions ?? []).map((c: any) => ({ id: c.id, employee: c.profiles?.full_name ?? null, base_value: c.base_value, commission_pct: c.commission_pct, amount: c.amount, status: c.status, created_at: c.created_at }));

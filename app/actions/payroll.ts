@@ -26,10 +26,17 @@ function cleanPayroll(d: EmployeePayroll): EmployeePayroll {
 }
 
 /** Στοιχεία μισθοδοσίας υπαλλήλου: μισθός, ταυτότητα / ΚΑ / ΑΦΤ, Ταμείο Προνοίας, ιατρικό, επιδόματα, 13ος. */
-export async function savePayrollDetails(profileId: string, p: { agreedSalary: number; salaryBasis: 'gross' | 'net'; employmentStart?: string | null; data: EmployeePayroll }): Promise<R> {
-  await requirePermission('hr', 'edit');
+export async function savePayrollDetails(profileId: string, p: { agreedSalary: number; salaryBasis: 'gross' | 'net'; employmentStart?: string | null; data: EmployeePayroll; effectiveFrom?: string | null; note?: string }): Promise<R> {
+  const me = await requirePermission('hr', 'edit');
   if (!UUID.test(profileId)) return { ok: false, error: 'Άκυρος υπάλληλος.' };
   const db = (await createSupabaseServerClient()) as any;
+  // Αλλαγή μισθού → καταγραφή στο ιστορικό (αύξηση / μείωση με ημερομηνία ισχύος).
+  const { data: cur } = await db.from('profiles').select('agreed_salary, salary_basis, employment_start_date').eq('id', profileId).maybeSingle();
+  const newSalary = num(p.agreedSalary), newBasis = p.salaryBasis === 'net' ? 'net' : 'gross';
+  if (newSalary > 0 && (Number(cur?.agreed_salary ?? 0) !== newSalary || (cur?.salary_basis ?? 'gross') !== newBasis)) {
+    const eff = /^\d{4}-\d{2}-\d{2}$/.test(p.effectiveFrom ?? '') ? p.effectiveFrom : (!cur?.agreed_salary ? (p.employmentStart || cur?.employment_start_date || null) : null);
+    await db.from('salary_history').insert({ profile_id: profileId, salary: newSalary, basis: newBasis, effective_from: eff ?? new Date().toISOString().slice(0, 10), note: str(p.note, 200) || (cur?.agreed_salary ? (newSalary > Number(cur.agreed_salary) ? 'Αύξηση' : 'Αλλαγή μισθού') : 'Αρχικός μισθός'), changed_by: me.id });
+  }
   const { error: e1 } = await db.from('profiles').update({
     agreed_salary: num(p.agreedSalary) || null, salary_basis: p.salaryBasis === 'net' ? 'net' : 'gross',
     ...(p.employmentStart !== undefined ? { employment_start_date: p.employmentStart || null } : {}),
@@ -53,6 +60,8 @@ export async function saveCompanyPayroll(p: { siRegNo: string; taxId: string; ad
   return { ok: true };
 }
 
+
+const monthEnd = (period: string) => { const [y, m] = period.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
 
 function cleanInputs(i: SlipInputs | undefined): SlipInputs {
   const out: SlipInputs = {};
@@ -98,10 +107,13 @@ export async function generatePayrollRun(p: { period: string; paymentDate?: stri
   if (error) return { ok: false, error: error.message };
   const ids = ((emps ?? []) as any[]).map((e) => e.id);
   if (!ids.length) return { ok: true, created: 0, skipped: 0, noSalary: [] };
-  const [{ data: pays }, { data: existing }] = await Promise.all([
+  const [{ data: pays }, { data: existing }, { data: hist }] = await Promise.all([
     db.from('employee_payroll').select('profile_id, data').in('profile_id', ids),
     db.from('payslips').select('id, profile_id, status, breakdown').eq('period', p.period).in('profile_id', ids),
+    db.from('salary_history').select('profile_id, salary, basis, effective_from').in('profile_id', ids).lte('effective_from', monthEnd(p.period)).order('effective_from', { ascending: false }).order('created_at', { ascending: false }),
   ]);
+  const histOf = new Map<string, { salary: number; basis: string }>();
+  for (const h of (hist ?? []) as any[]) if (!histOf.has(h.profile_id)) histOf.set(h.profile_id, { salary: Number(h.salary), basis: h.basis });
   const payOf = new Map(((pays ?? []) as any[]).map((r) => [r.profile_id, (r.data ?? {}) as EmployeePayroll]));
   const locked = new Set(((existing ?? []) as any[]).filter((r) => r.status !== 'draft').map((r) => r.profile_id));
   const draftRows = ((existing ?? []) as any[]).filter((r) => r.status === 'draft');
@@ -111,14 +123,15 @@ export async function generatePayrollRun(p: { period: string; paymentDate?: stri
   const rows: any[] = [];
   for (const e of (emps ?? []) as any[]) {
     if (locked.has(e.id)) continue;
-    const salary = Number(e.agreed_salary ?? 0);
+    const salary = histOf.get(e.id)?.salary ?? Number(e.agreed_salary ?? 0);
+    const basis = histOf.get(e.id)?.basis ?? e.salary_basis;
     if (payOf.get(e.id)?.excluded) continue;
     if (!(salary > 0)) { noSalary.push(e.full_name ?? '—'); continue; }
     const d = payOf.get(e.id) ?? {};
     if (d.excluded) continue;
     const x = p.extras?.[e.id] ?? {};
     const inputs = cleanInputs({ ...(keptInputs.get(e.id) ?? {}), ...Object.fromEntries(Object.entries(x).filter(([, v]) => Number(v))) } as SlipInputs);
-    const b = buildSlip(salary, e.salary_basis, d, inputs, p.period);
+    const b = buildSlip(salary, basis, d, inputs, p.period);
     rows.push({
       profile_id: e.id, period: p.period, payment_date: p.paymentDate || null, currency: 'EUR', status: 'draft', generated_by: me.id,
       gross_amount: b.grossPay, net_amount: b.netPayable, employer_cost: b.employerCost, total_deductions: b.totalDeductions,
@@ -227,11 +240,12 @@ export async function updatePayslip(id: string, p: { inputs: SlipInputs; payment
   const { data: slip } = await db.from('payslips').select('id, profile_id, period, status').eq('id', id).maybeSingle();
   if (!slip) return { ok: false, error: 'Δεν βρέθηκε.' };
   if (slip.status !== 'draft') return { ok: false, error: 'Μόνο πρόχειρα αλλάζουν — κάντε πρώτα «Επαναφορά σε πρόχειρο».' };
-  const [{ data: emp }, { data: pay }] = await Promise.all([
+  const [{ data: emp }, { data: pay }, { data: h }] = await Promise.all([
     db.from('profiles').select('agreed_salary, salary_basis').eq('id', slip.profile_id).maybeSingle(),
     db.from('employee_payroll').select('data').eq('profile_id', slip.profile_id).maybeSingle(),
+    db.from('salary_history').select('salary, basis').eq('profile_id', slip.profile_id).lte('effective_from', monthEnd(slip.period)).order('effective_from', { ascending: false }).order('created_at', { ascending: false }).limit(1).maybeSingle(),
   ]);
-  const b = buildSlip(Number(emp?.agreed_salary ?? 0), emp?.salary_basis ?? 'gross', (pay?.data ?? {}) as EmployeePayroll, cleanInputs(p.inputs), slip.period);
+  const b = buildSlip(h ? Number(h.salary) : Number(emp?.agreed_salary ?? 0), h?.basis ?? emp?.salary_basis ?? 'gross', (pay?.data ?? {}) as EmployeePayroll, cleanInputs(p.inputs), slip.period);
   const { error } = await db.from('payslips').update({
     breakdown: b, gross_amount: b.grossPay, net_amount: b.netPayable, employer_cost: b.employerCost, total_deductions: b.totalDeductions,
     bonus: b.bonus, commission: b.commission, advances: b.advances, ...(p.paymentDate !== undefined ? { payment_date: p.paymentDate || null } : {}),
