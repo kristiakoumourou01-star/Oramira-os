@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from '@/lib/supabase/server';
 import { requireProfile, requirePermission } from '@/lib/auth';
 import { INTERNAL_ROLES } from '@/lib/permissions';
+import { isPayrollEmployee } from '@/lib/staff-shared';
 import { notifyUser } from '@/lib/notifications';
 import { computePayroll, resolveGross, SLIP_INPUT_KEYS, type EmployeePayroll, type PayrollExtras, type SlipInputs } from '@/lib/payroll';
 import { loadPayslipData } from '@/lib/payslip-data';
@@ -101,10 +102,12 @@ export async function generatePayrollRun(p: { period: string; paymentDate?: stri
   const me = await requirePermission('hr', 'edit');
   if (!PERIOD.test(p.period)) return { ok: false, error: 'Διαλέξτε μήνα.' };
   const db = (await createSupabaseServerClient()) as any;
-  let q = db.from('profiles').select('id, full_name, agreed_salary, salary_basis').in('role', INTERNAL_ROLES).eq('is_active', true);
+  let q = db.from('profiles').select('id, full_name, agreed_salary, salary_basis, employment_type').in('role', INTERNAL_ROLES).eq('is_active', true);
   if (p.profileIds?.length) q = q.in('id', p.profileIds.filter((i) => UUID.test(i)));
-  const { data: emps, error } = await q;
+  const { data: allEmps, error } = await q;
   if (error) return { ok: false, error: error.message };
+  // Μόνο υπάλληλοι: όχι ιδιοκτήτης / εξωτερικός συνεργάτης.
+  const emps = ((allEmps ?? []) as any[]).filter((e) => isPayrollEmployee(e.employment_type));
   const ids = ((emps ?? []) as any[]).map((e) => e.id);
   if (!ids.length) return { ok: true, created: 0, skipped: 0, noSalary: [] };
   const [{ data: pays }, { data: existing }, { data: hist }] = await Promise.all([
@@ -252,5 +255,17 @@ export async function updatePayslip(id: string, p: { inputs: SlipInputs; payment
   }).eq('id', id).eq('status', 'draft');
   if (error) return { ok: false, error: error.message };
   paths();
+  return { ok: true };
+}
+
+/** Παροχές υπαλλήλου (ιατρική ασφάλεια, αυτοκίνητο κ.λπ.). */
+export async function saveEmployeeBenefits(profileId: string, benefits: Record<string, boolean>): Promise<R> {
+  await requirePermission('hr', 'edit');
+  if (!UUID.test(profileId)) return { ok: false, error: 'Άκυρος υπάλληλος.' };
+  const clean = Object.fromEntries(Object.entries(benefits ?? {}).filter(([k]) => /^[a-z_]{2,40}$/.test(k)).map(([k, v]) => [k, !!v]));
+  const db = (await createSupabaseServerClient()) as any;
+  const { error } = await db.from('profiles').update({ benefits: clean }).eq('id', profileId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath(`/hr/employees/${profileId}`);
   return { ok: true };
 }

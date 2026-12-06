@@ -7,7 +7,7 @@ import { geocodeText } from '@/lib/geocode';
 
 type R = { ok: true } | { ok: false; error: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const AUD = ['buyer', 'homeowner', 'investor', 'lead'];
+const AUD = ['buyer', 'homeowner', 'investor', 'lead', 'employee'];
 const url = (v: unknown) => (typeof v === 'string' && /^https:\/\//i.test(v.trim()) ? v.trim().slice(0, 600) : null);
 const num = (v: unknown, lim: number) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= lim ? v : null);
 const t = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : '') || null;

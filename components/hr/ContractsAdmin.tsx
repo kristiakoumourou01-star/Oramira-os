@@ -51,7 +51,7 @@ export function ContractsAdmin({ employees, contracts }: { employees: Employee[]
       <div className="panel col-span-1 p-6">
         <h4 className="mb-4">Add document</h4>
         <form action={submit} className="space-y-3">
-          <select name="employee" required className="input">
+          <select name="employee" required className="input" defaultValue={employees.length === 1 ? employees[0].id : undefined}>
             <option value="">Employee…</option>
             {employees.map((e) => <option key={e.id} value={e.id}>{e.full_name ?? 'Employee'}</option>)}
           </select>

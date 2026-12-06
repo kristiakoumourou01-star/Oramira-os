@@ -7,7 +7,7 @@ export async function loadBenefitsFor(role: string): Promise<PortalBenefit[]> {
   const db = (await createSupabaseServerClient()) as any;
   const today = new Date().toISOString().slice(0, 10);
   const { data } = await db.from('partner_benefits').select('*').eq('active', true).order('created_at', { ascending: false });
-  const staff = !['buyer', 'homeowner', 'investor', 'lead'].includes(role);
+  const staff = !['buyer', 'homeowner', 'investor', 'lead', 'employee'].includes(role);
   return ((data ?? []) as any[])
     .filter((b) => (!b.valid_until || b.valid_until >= today) && (staff || (b.audience ?? []).includes(role)))
     .map((b) => ({ id: b.id, partner: b.partner, title: b.title, description: b.description, discount: b.discount, category: b.category, code: b.code, link: b.link,

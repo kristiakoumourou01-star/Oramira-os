@@ -16,7 +16,11 @@ export interface EmployeeHr {
   onLeaveToday: boolean;
 }
 
-export const EMPLOYMENT_TYPES: [string, string][] = [['full_time', 'Πλήρης απασχόληση'], ['part_time', 'Μερική απασχόληση'], ['contractor', 'Εξωτερικός συνεργάτης'], ['intern', 'Πρακτική'], ['seasonal', 'Εποχική']];
+export const EMPLOYMENT_TYPES: [string, string][] = [['full_time', 'Πλήρης απασχόληση'], ['part_time', 'Μερική απασχόληση'], ['intern', 'Πρακτική'], ['seasonal', 'Εποχική'], ['contractor', 'Εξωτερικός συνεργάτης (χωρίς μισθοδοσία)'], ['owner', 'Ιδιοκτήτης / διοίκηση (χωρίς μισθοδοσία)']];
+/** Είδη απασχόλησης που ΔΕΝ μπαίνουν στη μισθοδοσία / στο Team & HR. */
+export const NON_PAYROLL_TYPES = ['owner', 'contractor'];
+/** Υπάλληλος = μπαίνει αυτόματα στο Team & HR και στη μισθοδοσία. */
+export const isPayrollEmployee = (employmentType: string | null | undefined) => !NON_PAYROLL_TYPES.includes(employmentType ?? '');
 export const EMPLOYMENT_TYPE_EL: Record<string, string> = Object.fromEntries(EMPLOYMENT_TYPES);
 export const DOC_KIND_EL: Record<string, string> = { id: 'Ταυτότητα / Διαβατήριο', contract: 'Σύμβαση', cv: 'Βιογραφικό', certificate: 'Πιστοποιητικό', medical: 'Ιατρικό', payroll: 'Μισθοδοσία', other: 'Άλλο' };
 

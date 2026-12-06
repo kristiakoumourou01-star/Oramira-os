@@ -11,7 +11,7 @@ import { saveBenefit, deleteBenefit } from '@/app/actions/benefits';
 import { DATE_TAG, currentLocale } from '@/lib/locale-shared';
 
 export interface Benefit { id: string; partner: string; title: string; description: string | null; discount: string | null; category: string | null; code: string | null; link: string | null; audience: string[]; active: boolean; validUntil: string | null; views: number; taps: number; imageUrl: string | null; logoUrl: string | null; address: string | null; phone: string | null; lat: number | null; lng: number | null }
-const AUD: [string, string][] = [['buyer', 'Αγοραστές'], ['homeowner', 'Ιδιοκτήτες'], ['investor', 'Επενδυτές'], ['lead', 'Leads']];
+const AUD: [string, string][] = [['buyer', 'Αγοραστές'], ['homeowner', 'Ιδιοκτήτες'], ['investor', 'Επενδυτές'], ['lead', 'Leads'], ['employee', 'Υπάλληλοι']];
 const CATS = BENEFIT_CATS;
 const lbl = 'mb-1 block text-[12px] font-semibold uppercase tracking-wide text-charcoal-600';
 const iconBtn = 'flex h-8 w-8 items-center justify-center rounded-full text-charcoal-600 transition hover:bg-forest/10 hover:text-forest';
