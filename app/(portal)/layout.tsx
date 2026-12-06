@@ -22,6 +22,7 @@ import {
   CalendarClock,
   LogOut,
   HelpCircle,
+  Gift,
 } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { navLabel, t } from '@/lib/i18n';
@@ -46,6 +47,7 @@ export default async function PortalLayout({ children }: { children: React.React
           { href: '/buyer/documents', label: 'Documents', icon: FileText },
           { href: '/buyer/messages', label: 'Messages', icon: MessageSquare },
           { href: '/buyer/handover', label: 'Handover', icon: KeyRound },
+          { href: '/buyer/benefits', label: 'Benefits', icon: Gift },
           { href: '/help', label: 'Help', icon: HelpCircle },
         ],
       },
@@ -61,6 +63,7 @@ export default async function PortalLayout({ children }: { children: React.React
           { href: '/homeowner/documents', label: 'Home Documents', icon: FileText },
           { href: '/homeowner/history', label: 'Property History', icon: History },
           { href: '/homeowner/notifications', label: 'Notifications', icon: Bell },
+          { href: '/homeowner/benefits', label: 'Benefits', icon: Gift },
           { href: '/help', label: 'Help', icon: HelpCircle },
         ],
       },
@@ -69,6 +72,7 @@ export default async function PortalLayout({ children }: { children: React.React
       {
         items: [
           { href: '/investor', label: 'Overview', icon: Home },
+          { href: '/investor/benefits', label: 'Benefits', icon: Gift },
           { href: '/help', label: 'Help', icon: HelpCircle },
         ],
       },

@@ -186,6 +186,9 @@ const NAV: Record<string, Tr> = {
   '/contractor/schedule': { el: 'Πρόγραμμα', en: 'Schedule', ru: 'График' },
   '/contractor/invoices': { el: 'Τιμολόγια', en: 'Invoices', ru: 'Счета' },
   '/contractor/performance': { el: 'Απόδοση', en: 'Performance', ru: 'Показатели' },
+  '/buyer/benefits': { el: 'Benefits', en: 'Benefits', ru: 'Привилегии' },
+  '/homeowner/benefits': { el: 'Benefits', en: 'Benefits', ru: 'Привилегии' },
+  '/investor/benefits': { el: 'Benefits', en: 'Benefits', ru: 'Привилегии' },
   '/help': { el: 'Βοήθεια', en: 'Help', ru: 'Помощь' },
 };
 
