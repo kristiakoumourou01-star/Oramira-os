@@ -378,7 +378,7 @@ function ProfileDialog({ e, slips, onClose, onEdit, onPdf }: { e: PayrollEmploye
                 <thead><tr><th>Από</th><th className="text-right">Μισθός</th><th>Βάση</th><th className="text-right">Αλλαγή</th><th>Σημείωση</th></tr></thead>
                 <tbody>{hist.map((h, i) => { const prev = hist[i - 1]; const pct = prev && prev.salary ? ((h.salary - prev.salary) / prev.salary) * 100 : null; return (
                   <tr key={h.id}><td className="tabular-nums">{new Date(h.from).toLocaleDateString(tag)}</td><td className="text-right font-semibold tabular-nums">{formatCurrency(h.salary)}</td><td>{h.basis === 'net' ? 'Καθαρός μισθός' : 'Μικτός μισθός'}</td>
-                    <td className={`text-right tabular-nums ${pct == null ? '' : pct >= 0 ? 'text-forest' : 'text-signal-danger'}`}>{pct == null ? '—' : `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`}</td><td data-no-tr>{h.note ?? ''}</td></tr>
+                    <td className={`text-right tabular-nums ${pct == null ? '' : pct >= 0 ? 'text-forest' : 'text-signal-danger'}`}>{pct == null ? '—' : `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`}</td><td>{h.note ?? ''}</td></tr>
                 ); })}</tbody>
               </table></div>
             )}
