@@ -5,7 +5,7 @@ import { createSupabaseServerClient, createSupabaseServiceRoleClient } from '@/l
 import { requireProfile, requirePermission } from '@/lib/auth';
 import { INTERNAL_ROLES } from '@/lib/permissions';
 import { notifyUser } from '@/lib/notifications';
-import { computePayroll, resolveGross, type EmployeePayroll, type PayrollExtras } from '@/lib/payroll';
+import { computePayroll, resolveGross, SLIP_INPUT_KEYS, type EmployeePayroll, type PayrollExtras, type SlipInputs } from '@/lib/payroll';
 import { loadPayslipData } from '@/lib/payslip-data';
 import { renderPayslipPdf } from '@/lib/payslip-pdf';
 
@@ -21,6 +21,7 @@ function cleanPayroll(d: EmployeePayroll): EmployeePayroll {
     employeeNo: str(d.employeeNo, 40), idCard: str(d.idCard, 40), siNo: str(d.siNo, 40), taxId: str(d.taxId, 40), address: str(d.address, 300), iban: str(d.iban, 40),
     weeklyHours: num(d.weeklyHours, 80), providentEmployeePct: num(d.providentEmployeePct, 30), providentEmployerPct: num(d.providentEmployerPct, 30),
     medicalEmployee: num(d.medicalEmployee, 5000), medicalEmployer: num(d.medicalEmployer, 5000), allowances: num(d.allowances, 20000), hasThirteenth: !!d.hasThirteenth,
+    generalAccident: num(d.generalAccident, 5000), location: str(d.location, 80), region: str(d.region, 80), localLos: str(d.localLos, 80), employeeType: str(d.employeeType, 80), excluded: !!d.excluded,
   };
 }
 
@@ -52,6 +53,34 @@ export async function saveCompanyPayroll(p: { siRegNo: string; taxId: string }):
   return { ok: true };
 }
 
+
+function cleanInputs(i: SlipInputs | undefined): SlipInputs {
+  const out: SlipInputs = {};
+  for (const k of SLIP_INPUT_KEYS) { const v = num((i as any)?.[k]); if (v) (out as any)[k] = v; }
+  const t = (i as any)?.taxOverride; if (t !== null && t !== undefined && t !== '' && Number.isFinite(Number(t))) out.taxOverride = num(t);
+  const bo = (i as any)?.basicOverride; if (bo !== null && bo !== undefined && bo !== '' && Number.isFinite(Number(bo)) && Number(bo) > 0) out.basicOverride = num(bo);
+  const tx: Record<string, number> = {};
+  for (const [k, v] of Object.entries(i?.tx ?? {})) { const x = num(v, 10000); if (x || ['workHours', 'workDays'].includes(k)) tx[k] = x; }
+  if (Object.keys(tx).length) out.tx = tx;
+  return out;
+}
+
+/** Υπολογισμός ενός εκκαθαριστικού από τα στοιχεία του υπαλλήλου + τα χειροκίνητα ποσά του μήνα. */
+function buildSlip(salary: number, basis: string | null, d: EmployeePayroll, inputs: SlipInputs, period: string) {
+  const extras: PayrollExtras = {
+    providentEmployeePct: d.providentEmployeePct, providentEmployerPct: d.providentEmployerPct, medicalEmployee: d.medicalEmployee, medicalEmployer: d.medicalEmployer,
+    allowances: d.allowances, hasThirteenth: d.hasThirteenth, generalAccident: d.generalAccident,
+    ...inputs,
+  };
+  const gross = inputs.basicOverride ?? resolveGross(salary, basis === 'net' ? 'net' : 'gross', extras);
+  const b = computePayroll(gross, extras) as any;
+  const [y, m] = period.split('-').map(Number);
+  const weekly = Number(d.weeklyHours ?? 0);
+  b.tx = { justHrs: 0, unjustHrs: 0, workHours: weekly ? Math.round(weekly * 52 / 12 * 100) / 100 : 0, jAbsDays: 0, unjusDays: 0, workDays: new Date(Date.UTC(y, m, 0)).getUTCDate(), ovtHrs: 0, anHolHrs: 0, ...(inputs.tx ?? {}) };
+  b.inputs = inputs;
+  return b;
+}
+
 export interface RunExtra { bonus?: number; commission?: number; advances?: number; otherDeductions?: number; thirteenthSalary?: number }
 
 /**
@@ -71,26 +100,25 @@ export async function generatePayrollRun(p: { period: string; paymentDate?: stri
   if (!ids.length) return { ok: true, created: 0, skipped: 0, noSalary: [] };
   const [{ data: pays }, { data: existing }] = await Promise.all([
     db.from('employee_payroll').select('profile_id, data').in('profile_id', ids),
-    db.from('payslips').select('id, profile_id, status').eq('period', p.period).in('profile_id', ids),
+    db.from('payslips').select('id, profile_id, status, breakdown').eq('period', p.period).in('profile_id', ids),
   ]);
   const payOf = new Map(((pays ?? []) as any[]).map((r) => [r.profile_id, (r.data ?? {}) as EmployeePayroll]));
   const locked = new Set(((existing ?? []) as any[]).filter((r) => r.status !== 'draft').map((r) => r.profile_id));
-  const drafts = ((existing ?? []) as any[]).filter((r) => r.status === 'draft').map((r) => r.id);
+  const draftRows = ((existing ?? []) as any[]).filter((r) => r.status === 'draft');
+  const drafts = draftRows.map((r) => r.id);
+  const keptInputs = new Map(draftRows.map((r) => [r.profile_id, (r.breakdown?.inputs ?? {}) as SlipInputs]));
   const noSalary: string[] = [];
   const rows: any[] = [];
   for (const e of (emps ?? []) as any[]) {
     if (locked.has(e.id)) continue;
     const salary = Number(e.agreed_salary ?? 0);
+    if (payOf.get(e.id)?.excluded) continue;
     if (!(salary > 0)) { noSalary.push(e.full_name ?? '—'); continue; }
     const d = payOf.get(e.id) ?? {};
+    if (d.excluded) continue;
     const x = p.extras?.[e.id] ?? {};
-    const extras: PayrollExtras = {
-      providentEmployeePct: d.providentEmployeePct, providentEmployerPct: d.providentEmployerPct, medicalEmployee: d.medicalEmployee, medicalEmployer: d.medicalEmployer,
-      allowances: d.allowances, hasThirteenth: d.hasThirteenth,
-      bonus: num(x.bonus), commission: num(x.commission), advances: num(x.advances), otherDeductions: num(x.otherDeductions), thirteenthSalary: num(x.thirteenthSalary),
-    };
-    const gross = resolveGross(salary, e.salary_basis === 'net' ? 'net' : 'gross', extras);
-    const b = computePayroll(gross, extras);
+    const inputs = cleanInputs({ ...(keptInputs.get(e.id) ?? {}), ...Object.fromEntries(Object.entries(x).filter(([, v]) => Number(v))) } as SlipInputs);
+    const b = buildSlip(salary, e.salary_basis, d, inputs, p.period);
     rows.push({
       profile_id: e.id, period: p.period, payment_date: p.paymentDate || null, currency: 'EUR', status: 'draft', generated_by: me.id,
       gross_amount: b.grossPay, net_amount: b.netPayable, employer_cost: b.employerCost, total_deductions: b.totalDeductions,
@@ -189,4 +217,26 @@ export async function payslipPdfUrl(id: string): Promise<string | null> {
   if (!path) return null;
   const { data } = await createSupabaseServiceRoleClient().storage.from('hr-documents').createSignedUrl(path, 120, { download: true });
   return data?.signedUrl ?? null;
+}
+
+/** Επεξεργασία πρόχειρου εκκαθαριστικού: χειροκίνητα ποσά, ώρες / μέρες, ημερομηνία πληρωμής. */
+export async function updatePayslip(id: string, p: { inputs: SlipInputs; paymentDate?: string | null }): Promise<R> {
+  await requirePermission('hr', 'edit');
+  if (!UUID.test(id)) return { ok: false, error: 'Άκυρο.' };
+  const db = (await createSupabaseServerClient()) as any;
+  const { data: slip } = await db.from('payslips').select('id, profile_id, period, status').eq('id', id).maybeSingle();
+  if (!slip) return { ok: false, error: 'Δεν βρέθηκε.' };
+  if (slip.status !== 'draft') return { ok: false, error: 'Μόνο πρόχειρα αλλάζουν — κάντε πρώτα «Επαναφορά σε πρόχειρο».' };
+  const [{ data: emp }, { data: pay }] = await Promise.all([
+    db.from('profiles').select('agreed_salary, salary_basis').eq('id', slip.profile_id).maybeSingle(),
+    db.from('employee_payroll').select('data').eq('profile_id', slip.profile_id).maybeSingle(),
+  ]);
+  const b = buildSlip(Number(emp?.agreed_salary ?? 0), emp?.salary_basis ?? 'gross', (pay?.data ?? {}) as EmployeePayroll, cleanInputs(p.inputs), slip.period);
+  const { error } = await db.from('payslips').update({
+    breakdown: b, gross_amount: b.grossPay, net_amount: b.netPayable, employer_cost: b.employerCost, total_deductions: b.totalDeductions,
+    bonus: b.bonus, commission: b.commission, advances: b.advances, ...(p.paymentDate !== undefined ? { payment_date: p.paymentDate || null } : {}),
+  }).eq('id', id).eq('status', 'draft');
+  if (error) return { ok: false, error: error.message };
+  paths();
+  return { ok: true };
 }
