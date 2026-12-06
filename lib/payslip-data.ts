@@ -31,8 +31,12 @@ export async function loadPayslipData(payslipId: string): Promise<PayslipData | 
     loadCompanyPayroll(),
   ]);
   const ytd: Record<string, number> = {};
+  const txYtd: Record<string, number> = {};
   const rows = ((prior ?? []) as any[]).filter((r) => r.id !== slip.id).concat([{ breakdown: slip.breakdown }]);
-  for (const r of rows) for (const [k, v] of Object.entries(r.breakdown ?? {})) if (typeof v === 'number') ytd[k] = Math.round(((ytd[k] ?? 0) + v) * 100) / 100;
+  for (const r of rows) {
+    for (const [k, v] of Object.entries(r.breakdown ?? {})) if (typeof v === 'number') ytd[k] = Math.round(((ytd[k] ?? 0) + v) * 100) / 100;
+    for (const [k, v] of Object.entries(r.breakdown?.tx ?? {})) if (typeof v === 'number') txYtd[k] = Math.round(((txYtd[k] ?? 0) + v) * 100) / 100;
+  }
   const b = settings.business;
   const emp = (slip.profiles ?? {}) as any;
   const pd = (pay?.data ?? {}) as EmployeePayroll;
@@ -44,13 +48,15 @@ export async function loadPayslipData(payslipId: string): Promise<PayslipData | 
     company: {
       name: b.officialName || b.tradingName || 'Oramira Ltd',
       address: [b.address1, b.address2, [b.postalCode, b.city].filter(Boolean).join(' ')].filter(Boolean),
+      fax: (b as any).fax ?? '',
       phone: b.landline || b.mobile || '', siRegNo: company.siRegNo, taxId: company.taxId || b.vatNo || '',
     },
     employee: {
       name: emp.full_name ?? '—', jobTitle: emp.job_title ?? '', department: emp.department ?? '', employmentDate: emp.employment_start_date ?? null,
       employeeNo: pd.employeeNo ?? '', idCard: pd.idCard ?? '', siNo: pd.siNo ?? '', taxId: pd.taxId ?? '', address: pd.address ?? '',
       weeklyHours: weekly || null, hourlyRate: weekly ? Math.round((base * 12 / 52 / weekly) * 100) / 100 : null,
+      location: pd.location ?? '', region: pd.region ?? '', localLos: pd.localLos ?? '', employeeType: pd.employeeType ?? '',
     },
-    b: slip.breakdown ?? {}, ytd,
+    b: slip.breakdown ?? {}, ytd, tx: (slip.breakdown?.tx ?? {}) as Record<string, number>, txYtd,
   };
 }

@@ -5,14 +5,14 @@ import { useRouter } from 'next/navigation';
 import { CalendarPlus, Check, ChevronDown, Download, FileText, Pencil, RotateCcw, Trash2, Wallet, X, Building2, AlertTriangle, BadgeCheck } from 'lucide-react';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { toneFor } from '@/lib/status-tone-shared';
-import { generatePayrollRun, approvePayslips, markPayrollPaid, deleteDraftPayslip, reopenPayslip, savePayrollDetails, saveCompanyPayroll, payslipPdfUrl, type RunExtra } from '@/app/actions/payroll';
-import type { EmployeePayroll } from '@/lib/payroll';
+import { generatePayrollRun, approvePayslips, markPayrollPaid, deleteDraftPayslip, reopenPayslip, savePayrollDetails, saveCompanyPayroll, payslipPdfUrl, updatePayslip, type RunExtra } from '@/app/actions/payroll';
+import { TRANSACTION_LINES, type EmployeePayroll, type SlipInputs } from '@/lib/payroll';
 import { PAYSLIP_STATUS } from '@/lib/payslip-shared';
 import { DATE_TAG, currentLocale } from '@/lib/locale-shared';
 import { formatCurrency } from '@/lib/format';
 
 export interface PayrollEmployee { id: string; name: string; jobTitle: string | null; agreedSalary: number | null; salaryBasis: string | null; employmentStart: string | null; payroll: EmployeePayroll }
-export interface PayrollSlip { id: string; profileId: string; employee: string; period: string; status: string; paymentDate: string | null; b: Record<string, number> }
+export interface PayrollSlip { id: string; profileId: string; employee: string; period: string; status: string; paymentDate: string | null; b: Record<string, any> }
 
 const lbl = 'mb-1 block text-[12px] font-semibold uppercase tracking-wide text-charcoal-600';
 const money = (n: number | undefined) => formatCurrency(Number(n ?? 0));
@@ -35,6 +35,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
   const [extras, setExtras] = useState<Record<string, RunExtra>>({});
   const [open, setOpen] = useState<string | null>(slips[0]?.period ?? null);
   const [edit, setEdit] = useState<PayrollEmployee | null>(null);
+  const [slipEdit, setSlipEdit] = useState<PayrollSlip | null>(null);
   const [co, setCo] = useState(company);
 
   const months = useMemo(() => {
@@ -42,7 +43,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
     for (const s of slips) m.set(s.period, [...(m.get(s.period) ?? []), s]);
     return Array.from(m.entries()).sort((a, b) => b[0].localeCompare(a[0]));
   }, [slips]);
-  const missing = (e: PayrollEmployee) => [!(Number(e.agreedSalary) > 0) && 'μισθός', !e.payroll.siNo && 'αρ. ΚΑ', !e.payroll.idCard && 'ταυτότητα', !e.payroll.taxId && 'ΑΦΤ'].filter(Boolean) as string[];
+  const missing = (e: PayrollEmployee) => e.payroll.excluded ? [] : [!(Number(e.agreedSalary) > 0) && 'μισθός', !e.payroll.siNo && 'αρ. ΚΑ', !e.payroll.idCard && 'ταυτότητα', !e.payroll.taxId && 'ΑΦΤ'].filter(Boolean) as string[];
   const run = (fn: () => Promise<{ ok: boolean; error?: string } & Record<string, any>>, ok: (r: any) => string) => start(async () => { const r = await fn(); setMsg(r.ok ? { ok: true, text: ok(r) } : { ok: false, text: r.error ?? 'Σφάλμα' }); router.refresh(); });
   const generate = () => run(() => generatePayrollRun({ period, paymentDate: payDate || null, extras }), (r) => {
     setOpen(period);
@@ -143,6 +144,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
                             <td className="text-right"><span className="inline-flex gap-0.5">
                               <a href={`/payslips/${r.id}`} target="_blank" rel="noopener noreferrer" title="Προβολή" aria-label="Προβολή" className="flex h-8 w-8 items-center justify-center rounded-full text-charcoal-600 hover:bg-forest/10 hover:text-forest"><FileText size={15} /></a>
                               <button type="button" onClick={() => pdf(r.id)} title="PDF" aria-label="PDF" className="flex h-8 w-8 items-center justify-center rounded-full text-charcoal-600 hover:bg-forest/10 hover:text-forest"><Download size={15} /></button>
+                              {canEdit && r.status === 'draft' && <button type="button" onClick={() => setSlipEdit(r)} title="Επεξεργασία εκκαθαριστικού" aria-label="Επεξεργασία εκκαθαριστικού" className="flex h-8 w-8 items-center justify-center rounded-full text-charcoal-600 hover:bg-forest/10 hover:text-forest"><Pencil size={14} /></button>}
                               {canEdit && r.status === 'draft' && <button type="button" disabled={pending} onClick={() => run(() => approvePayslips({ ids: [r.id] }), () => `Εγκρίθηκε το εκκαθαριστικό του/της ${r.employee}.`)} title="Έγκριση" aria-label="Έγκριση" className="flex h-8 w-8 items-center justify-center rounded-full text-forest hover:bg-forest/10"><Check size={15} /></button>}
                               {canEdit && r.status === 'draft' && <button type="button" disabled={pending} onClick={() => { if (confirm('Διαγραφή του πρόχειρου;')) run(() => deleteDraftPayslip(r.id), () => 'Διαγράφηκε.'); }} title="Διαγραφή" aria-label="Διαγραφή" className="flex h-8 w-8 items-center justify-center rounded-full text-charcoal-600 hover:bg-rose-50 hover:text-signal-danger"><Trash2 size={15} /></button>}
                               {canEdit && r.status === 'approved' && <button type="button" disabled={pending} onClick={() => { if (confirm('Επαναφορά σε πρόχειρο για διόρθωση; Ο υπάλληλος δεν θα το βλέπει μέχρι να εγκριθεί ξανά.')) run(() => reopenPayslip(r.id), () => 'Έγινε πρόχειρο.'); }} title="Επαναφορά σε πρόχειρο" aria-label="Επαναφορά σε πρόχειρο" className="flex h-8 w-8 items-center justify-center rounded-full text-charcoal-600 hover:bg-forest/10"><RotateCcw size={14} /></button>}
@@ -176,7 +178,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
                 <td className="text-right tabular-nums">{e.agreedSalary ? money(e.agreedSalary) : '—'}</td>
                 <td>{e.salaryBasis === 'net' ? 'Καθαρός μισθός' : 'Μικτός μισθός'}</td>
                 <td>{e.payroll.hasThirteenth ? 'Ναι' : 'Όχι'}</td>
-                <td>{miss.length ? <span className="flex flex-wrap items-center gap-1 text-[12px] text-signal-warning"><AlertTriangle size={13} /> {miss.map((x) => <span key={x} className="rounded-full border border-signal-warning/30 px-2 py-0.5">{x}</span>)}</span> : <span className="inline-flex items-center gap-1 text-[12px] text-forest"><Check size={13} /> Πλήρη</span>}</td>
+                <td>{e.payroll.excluded ? <span className="text-[12px] text-charcoal-600">Εκτός μισθοδοσίας</span> : miss.length ? <span className="flex flex-wrap items-center gap-1 text-[12px] text-signal-warning"><AlertTriangle size={13} /> {miss.map((x) => <span key={x} className="rounded-full border border-signal-warning/30 px-2 py-0.5">{x}</span>)}</span> : <span className="inline-flex items-center gap-1 text-[12px] text-forest"><Check size={13} /> Πλήρη</span>}</td>
                 <td className="text-right">{canEdit && <button type="button" onClick={() => setEdit(e)} className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-stone-line px-2.5 text-[12px] text-charcoal hover:border-forest/40"><Pencil size={13} /> Στοιχεία</button>}</td>
               </tr>
             ); })}</tbody>
@@ -194,6 +196,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
       </div>
 
       {edit && <DetailsDialog e={edit} onClose={() => setEdit(null)} onDone={(t) => { setEdit(null); setMsg({ ok: true, text: t }); router.refresh(); }} />}
+      {slipEdit && <SlipDialog s={slipEdit} onClose={() => setSlipEdit(null)} onDone={(t) => { setSlipEdit(null); setMsg({ ok: true, text: t }); router.refresh(); }} />}
     </div>
   );
 }
@@ -227,16 +230,74 @@ function DetailsDialog({ e, onClose, onDone }: { e: PayrollEmployee; onClose: ()
             {txt('employeeNo', 'Αρ. υπαλλήλου')}{txt('idCard', 'Αρ. ταυτότητας')}{txt('siNo', 'Αρ. Κοιν. Ασφαλίσεων')}
             {txt('taxId', 'ΑΦΤ (Tax Id)')}{txt('iban', 'IBAN')}{numf('weeklyHours', 'Ώρες εβδομάδας', 'π.χ. 40')}
           </div>
+          <label className="flex items-center gap-2 rounded-xl border border-stone-line px-3 py-2 text-sm"><input type="checkbox" checked={!!d.excluded} onChange={(ev) => set({ excluded: ev.target.checked })} /> <span>Εκτός μισθοδοσίας (π.χ. ιδιοκτήτης — δεν βγαίνει εκκαθαριστικό)</span></label>
           <label className="block"><span className={lbl}>Διεύθυνση</span><textarea className="input min-h-[56px]" value={d.address ?? ''} onChange={(ev) => set({ address: ev.target.value })} /></label>
+          <div className="grid gap-3 sm:grid-cols-4">
+            {txt('location', 'Location', 'π.χ. Limassol')}{txt('region', 'Region')}{txt('localLos', 'Local Los')}{txt('employeeType', 'Employee Type', 'π.χ. Employee')}
+          </div>
           <div className="grid gap-3 sm:grid-cols-3">
             {numf('providentEmployeePct', 'Ταμ. Προνοίας υπαλλήλου %', 'π.χ. 2')}{numf('providentEmployerPct', 'Ταμ. Προνοίας εργοδότη %', 'π.χ. 3')}{numf('allowances', 'Επιδόματα / μήνα (€)', 'π.χ. 20')}
-            {numf('medicalEmployee', 'Ιατρικό υπαλλήλου / μήνα (€)')}{numf('medicalEmployer', 'Ιατρικό εργοδότη / μήνα (€)')}
+            {numf('medicalEmployee', 'Ιατρικό υπαλλήλου / μήνα (€)')}{numf('medicalEmployer', 'Ιατρικό εργοδότη / μήνα (€)')}{numf('generalAccident', 'Ασφάλεια ατυχημάτων / μήνα (€)')}
             <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={!!d.hasThirteenth} onChange={(ev) => set({ hasThirteenth: ev.target.checked })} /> Παίρνει 13ο μισθό</label>
           </div>
           <p className="text-[12px] text-charcoal-600">Τα επιδόματα (π.χ. τηλέφωνο) δεν έχουν Κοινωνικές Ασφαλίσεις / ΓεΣΥ. Με 13ο μισθό ο φόρος μοιράζεται σε 13 δόσεις και ο εργοδότης κρατά πρόβλεψη 13ου κάθε μήνα.</p>
           {err && <p className="text-sm text-signal-danger">{err}</p>}
         </div>
         <div className="flex justify-end gap-2 border-t border-stone-line px-6 py-4"><button type="button" className="btn-ghost" onClick={onClose}>Ακύρωση</button><button type="button" className="btn-primary" disabled={pending} onClick={save}>{pending ? 'Αποθήκευση…' : 'Αποθήκευση'}</button></div>
+      </div>
+    </div>
+  );
+}
+
+const EARN_IN: [keyof SlipInputs, string][] = [['thirteenthAdjustment', '13th Adjustm'], ['otherEarnings', 'Other Earn'], ['basicArrears', 'Basic Arr.'], ['thirteenthSalary', '13Th Sal.'], ['annualHoliday', 'Annual Hol'], ['utilities', 'Utilities'], ['bonus', 'Perf.Bonus'], ['commission', 'Commission'], ['bikCar', '+BIK Car']];
+const DED_IN: [keyof SlipInputs, string][] = [['advances', 'Advances'], ['otherDeductions', 'Other Ded.'], ['loan', 'Prf.Loan'], ['rent', 'Rent']];
+
+/** Επεξεργασία πρόχειρου εκκαθαριστικού: όλες οι γραμμές του δείγματος, ώρες / μέρες και ημερομηνία πληρωμής. */
+function SlipDialog({ s, onClose, onDone }: { s: PayrollSlip; onClose: () => void; onDone: (t: string) => void }) {
+  const init = (s.b.inputs ?? {}) as SlipInputs;
+  const [v, setV] = useState<Record<string, string>>(() => {
+    const o: Record<string, string> = {};
+    for (const [k] of [...EARN_IN, ...DED_IN]) o[k] = init[k] != null ? String(init[k]) : '';
+    o.generalAccident = init.generalAccident != null ? String(init.generalAccident) : '';
+    o.taxOverride = init.taxOverride != null ? String(init.taxOverride) : '';
+    o.basicOverride = init.basicOverride != null ? String(init.basicOverride) : '';
+    return o;
+  });
+  const [tx, setTx] = useState<Record<string, string>>(() => Object.fromEntries(TRANSACTION_LINES.map(([k]) => [k, s.b.tx?.[k] != null ? String(s.b.tx[k]) : ''])));
+  const [payDate, setPayDate] = useState(s.paymentDate ?? '');
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const n = (x: string) => { const y = Number(String(x).replace(',', '.')); return x.trim() === '' || !Number.isFinite(y) ? undefined : y; };
+  const field = (k: string, label: string, ph = '0,00') => <label key={k} className="block"><span className="mb-1 block text-[11px] font-semibold text-charcoal-600" data-no-tr>{label}</span><input className="input h-9 py-1 text-[13px] tabular-nums" inputMode="decimal" placeholder={ph} value={v[k] ?? ''} onChange={(e) => setV((x) => ({ ...x, [k]: e.target.value }))} /></label>;
+  const save = () => start(async () => {
+    const inputs: SlipInputs = { tx: {} };
+    for (const [k] of [...EARN_IN, ...DED_IN]) { const x = n(v[k]); if (x) (inputs as any)[k] = x; }
+    const ga = n(v.generalAccident); if (ga) inputs.generalAccident = ga;
+    const to = n(v.taxOverride); if (to !== undefined) inputs.taxOverride = to;
+    const bo = n(v.basicOverride); if (bo) inputs.basicOverride = bo;
+    for (const [k] of TRANSACTION_LINES) { const x = n(tx[k]); if (x !== undefined) inputs.tx![k] = x; }
+    const r = await updatePayslip(s.id, { inputs, paymentDate: payDate || null });
+    if (r.ok) onDone(`Το εκκαθαριστικό του/της ${s.employee} ενημερώθηκε.`); else setErr(r.error);
+  });
+  const sec = 'mb-2 text-[12px] font-semibold uppercase tracking-wide text-forest';
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-charcoal/30 sm:items-center sm:p-4" onClick={onClose}>
+      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col rounded-t-2xl bg-white shadow-overlay sm:rounded-2xl" onClick={(ev) => ev.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-stone-line px-6 py-4"><h3 className="text-xl"><span>Επεξεργασία εκκαθαριστικού</span> · <em className="text-forest" data-no-tr>{s.employee}</em></h3><button type="button" onClick={onClose} aria-label="Κλείσιμο"><X size={18} /></button></div>
+        <div className="space-y-5 overflow-y-auto px-6 py-5">
+          <p className="text-[13px] text-charcoal-600">Συμπληρώστε μόνο ό,τι αλλάζει αυτόν τον μήνα. Οι Κοινωνικές Ασφαλίσεις, το ΓεΣΥ, τα Ταμεία και ο φόρος ξαναϋπολογίζονται αυτόματα.</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block"><span className="mb-1 block text-[11px] font-semibold text-charcoal-600">Ημ. πληρωμής</span><input type="date" className="input h-9 py-1 text-[13px]" value={payDate} onChange={(e) => setPayDate(e.target.value)} /></label>
+            {field('basicOverride', 'Basic (αλλαγή μόνο αυτόν τον μήνα)', String(s.b.baseGross ?? ''))}
+            {field('taxOverride', 'Tax-1 (χειροκίνητα)', 'αυτόματο')}
+          </div>
+          <div><p className={sec}>Earnings</p><div className="grid gap-3 sm:grid-cols-3">{EARN_IN.map(([k, l]) => field(k, l))}</div></div>
+          <div><p className={sec}>Deductions</p><div className="grid gap-3 sm:grid-cols-4">{DED_IN.map(([k, l]) => field(k, l))}</div></div>
+          <div><p className={sec}>Contributions</p><div className="grid gap-3 sm:grid-cols-3">{field('generalAccident', 'Gen.Acc.')}</div></div>
+          <div><p className={sec}>Transactions</p><div className="grid gap-3 sm:grid-cols-4">{TRANSACTION_LINES.map(([k, l]) => <label key={k} className="block"><span className="mb-1 block text-[11px] font-semibold text-charcoal-600" data-no-tr>{l}</span><input className="input h-9 py-1 text-[13px] tabular-nums" inputMode="decimal" placeholder="0" value={tx[k] ?? ''} onChange={(e) => setTx((x) => ({ ...x, [k]: e.target.value }))} /></label>)}</div></div>
+          {err && <p className="text-sm text-signal-danger">{err}</p>}
+        </div>
+        <div className="flex justify-end gap-2 border-t border-stone-line px-6 py-4"><button type="button" className="btn-ghost" onClick={onClose}>Ακύρωση</button><button type="button" className="btn-primary" disabled={pending} onClick={save}>{pending ? 'Αποθήκευση…' : 'Αποθήκευση & επανυπολογισμός'}</button></div>
       </div>
     </div>
   );

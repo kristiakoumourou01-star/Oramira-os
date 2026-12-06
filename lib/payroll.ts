@@ -58,6 +58,18 @@ export interface PayrollExtras {
   medicalEmployer?: number;
   /** Ο υπάλληλος παίρνει 13ο μισθό: φόρος σε 13 δόσεις και μηνιαία πρόβλεψη 13ου για τον εργοδότη. */
   hasThirteenth?: boolean;
+  /** Επιπλέον γραμμές εκκαθαριστικού (όπως στα κυπριακά συστήματα). */
+  thirteenthAdjustment?: number; otherEarnings?: number; basicArrears?: number; annualHoliday?: number;
+  /** Μη ασφαλιστέα μετρητά (κοινωφελείς λογαριασμοί). */
+  utilities?: number;
+  /** Ωφέλημα σε είδος (αυτοκίνητο): φορολογείται και έχει ΓεΣΥ, όχι ΚΑ· δεν πληρώνεται σε μετρητά. */
+  bikCar?: number;
+  /** Αποκοπές: δάνειο, ενοίκιο. */
+  loan?: number; rent?: number;
+  /** Εργοδότης: ασφάλεια ατυχημάτων (σταθερό ποσό). */
+  generalAccident?: number;
+  /** Χειροκίνητος φόρος (αντικαθιστά τον υπολογισμό). */
+  taxOverride?: number | null;
 }
 
 export interface PayrollBreakdown {
@@ -66,6 +78,7 @@ export interface PayrollBreakdown {
   commission: number;
   thirteenthSalary: number;
   allowances: number;
+  thirteenthAdjustment: number; otherEarnings: number; basicArrears: number; annualHoliday: number; utilities: number; bikCar: number;
   grossPay: number;
   insurable: number;
   // employee deductions
@@ -75,6 +88,7 @@ export interface PayrollBreakdown {
   medicalEmployee: number;
   paye: number;
   otherDeductions: number;
+  loan: number; rent: number; tax2: number;
   statutoryDeductions: number; // SI + GESY + PAYE
   totalDeductions: number;     // όλες οι αποκοπές (χωρίς προκαταβολές)
   advances: number;
@@ -88,26 +102,29 @@ export interface PayrollBreakdown {
   redundancy: number;
   training: number;
   thirteenthProvision: number;
+  generalAccident: number; cohesionNoSI: number;
   employerContributions: number;
   employerCost: number;        // grossPay + employer contributions
 }
 
 export function computePayroll(baseGross: number, extras: PayrollExtras = {}): PayrollBreakdown {
-  const n = (v?: number) => (Number.isFinite(v) ? Number(v) : 0);
+  const n = (v?: number | null) => (Number.isFinite(v) ? Number(v) : 0);
   const bonus = n(extras.bonus), commission = n(extras.commission), otherDeductions = n(extras.otherDeductions), advances = n(extras.advances);
   const thirteenthSalary = n(extras.thirteenthSalary), allowances = n(extras.allowances);
-  const variable = bonus + commission + thirteenthSalary;
-  const grossPay = baseGross + variable + allowances;
+  const thirteenthAdjustment = n(extras.thirteenthAdjustment), otherEarnings = n(extras.otherEarnings), basicArrears = n(extras.basicArrears), annualHoliday = n(extras.annualHoliday);
+  const utilities = n(extras.utilities), bikCar = n(extras.bikCar), loan = n(extras.loan), rent = n(extras.rent), generalAccident = n(extras.generalAccident);
+  const variable = bonus + commission + thirteenthSalary + thirteenthAdjustment + otherEarnings + basicArrears + annualHoliday;
+  const grossPay = baseGross + variable + allowances + utilities + bikCar;
   const insurableRaw = baseGross + variable;
-
+  const gesyBase = insurableRaw + bikCar;
   // Όπως στα κυπριακά συστήματα μισθοδοσίας: ασφαλιστέες αποδοχές σε ακέραια ευρώ,
   // εισφορές ΚΑ στρογγυλεμένες στο λεπτό, ΓεΣΥ / Ταμεία με αποκοπή (όχι στρογγύλεμα).
   const cut = (x: number) => Math.floor(x * 100 + 1e-6) / 100;
   const insurable = Math.min(Math.round(insurableRaw), PAYROLL_RATES.socialInsurance.monthlyCap);
   const socialInsuranceEmployee = Math.round(insurable * PAYROLL_RATES.socialInsurance.employee * 100) / 100;
   const socialInsuranceEmployer = Math.round(insurable * PAYROLL_RATES.socialInsurance.employer * 100) / 100;
-  const gesyEmployee = cut(insurableRaw * PAYROLL_RATES.gesy.employee);
-  const gesyEmployer = cut(insurableRaw * PAYROLL_RATES.gesy.employer);
+  const gesyEmployee = cut(gesyBase * PAYROLL_RATES.gesy.employee);
+  const gesyEmployer = cut(gesyBase * PAYROLL_RATES.gesy.employer);
   const providentEmployee = baseGross * n(extras.providentEmployeePct) / 100;
   const providentEmployer = baseGross * n(extras.providentEmployerPct) / 100;
   const medicalEmployee = n(extras.medicalEmployee), medicalEmployer = n(extras.medicalEmployer);
@@ -119,7 +136,8 @@ export function computePayroll(baseGross: number, extras: PayrollExtras = {}): P
   const annualRelief = Math.min(annualGross * (PAYROLL_RATES.socialInsurance.employee + PAYROLL_RATES.gesy.employee) + providentEmployee * 12, annualGross / 5 + annualGross * PAYROLL_RATES.gesy.employee);
   const annualTaxable = Math.max(0, annualGross - annualRelief);
   const payeBase = annualTax(annualTaxable) / periods;
-  const paye = payeBase + (bonus + commission) * marginalRate(annualTaxable) + (thirteenthSalary > 0 ? payeBase * (thirteenthSalary / Math.max(baseGross, 1)) : 0);
+  const computedPaye = payeBase + (bonus + commission + thirteenthAdjustment + otherEarnings + basicArrears + annualHoliday + bikCar) * marginalRate(annualTaxable) + (thirteenthSalary > 0 ? payeBase * (thirteenthSalary / Math.max(baseGross, 1)) : 0);
+  const paye = extras.taxOverride != null && Number.isFinite(extras.taxOverride) ? Math.max(0, Number(extras.taxOverride)) : computedPaye;
 
   const socialCohesion = cut(insurableRaw * PAYROLL_RATES.employerOther.socialCohesion);
   const redundancy = cut(Math.min(insurableRaw, PAYROLL_RATES.socialInsurance.monthlyCap) * PAYROLL_RATES.employerOther.redundancy);
@@ -127,13 +145,15 @@ export function computePayroll(baseGross: number, extras: PayrollExtras = {}): P
   const thirteenthProvision = extras.hasThirteenth ? baseGross / 12 : 0;
 
   const statutoryDeductions = socialInsuranceEmployee + gesyEmployee + paye;
-  const totalDeductions = statutoryDeductions + providentEmployee + medicalEmployee + otherDeductions;
-  const netPayable = grossPay - totalDeductions - advances;
-  const employerContributions = socialInsuranceEmployer + gesyEmployer + providentEmployer + medicalEmployer + socialCohesion + redundancy + training + thirteenthProvision;
+  const totalDeductions = statutoryDeductions + providentEmployee + medicalEmployee + otherDeductions + loan + rent;
+  const netPayable = grossPay - bikCar - totalDeductions - advances; // το ωφέλημα σε είδος δεν πληρώνεται σε μετρητά
+  const employerContributions = socialInsuranceEmployer + gesyEmployer + providentEmployer + medicalEmployer + socialCohesion + redundancy + training + thirteenthProvision + generalAccident;
 
   const r = (x: number) => Math.round(x * 100) / 100;
   return {
     baseGross: r(baseGross), bonus: r(bonus), commission: r(commission), thirteenthSalary: r(thirteenthSalary), allowances: r(allowances), grossPay: r(grossPay), insurable: r(insurable),
+    thirteenthAdjustment: r(thirteenthAdjustment), otherEarnings: r(otherEarnings), basicArrears: r(basicArrears), annualHoliday: r(annualHoliday), utilities: r(utilities), bikCar: r(bikCar),
+    loan: r(loan), rent: r(rent), tax2: 0, generalAccident: r(generalAccident), cohesionNoSI: 0,
     socialInsuranceEmployee: r(socialInsuranceEmployee), gesyEmployee: r(gesyEmployee), providentEmployee: r(providentEmployee), medicalEmployee: r(medicalEmployee), paye: r(paye),
     otherDeductions: r(otherDeductions), statutoryDeductions: r(statutoryDeductions), totalDeductions: r(totalDeductions),
     advances: r(advances), netPayable: r(netPayable),
@@ -145,15 +165,31 @@ export function computePayroll(baseGross: number, extras: PayrollExtras = {}): P
 
 /** Γραμμές εκκαθαριστικού (ίδιες στην οθόνη και στο PDF). */
 export type SlipLine = [key: string, label: string];
-export const EARNING_LINES: SlipLine[] = [['baseGross', 'Basic'], ['thirteenthSalary', '13th Salary'], ['bonus', 'Bonus'], ['commission', 'Commission'], ['allowances', 'Allowances']];
-export const DEDUCTION_LINES: SlipLine[] = [['socialInsuranceEmployee', 'Social Ins'], ['providentEmployee', 'Prov. Fund'], ['paye', 'Income Tax'], ['medicalEmployee', 'Med. Scheme'], ['gesyEmployee', 'G.H.S. (GESY)'], ['advances', 'Advances'], ['otherDeductions', 'Other Ded.']];
-export const CONTRIBUTION_LINES: SlipLine[] = [['socialInsuranceEmployer', 'Social Ins'], ['providentEmployer', 'Prov. Fund'], ['socialCohesion', 'Soc. Cohesion'], ['redundancy', 'Redundancy'], ['training', 'Ind. Training'], ['medicalEmployer', 'Med. Scheme'], ['thirteenthProvision', '13th Prov.'], ['gesyEmployer', 'G.H.S. (GESY)']];
+export const EARNING_LINES: SlipLine[] = [['baseGross', 'Basic'], ['thirteenthAdjustment', '13th Adjustm'], ['otherEarnings', 'Other Earn'], ['basicArrears', 'Basic Arr.'], ['thirteenthSalary', '13Th Sal.'], ['annualHoliday', 'Annual Hol'], ['utilities', 'Utilities'], ['bonus', 'Perf.Bonus'], ['commission', 'Commission'], ['bikCar', '+BIK Car'], ['allowances', 'Teleph. Allow']];
+export const DEDUCTION_LINES: SlipLine[] = [['socialInsuranceEmployee', 'Social Ins'], ['providentEmployee', 'Prov.F.'], ['paye', 'Tax-1'], ['tax2', 'Tax-2'], ['advances', 'Advances'], ['otherDeductions', 'Other Ded.'], ['medicalEmployee', 'Med.Scheme'], ['loan', 'Prf.Loan'], ['rent', 'Rent'], ['gesyEmployee', 'G.H.S.-SI']];
+export const CONTRIBUTION_LINES: SlipLine[] = [['socialInsuranceEmployer', 'Social Ins'], ['providentEmployer', 'Prov.F.'], ['socialCohesion', 'Soc. fund'], ['redundancy', 'Redundancy'], ['training', 'Ind.Train.'], ['medicalEmployer', 'Med.Scheme'], ['generalAccident', 'Gen.Acc.'], ['thirteenthProvision', '13th Prov.'], ['gesyEmployer', 'G.H.S.-SI'], ['cohesionNoSI', 'Coh.No SI']];
+/** Γραμμές «Transactions» (ώρες / μέρες) — αποθηκεύονται στο breakdown.tx. */
+export const TRANSACTION_LINES: SlipLine[] = [['justHrs', 'Just.Hrs'], ['unjustHrs', 'Unjust.Hrs'], ['workHours', 'Work Hours'], ['jAbsDays', 'J.Abs.Days'], ['unjusDays', 'Unjus.Days'], ['workDays', 'Work Days'], ['ovtHrs', 'Ovt Hrs1:1'], ['anHolHrs', 'An.Hol.Hrs']];
+/** Γραμμές που εμφανίζονται μόνο όταν έχουν ποσό (δεν υπάρχουν στο τυπικό εκκαθαριστικό). */
+export const OPTIONAL_LINES = ['commission'];
+
+/** Ό,τι αλλάζει χειροκίνητα σε ένα εκκαθαριστικό (αποθηκεύεται στο breakdown.inputs). */
+export interface SlipInputs {
+  thirteenthAdjustment?: number; otherEarnings?: number; basicArrears?: number; thirteenthSalary?: number; annualHoliday?: number; utilities?: number;
+  bonus?: number; commission?: number; bikCar?: number; advances?: number; otherDeductions?: number; loan?: number; rent?: number; generalAccident?: number;
+  taxOverride?: number | null; basicOverride?: number | null;
+  tx?: Record<string, number>;
+}
+export const SLIP_INPUT_KEYS = ['thirteenthAdjustment', 'otherEarnings', 'basicArrears', 'thirteenthSalary', 'annualHoliday', 'utilities', 'bonus', 'commission', 'bikCar', 'advances', 'otherDeductions', 'loan', 'rent', 'generalAccident'] as const;
 
 /** Στοιχεία μισθοδοσίας υπαλλήλου (profiles.payroll). */
 export interface EmployeePayroll {
   employeeNo?: string; idCard?: string; siNo?: string; taxId?: string; address?: string;
   weeklyHours?: number; providentEmployeePct?: number; providentEmployerPct?: number;
   medicalEmployee?: number; medicalEmployer?: number; allowances?: number; hasThirteenth?: boolean; iban?: string;
+  location?: string; region?: string; localLos?: string; employeeType?: string; generalAccident?: number;
+  /** Εκτός μισθοδοσίας (π.χ. ο ιδιοκτήτης). */
+  excluded?: boolean;
 }
 
 /** Gross up a net-agreed monthly salary (binary search over the take-home of the basic). */
