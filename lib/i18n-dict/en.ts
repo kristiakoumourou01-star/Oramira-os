@@ -5873,4 +5873,11 @@ export const EN: Record<string, string> = {
   "Δικαιούται bonus": "Bonus eligible",
   "Δικαιούται προμήθεια": "Commission eligible",
   "Εκπτώσεις συνεργατών για τους υπαλλήλους.": "Partner discounts for employees.",
+  "Commission — ": "Commission — ",
+  "προμήθειες πωλήσεων του μήνα": "sales commissions of the month",
+  "Αυτόματα από τις πωλήσεις": "Automatic from sales",
+  "Commission (αλλαγή χειροκίνητα)": "Commission (manual change)",
+  "Αφήστε το κενό για να μπει αυτόματα το ποσό των πωλήσεων.": "Leave empty to use the sales amount automatically.",
+  "Προμήθεια (€) — κενό = αυτόματα": "Commission (€) — empty = automatic",
+  "μπαίνουν αυτόματα στη μισθοδοσία του μήνα": "added automatically to the month's payroll",
 };

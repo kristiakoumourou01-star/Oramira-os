@@ -100,7 +100,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
           {showExtras && (
             <div className="mt-4 overflow-x-auto rounded-xl border border-stone-line">
               <table className="o-table">
-                <thead><tr><th>Υπάλληλος</th><th>Bonus (€)</th><th>Προμήθεια (€)</th><th>13ος μισθός (€)</th><th>Προκαταβολή (€)</th><th>Άλλες αποκοπές (€)</th></tr></thead>
+                <thead><tr><th>Υπάλληλος</th><th>Bonus (€)</th><th>Προμήθεια (€) — κενό = αυτόματα</th><th>13ος μισθός (€)</th><th>Προκαταβολή (€)</th><th>Άλλες αποκοπές (€)</th></tr></thead>
                 <tbody>{employees.map((e) => (
                   <tr key={e.id}><td className="o-strong" data-no-tr>{e.name}</td>
                     {(['bonus', 'commission', 'thirteenthSalary', 'advances', 'otherDeductions'] as const).map((k) => (
@@ -157,11 +157,12 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
                   </div>
                   <div className="overflow-x-auto border-t border-stone-line">
                     <table className="o-table">
-                      <thead className="bg-forest/[0.06]"><tr><th>Υπάλληλος</th><th className="text-right">Μικτά</th><th className="text-right">Κοιν. Ασφ.</th><th className="text-right">ΓεΣΥ</th><th className="text-right">Φόρος</th><th className="text-right">Ταμ. Προνοίας</th><th className="text-right">Άλλες</th><th className="text-right">Καθαρά</th><th className="text-right">Κόστος εργοδότη</th><th>Κατάσταση</th><th /></tr></thead>
+                      <thead className="bg-forest/[0.06]"><tr><th>Υπάλληλος</th><th className="text-right">Προμήθεια</th><th className="text-right">Μικτά</th><th className="text-right">Κοιν. Ασφ.</th><th className="text-right">ΓεΣΥ</th><th className="text-right">Φόρος</th><th className="text-right">Ταμ. Προνοίας</th><th className="text-right">Άλλες</th><th className="text-right">Καθαρά</th><th className="text-right">Κόστος εργοδότη</th><th>Κατάσταση</th><th /></tr></thead>
                       <tbody>
                         {rows.map((r) => (
                           <tr key={r.id}>
                             <td className="o-strong"><button type="button" className="text-left hover:text-forest hover:underline" onClick={() => { const e = empById.get(r.profileId); if (e) setProfile(e); }} data-no-tr>{r.employee}</button></td>
+                            <td className="text-right tabular-nums">{Number(r.b.commission ?? 0) ? <span className="font-semibold text-forest">{money(r.b.commission)}</span> : '—'}</td>
                             <td className="text-right tabular-nums">{money(r.b.grossPay)}</td>
                             <td className="text-right tabular-nums">{money(r.b.socialInsuranceEmployee)}</td>
                             <td className="text-right tabular-nums">{money(r.b.gesyEmployee)}</td>
@@ -183,6 +184,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
                         ))}
                         <tr className="bg-forest/[0.08] font-semibold">
                           <td>Σύνολο</td>
+                          <td className="text-right tabular-nums">{money(sum('commission'))}</td>
                           {['grossPay', 'socialInsuranceEmployee', 'gesyEmployee', 'paye', 'providentEmployee'].map((k) => <td key={k} className="text-right tabular-nums">{money(sum(k))}</td>)}
                           <td className="text-right tabular-nums">{money(sum('medicalEmployee') + sum('otherDeductions') + sum('advances'))}</td>
                           <td className="text-right font-bold tabular-nums text-forest">{money(sum('netPayable'))}</td><td className="text-right tabular-nums">{money(sum('employerCost'))}</td><td /><td />
@@ -311,10 +313,12 @@ function SlipDialog({ s, onClose, onDone }: { s: PayrollSlip; onClose: () => voi
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const n = (x: string) => { const y = Number(String(x).replace(',', '.')); return x.trim() === '' || !Number.isFinite(y) ? undefined : y; };
+  const autoCom = Number(s.b.commissionAuto ?? 0);
   const field = (k: string, label: string, ph = '0,00') => <label key={k} className="block"><span className="mb-1 block text-[11px] font-semibold text-charcoal-600" data-no-tr>{label}</span><input className="input h-9 py-1 text-[13px] tabular-nums" inputMode="decimal" placeholder={ph} value={v[k] ?? ''} onChange={(e) => setV((x) => ({ ...x, [k]: e.target.value }))} /></label>;
   const save = () => start(async () => {
     const inputs: SlipInputs = { tx: {} };
     for (const [k] of [...EARN_IN, ...DED_IN]) { const x = n(v[k]); if (x) (inputs as any)[k] = x; }
+    if (n(v.commission) === 0) inputs.commission = 0;
     const ga = n(v.generalAccident); if (ga) inputs.generalAccident = ga;
     const to = n(v.taxOverride); if (to !== undefined) inputs.taxOverride = to;
     const bo = n(v.basicOverride); if (bo) inputs.basicOverride = bo;
@@ -334,7 +338,15 @@ function SlipDialog({ s, onClose, onDone }: { s: PayrollSlip; onClose: () => voi
             {field('basicOverride', 'Basic (αλλαγή μόνο αυτόν τον μήνα)', String(s.b.baseGross ?? ''))}
             {field('taxOverride', 'Tax-1 (χειροκίνητα)', 'αυτόματο')}
           </div>
-          <div><p className={sec}>Earnings</p><div className="grid gap-3 sm:grid-cols-3">{EARN_IN.map(([k, l]) => field(k, l))}</div></div>
+          <div className="rounded-xl border border-forest/25 bg-forest/[0.05] p-3">
+            <p className={sec}>Commission — <span>προμήθειες πωλήσεων του μήνα</span></p>
+            <div className="grid items-end gap-3 sm:grid-cols-3">
+              <div><p className="text-[11px] font-semibold text-charcoal-600">Αυτόματα από τις πωλήσεις</p><p className="text-lg font-bold tabular-nums text-forest">{money(autoCom)}</p></div>
+              {field('commission', 'Commission (αλλαγή χειροκίνητα)', 'αυτόματο')}
+              <p className="text-[12px] text-charcoal-600">Αφήστε το κενό για να μπει αυτόματα το ποσό των πωλήσεων.</p>
+            </div>
+          </div>
+          <div><p className={sec}>Earnings</p><div className="grid gap-3 sm:grid-cols-3">{EARN_IN.filter(([k]) => k !== 'commission').map(([k, l]) => field(k, l))}</div></div>
           <div><p className={sec}>Deductions</p><div className="grid gap-3 sm:grid-cols-4">{DED_IN.map(([k, l]) => field(k, l))}</div></div>
           <div><p className={sec}>Contributions</p><div className="grid gap-3 sm:grid-cols-3">{field('generalAccident', 'Gen.Acc.')}</div></div>
           <div><p className={sec}>Transactions</p><div className="grid gap-3 sm:grid-cols-4">{TRANSACTION_LINES.map(([k, l]) => <label key={k} className="block"><span className="mb-1 block text-[11px] font-semibold text-charcoal-600" data-no-tr>{l}</span><input className="input h-9 py-1 text-[13px] tabular-nums" inputMode="decimal" placeholder="0" value={tx[k] ?? ''} onChange={(e) => setTx((x) => ({ ...x, [k]: e.target.value }))} /></label>)}</div></div>

@@ -9,6 +9,7 @@ import { notifyUser } from '@/lib/notifications';
 import { computePayroll, resolveGross, SLIP_INPUT_KEYS, type EmployeePayroll, type PayrollExtras, type SlipInputs } from '@/lib/payroll';
 import { loadPayslipData } from '@/lib/payslip-data';
 import { renderPayslipPdf } from '@/lib/payslip-pdf';
+import { commissionsForMonth } from '@/lib/commissions';
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -67,6 +68,8 @@ const monthEnd = (period: string) => { const [y, m] = period.split('-').map(Numb
 function cleanInputs(i: SlipInputs | undefined): SlipInputs {
   const out: SlipInputs = {};
   for (const k of SLIP_INPUT_KEYS) { const v = num((i as any)?.[k]); if (v) (out as any)[k] = v; }
+  // Η προμήθεια: κενό = αυτόματα από τις πωλήσεις, αριθμός (και 0) = χειροκίνητα.
+  const cm = (i as any)?.commission; if (cm === 0 || cm === '0') out.commission = 0;
   const t = (i as any)?.taxOverride; if (t !== null && t !== undefined && t !== '' && Number.isFinite(Number(t))) out.taxOverride = num(t);
   const bo = (i as any)?.basicOverride; if (bo !== null && bo !== undefined && bo !== '' && Number.isFinite(Number(bo)) && Number(bo) > 0) out.basicOverride = num(bo);
   const tx: Record<string, number> = {};
@@ -76,11 +79,13 @@ function cleanInputs(i: SlipInputs | undefined): SlipInputs {
 }
 
 /** Υπολογισμός ενός εκκαθαριστικού από τα στοιχεία του υπαλλήλου + τα χειροκίνητα ποσά του μήνα. */
-function buildSlip(salary: number, basis: string | null, d: EmployeePayroll, inputs: SlipInputs, period: string) {
+function buildSlip(salary: number, basis: string | null, d: EmployeePayroll, inputs: SlipInputs, period: string, autoCommission = 0) {
   const extras: PayrollExtras = {
     providentEmployeePct: d.providentEmployeePct, providentEmployerPct: d.providentEmployerPct, medicalEmployee: d.medicalEmployee, medicalEmployer: d.medicalEmployer,
     allowances: d.allowances, hasThirteenth: d.hasThirteenth, generalAccident: d.generalAccident,
     ...inputs,
+    // Προμήθειες του μήνα από τις πωλήσεις — εκτός αν γράψατε ποσό χειροκίνητα.
+    commission: inputs.commission != null ? inputs.commission : autoCommission,
   };
   const gross = inputs.basicOverride ?? resolveGross(salary, basis === 'net' ? 'net' : 'gross', extras);
   const b = computePayroll(gross, extras) as any;
@@ -88,6 +93,7 @@ function buildSlip(salary: number, basis: string | null, d: EmployeePayroll, inp
   const weekly = Number(d.weeklyHours ?? 0);
   b.tx = { justHrs: 0, unjustHrs: 0, workHours: weekly ? Math.round(weekly * 52 / 12 * 100) / 100 : 0, jAbsDays: 0, unjusDays: 0, workDays: new Date(Date.UTC(y, m, 0)).getUTCDate(), ovtHrs: 0, anHolHrs: 0, ...(inputs.tx ?? {}) };
   b.inputs = inputs;
+  b.commissionAuto = Math.round(autoCommission * 100) / 100;
   return b;
 }
 
@@ -122,6 +128,7 @@ export async function generatePayrollRun(p: { period: string; paymentDate?: stri
   const draftRows = ((existing ?? []) as any[]).filter((r) => r.status === 'draft');
   const drafts = draftRows.map((r) => r.id);
   const keptInputs = new Map(draftRows.map((r) => [r.profile_id, (r.breakdown?.inputs ?? {}) as SlipInputs]));
+  const autoCom = await commissionsForMonth(db, ids, monthEnd(p.period), drafts);
   const noSalary: string[] = [];
   const rows: any[] = [];
   for (const e of (emps ?? []) as any[]) {
@@ -134,7 +141,7 @@ export async function generatePayrollRun(p: { period: string; paymentDate?: stri
     if (d.excluded) continue;
     const x = p.extras?.[e.id] ?? {};
     const inputs = cleanInputs({ ...(keptInputs.get(e.id) ?? {}), ...Object.fromEntries(Object.entries(x).filter(([, v]) => Number(v))) } as SlipInputs);
-    const b = buildSlip(salary, basis, d, inputs, p.period);
+    const b = buildSlip(salary, basis, d, inputs, p.period, autoCom.get(e.id)?.total ?? 0);
     rows.push({
       profile_id: e.id, period: p.period, payment_date: p.paymentDate || null, currency: 'EUR', status: 'draft', generated_by: me.id,
       gross_amount: b.grossPay, net_amount: b.netPayable, employer_cost: b.employerCost, total_deductions: b.totalDeductions,
@@ -143,8 +150,13 @@ export async function generatePayrollRun(p: { period: string; paymentDate?: stri
   }
   if (drafts.length) await db.from('payslips').delete().in('id', drafts).eq('status', 'draft');
   if (rows.length) {
-    const { error: e2 } = await db.from('payslips').insert(rows);
+    const { data: made, error: e2 } = await db.from('payslips').insert(rows).select('id, profile_id, breakdown');
     if (e2) return { ok: false, error: e2.message };
+    // Δέσιμο των προμηθειών με το εκκαθαριστικό του μήνα (όταν δεν μπήκε ποσό χειροκίνητα).
+    for (const sl of (made ?? []) as any[]) {
+      const c = autoCom.get(sl.profile_id);
+      if (c?.ids.length && sl.breakdown?.inputs?.commission == null) await db.from('commissions').update({ payslip_id: sl.id }).in('id', c.ids);
+    }
   }
   paths();
   return { ok: true, created: rows.length, skipped: locked.size, noSalary };
@@ -177,6 +189,7 @@ export async function approvePayslips(p: { ids?: string[]; period?: string }): P
     const { error: e2 } = await db.from('payslips').update({ status: 'approved', approved_by: me.id, approved_at: new Date().toISOString() }).eq('id', s.id).eq('status', 'draft');
     if (e2) continue;
     n += 1;
+    await db.from('commissions').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('payslip_id', s.id).eq('status', 'pending');
     const path = await pdfFor(s.id);
     if (path) await db.from('payslips').update({ pdf_path: path }).eq('id', s.id);
     await notifyUser({ userId: s.profile_id, title: 'Νέο εκκαθαριστικό', body: `Το εκκαθαριστικό σας για ${s.period.slice(5, 7)}/${s.period.slice(0, 4)} είναι διαθέσιμο.`, link: '/account?tab=payslips', event: 'payslip_ready' }).catch(() => {});
@@ -214,6 +227,7 @@ export async function reopenPayslip(id: string): Promise<R> {
   const db = (await createSupabaseServerClient()) as any;
   const { error } = await db.from('payslips').update({ status: 'draft', approved_by: null, approved_at: null, paid_at: null }).eq('id', id).eq('status', 'approved');
   if (error) return { ok: false, error: error.message };
+  await db.from('commissions').update({ status: 'pending', paid_at: null }).eq('payslip_id', id).eq('status', 'paid');
   paths();
   return { ok: true };
 }
@@ -248,7 +262,11 @@ export async function updatePayslip(id: string, p: { inputs: SlipInputs; payment
     db.from('employee_payroll').select('data').eq('profile_id', slip.profile_id).maybeSingle(),
     db.from('salary_history').select('salary, basis').eq('profile_id', slip.profile_id).lte('effective_from', monthEnd(slip.period)).order('effective_from', { ascending: false }).order('created_at', { ascending: false }).limit(1).maybeSingle(),
   ]);
-  const b = buildSlip(h ? Number(h.salary) : Number(emp?.agreed_salary ?? 0), h?.basis ?? emp?.salary_basis ?? 'gross', (pay?.data ?? {}) as EmployeePayroll, cleanInputs(p.inputs), slip.period);
+  const inputs = cleanInputs(p.inputs);
+  const auto = (await commissionsForMonth(db, [slip.profile_id], monthEnd(slip.period), [id])).get(slip.profile_id) ?? { ids: [], total: 0 };
+  const b = buildSlip(h ? Number(h.salary) : Number(emp?.agreed_salary ?? 0), h?.basis ?? emp?.salary_basis ?? 'gross', (pay?.data ?? {}) as EmployeePayroll, inputs, slip.period, auto.total);
+  await db.from('commissions').update({ payslip_id: null }).eq('payslip_id', id).eq('status', 'pending');
+  if (inputs.commission == null && auto.ids.length) await db.from('commissions').update({ payslip_id: id }).in('id', auto.ids);
   const { error } = await db.from('payslips').update({
     breakdown: b, gross_amount: b.grossPay, net_amount: b.netPayable, employer_cost: b.employerCost, total_deductions: b.totalDeductions,
     bonus: b.bonus, commission: b.commission, advances: b.advances, ...(p.paymentDate !== undefined ? { payment_date: p.paymentDate || null } : {}),

@@ -1,5 +1,6 @@
 'use server';
 
+import { accrueCommission } from '@/lib/commissions';
 import { closeAutoTasks } from '@/app/actions/follow-ups';
 
 import { onLeadWon } from '@/lib/pipeline';
@@ -351,29 +352,8 @@ export async function convertLeadToReservation(params: { leadId: string; contact
   const supabase = await createSupabaseServerClient();
   await supabase.from('leads').update({ status: 'reserved' }).eq('id', params.leadId);
 
-  // Accrue a sales commission for the owning agent (if they have a rate set).
-  // Deal value = unit price; the commission stays 'pending' until HR marks it paid.
-  const { data: lead } = await supabase.from('leads').select('assigned_to').eq('id', params.leadId).maybeSingle();
-  if (lead?.assigned_to) {
-    const [{ data: agent }, { data: unit }] = await Promise.all([
-      supabase.from('profiles').select('commission_pct').eq('id', lead.assigned_to).maybeSingle(),
-      supabase.from('units').select('price').eq('id', params.unitId).maybeSingle(),
-    ]);
-    const pct = Number(agent?.commission_pct ?? 0);
-    const baseValue = Number(unit?.price ?? 0);
-    if (pct > 0 && baseValue > 0) {
-      await supabase.from('commissions').insert({
-        profile_id: lead.assigned_to,
-        lead_id: params.leadId,
-        unit_id: params.unitId,
-        reservation_id: reservation.id,
-        base_value: baseValue,
-        commission_pct: pct,
-        amount: Math.round(baseValue * (pct / 100) * 100) / 100,
-        status: 'pending',
-      });
-    }
-  }
+  // Προμήθεια του πωλητή του lead (το ποσοστό της μονάδας ή του πωλητή).
+  await accrueCommission(supabase, { reservationId: reservation.id, unitId: params.unitId, contactId: params.contactId, leadId: params.leadId });
 
   await logActivity({ entityType: 'lead', entityId: params.leadId, action: 'converted_to_reservation', metadata: { unitId: params.unitId } });
   revalidatePath(`/crm/leads/${params.leadId}`);
