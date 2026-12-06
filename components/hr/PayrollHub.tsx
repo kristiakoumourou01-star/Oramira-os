@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useMemo, useState, useTransition } from 'react';
+import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarPlus, Check, ChevronDown, Download, FileText, Pencil, RotateCcw, Trash2, Wallet, X, Building2, AlertTriangle, BadgeCheck } from 'lucide-react';
 import { StatusPill } from '@/components/ui/StatusPill';
@@ -174,9 +174,9 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
               <tr key={e.id}>
                 <td className="o-strong"><span data-no-tr>{e.name}</span>{e.jobTitle && <span className="block text-[12px] font-normal text-charcoal-600" data-no-tr>{e.jobTitle}</span>}</td>
                 <td className="text-right tabular-nums">{e.agreedSalary ? money(e.agreedSalary) : '—'}</td>
-                <td>{e.salaryBasis === 'net' ? 'Καθαρός' : 'Μικτός'}</td>
+                <td>{e.salaryBasis === 'net' ? 'Καθαρός μισθός' : 'Μικτός μισθός'}</td>
                 <td>{e.payroll.hasThirteenth ? 'Ναι' : 'Όχι'}</td>
-                <td>{miss.length ? <span className="inline-flex items-center gap-1 text-[12px] text-signal-warning"><AlertTriangle size={13} /> {miss.map((x, i) => <Fragment key={x}>{i > 0 && ', '}<span>{x}</span></Fragment>)}</span> : <span className="inline-flex items-center gap-1 text-[12px] text-forest"><Check size={13} /> Πλήρη</span>}</td>
+                <td>{miss.length ? <span className="flex flex-wrap items-center gap-1 text-[12px] text-signal-warning"><AlertTriangle size={13} /> {miss.map((x) => <span key={x} className="rounded-full border border-signal-warning/30 px-2 py-0.5">{x}</span>)}</span> : <span className="inline-flex items-center gap-1 text-[12px] text-forest"><Check size={13} /> Πλήρη</span>}</td>
                 <td className="text-right">{canEdit && <button type="button" onClick={() => setEdit(e)} className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-stone-line px-2.5 text-[12px] text-charcoal hover:border-forest/40"><Pencil size={13} /> Στοιχεία</button>}</td>
               </tr>
             ); })}</tbody>
@@ -220,7 +220,7 @@ function DetailsDialog({ e, onClose, onDone }: { e: PayrollEmployee; onClose: ()
         <div className="space-y-4 overflow-y-auto px-6 py-5">
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block"><span className={lbl}>Μηνιαίος μισθός (€)</span><input className="input" inputMode="decimal" value={salary} onChange={(ev) => setSalary(ev.target.value)} /></label>
-            <label className="block"><span className={lbl}>Ο μισθός είναι</span><select className="input" value={basis} onChange={(ev) => setBasis(ev.target.value as 'gross' | 'net')}><option value="gross">Μικτός</option><option value="net">Καθαρός (υπολογίζεται ο μικτός)</option></select></label>
+            <label className="block"><span className={lbl}>Ο μισθός είναι</span><select className="input" value={basis} onChange={(ev) => setBasis(ev.target.value as 'gross' | 'net')}><option value="gross">Μικτός μισθός</option><option value="net">Καθαρός (υπολογίζεται ο μικτός)</option></select></label>
             <label className="block"><span className={lbl}>Ημ. πρόσληψης</span><input type="date" className="input" value={startDate} onChange={(ev) => setStartDate(ev.target.value)} /></label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">

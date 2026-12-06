@@ -5810,4 +5810,6 @@ export const EN: Record<string, string> = {
   "Εγκρίθηκε το εκκαθαριστικό του/της {}.": "{}'s payslip was approved.",
   "Τα στοιχεία μισθοδοσίας του/της {} αποθηκεύτηκαν.": "Payroll details for {} saved.",
   "Το εκκαθαριστικό σας για {}/{} είναι διαθέσιμο.": "Your payslip for {}/{} is available.",
+  "Μικτός μισθός": "Gross salary",
+  "Καθαρός μισθός": "Net salary",
 };
