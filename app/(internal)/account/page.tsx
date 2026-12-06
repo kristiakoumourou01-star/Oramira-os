@@ -23,10 +23,11 @@ import { getOrgSettings } from '@/lib/org-settings';
 import { getUiPrefs } from '@/lib/user-prefs';
 import { START_SCREENS } from '@/lib/org-settings-shared';
 import { layoutFor } from '@/lib/dashboard-shared';
+import { MyPayslips, type MyPayslipRow } from '@/components/account/MyPayslips';
 
 export const dynamic = 'force-dynamic';
 
-type Tab = 'info' | 'appearance' | 'layout' | 'dashboard' | 'logs' | 'tickets' | 'faq' | 'news' | 'notifications' | 'logout';
+type Tab = 'info' | 'appearance' | 'layout' | 'dashboard' | 'logs' | 'payslips' | 'tickets' | 'faq' | 'news' | 'notifications' | 'logout';
 
 const ACTION_LABEL: Record<string, string> = {
   login: 'Σύνδεση', login_failed: 'Αποτυχημένη σύνδεση', logout: 'Αποσύνδεση', impersonation_started: 'Προβολή ως χρήστης', impersonation_stopped: 'Τέλος προβολής ως χρήστης', reassigned: 'Ανάθεση', completed: 'Ολοκλήρωση', created_from_deal: 'Δημιουργία από Deal Analyzer', converted_to_project: 'Μετατροπή σε έργο', prices_changed: 'Αλλαγή τιμών', role_changed: 'Αλλαγή ρόλου', permissions_changed: 'Αλλαγή δικαιωμάτων', follow_up_done: 'Follow-up ολοκληρώθηκε', milestone_added: 'Νέο στάδιο κατασκευής', contacts_merged: 'Συγχώνευση επαφών', communication_logged: 'Καταγραφή επικοινωνίας', password_changed: 'Αλλαγή κωδικού', logout_everywhere: 'Αποσύνδεση από όλες τις συσκευές', profile_updated: 'Ενημέρωση προφίλ',
@@ -44,7 +45,7 @@ function fmt(d: string) {
 export default async function AccountPage({ searchParams }: { searchParams: { tab?: string; t?: string } }) {
   const me = await requireProfile();
   const isAdmin = me.role === 'admin';
-  const allowed: Tab[] = ['info', 'appearance', 'layout', 'dashboard', 'logs', 'tickets', 'faq', 'news', 'notifications', 'logout'];
+  const allowed: Tab[] = ['info', 'appearance', 'layout', 'dashboard', 'logs', 'payslips', 'tickets', 'faq', 'news', 'notifications', 'logout'];
   const tab: Tab = allowed.includes(searchParams.tab as Tab) ? (searchParams.tab as Tab) : 'info';
   const supabase = await createSupabaseServerClient();
   const { data: auth } = await supabase.auth.getUser();
@@ -120,6 +121,11 @@ export default async function AccountPage({ searchParams }: { searchParams: { ta
       return { id: l.id, at: l.created_at, actor: l.actor_id ? (nameOf.get(l.actor_id) ?? '—') : (m.email ?? 'Άγνωστος'), action: l.action, actionLabel: ACTION_LABEL[l.action] ?? pretty(l.action), entity: ENTITY_LABEL[l.entity_type] ?? pretty(l.entity_type), details };
     });
     body = <LogsView rows={rows} showActor={isAdmin} lang={DATE_TAG[currentLocale().lang]} />;
+  } else if (tab === 'payslips') {
+    // Μόνο εγκεκριμένα / πληρωμένα (RLS: ο υπάλληλος βλέπει μόνο τα δικά του).
+    const { data: mine } = await (supabase as any).from('payslips').select('id, period, status, payment_date, breakdown').eq('profile_id', me.id).in('status', ['approved', 'paid']).order('period', { ascending: false });
+    const rows: MyPayslipRow[] = ((mine ?? []) as any[]).map((p) => ({ id: p.id, period: p.period, status: p.status, paymentDate: p.payment_date, gross: Number(p.breakdown?.grossPay ?? 0), deductions: Number(p.breakdown?.totalDeductions ?? 0) + Number(p.breakdown?.advances ?? 0), net: Number(p.breakdown?.netPayable ?? 0) }));
+    body = <MyPayslips rows={rows} />;
   } else if (tab === 'tickets') {
     let tq = svc.from('staff_tickets').select('id, created_by, subject, body, priority, status, first_response_at, resolved_at, created_at, updated_at').order('updated_at', { ascending: false }).limit(500);
     if (!isAdmin) tq = tq.eq('created_by', me.id);
@@ -159,6 +165,7 @@ export default async function AccountPage({ searchParams }: { searchParams: { ta
       { label: 'Διάταξη', href: '/account?tab=layout', icon: 'layout', sub: 'Αρχική οθόνη και πλαϊνό μενού — μόνο για εσάς.' },
       { label: 'Dashboard', href: '/account?tab=dashboard', icon: 'dashboard', sub: 'Ποια κουτιά βλέπετε στον Πίνακα — μόνο για εσάς.' },
       { label: 'Logs', href: '/account?tab=logs', icon: 'logs' },
+      { label: 'Εκκαθαριστικά', href: '/account?tab=payslips', icon: 'receipts', sub: 'Τα εκκαθαριστικά μισθοδοσίας σας μετά την έγκριση.' },
     ] },
     { label: 'Υποστήριξη', items: [
       { label: 'Τα tickets μου', href: '/account?tab=tickets', icon: 'tickets' },
