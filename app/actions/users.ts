@@ -1,5 +1,6 @@
 'use server';
 
+import { benefitsFrom, type EmployeePayroll } from '@/lib/payroll';
 import { headers } from 'next/headers';
 
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from '@/lib/supabase/server';
@@ -58,6 +59,8 @@ export async function inviteUser(params: {
   agreedSalary?: number;
   salaryBasis?: string;
   commissionPct?: number;
+  employmentType?: string;
+  payroll?: EmployeePayroll;
 }) {
   const profile = await requireRole(['admin']);
   const supabase = await createSupabaseServerClient();
@@ -86,6 +89,8 @@ export async function inviteUser(params: {
     agreed_salary: params.agreedSalary ?? null,
     salary_basis: params.salaryBasis ?? null,
     commission_pct: params.commissionPct ?? null,
+    employment_type: params.employmentType ?? null,
+    ...(params.payroll ? { payroll: params.payroll, benefits: benefitsFrom(params.payroll) } : {}),
   };
 
   const { error } = await supabase.from('invites').insert({
@@ -286,6 +291,10 @@ export type UserActionResult = { ok: true } | { ok: false; error: string };
 export interface StaffDetails {
   phone?: string; dateOfBirth?: string; startDate?: string; position?: string; department?: string;
   calendarColor?: string; agreedSalary?: number; commissionPct?: number;
+  /** Είδος απασχόλησης (owner / contractor = χωρίς μισθοδοσία), πενθήμερο/εξαήμερο, βάση μισθού. */
+  employmentType?: string; workDays?: 5 | 6; salaryBasis?: string;
+  /** Στοιχεία μισθοδοσίας και παροχές (Ταμείο Προνοίας, 13ος, αυτοκίνητο, καύσιμα…). */
+  payroll?: EmployeePayroll;
 }
 
 /** Γράφει τα στοιχεία HR στο προφίλ. Το χρώμα ημερολογίου ξεχωριστά: η στήλη έρχεται με το migration 0106. */
@@ -298,7 +307,13 @@ async function saveStaffDetails(service: ReturnType<typeof createSupabaseService
   if (d.department) row.department = d.department;
   if (d.agreedSalary != null) { row.agreed_salary = d.agreedSalary; row.salary_frequency = 'monthly'; }
   if (d.commissionPct != null) row.commission_pct = d.commissionPct;
+  if (d.employmentType) row.employment_type = d.employmentType;
+  if (d.workDays) row.work_schedule = d.workDays === 6 ? '6_day' : '5_day';
+  if (d.salaryBasis) row.salary_basis = d.salaryBasis === 'net' ? 'net' : 'gross';
+  if (d.payroll) row.benefits = benefitsFrom(d.payroll);
   if (Object.keys(row).length) await service.from('profiles').update(row as any).eq('id', id);
+  if (d.payroll) await (service as any).from('employee_payroll').upsert({ profile_id: id, data: d.payroll, updated_at: new Date().toISOString() });
+  if (d.agreedSalary && d.agreedSalary > 0) await (service as any).from('salary_history').insert({ profile_id: id, salary: d.agreedSalary, basis: d.salaryBasis === 'net' ? 'net' : 'gross', effective_from: d.startDate || new Date().toISOString().slice(0, 10), note: 'Αρχικός μισθός' });
   if (d.calendarColor) await service.from('profiles').update({ calendar_color: d.calendarColor } as any).eq('id', id);
 }
 

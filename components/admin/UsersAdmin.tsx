@@ -1,6 +1,7 @@
 'use client';
 
 import { EmployeesPanel } from '@/components/admin/EmployeesPanel';
+import { EMPLOYMENT_TYPES } from '@/lib/staff-shared';
 import { PopSelect } from '@/components/ui/PopSelect';
 import { PhoneInput } from '@/components/ui/PhoneInput';
 import Link from 'next/link';
@@ -131,6 +132,9 @@ function CreateUserModal({ onClose, onDone, roles, departments }: { onClose: () 
     firstName: '', lastName: '', email: '', phone: '', dateOfBirth: '', startDate: '',
     role: 'sales', calendarColor: CAL_COLORS[0], position: '', department: '', salary: '', commission: '',
   });
+  const [pay, setPay] = useState({ employmentType: 'full_time', workDays: '5', basis: 'gross', provident: false, pfEe: '', pfEr: '', thirteenth: false, bonus: false, car: false, carBik: '', fuel: '', phoneAllow: '', medical: false, medEe: '', medEr: '' });
+  const sp = (patch: Partial<typeof pay>) => setPay((x) => ({ ...x, ...patch }));
+  const onPayroll = !['owner', 'contractor'].includes(pay.employmentType);
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
   const [canLogin, setCanLogin] = useState(true);
   const [access, setAccess] = useState<'invite' | 'password'>('invite');
@@ -158,6 +162,13 @@ function CreateUserModal({ onClose, onDone, roles, departments }: { onClose: () 
       phone: f.phone.trim() || undefined, dateOfBirth: f.dateOfBirth || undefined, startDate: f.startDate || undefined,
       position: f.position.trim() || undefined, department: f.department || undefined, calendarColor: f.calendarColor || undefined,
       agreedSalary: num(f.salary), commissionPct: num(f.commission),
+      employmentType: pay.employmentType, workDays: (pay.workDays === '6' ? 6 : 5) as 5 | 6, salaryBasis: pay.basis,
+      payroll: onPayroll ? {
+        workDays: (pay.workDays === '6' ? 6 : 5) as 5 | 6, weeklyHours: 40, hasThirteenth: pay.thirteenth, bonusEligible: pay.bonus,
+        providentEmployeePct: pay.provident ? num(pay.pfEe) ?? 0 : 0, providentEmployerPct: pay.provident ? num(pay.pfEr) ?? 0 : 0,
+        companyCar: pay.car, carBik: pay.car ? num(pay.carBik) ?? 0 : 0, fuelAllowance: num(pay.fuel) ?? 0, allowances: num(pay.phoneAllow) ?? 0,
+        medicalEmployee: pay.medical ? num(pay.medEe) ?? 0 : 0, medicalEmployer: pay.medical ? num(pay.medEr) ?? 0 : 0,
+      } : undefined,
     };
     startTransition(async () => {
       if (canLogin && access === 'invite') {
@@ -166,6 +177,7 @@ function CreateUserModal({ onClose, onDone, roles, departments }: { onClose: () 
             email, fullName, role: f.role, position: details.position, department: details.department, phone: details.phone,
             dateOfBirth: details.dateOfBirth, calendarColor: details.calendarColor, startDate: details.startDate,
             agreedSalary: details.agreedSalary, commissionPct: details.commissionPct,
+            employmentType: details.employmentType, workSchedule: details.workDays === 6 ? '6_day' : '5_day', salaryBasis: details.salaryBasis, payroll: details.payroll,
           });
           setInvited({ link: r.link, emailSent: r.emailSent, email, name: f.firstName.trim() });
           onDone();
@@ -259,10 +271,35 @@ function CreateUserModal({ onClose, onDone, roles, departments }: { onClose: () 
           </div>
         </Section>
 
-        <Section title="Αμοιβή">
+        <Section title="Απασχόληση & αμοιβή">
+          <Field label="Είδος απασχόλησης"><PopSelect ariaLabel="Είδος απασχόλησης" width="w-full" value={pay.employmentType} onChange={(v) => sp({ employmentType: v })} options={EMPLOYMENT_TYPES} /></Field>
+          {onPayroll && <Field label="Εργάσιμες μέρες"><PopSelect ariaLabel="Εργάσιμες μέρες" width="w-full" value={pay.workDays} onChange={(v) => sp({ workDays: v })} options={[['5', 'Πενθήμερο (5 μέρες · 8 ώρες)'], ['6', 'Εξαήμερο (6 μέρες · 6,67 ώρες)']]} /></Field>}
           <Field label="Μισθός (€/μήνα)"><input type="number" min={0} value={f.salary} onChange={(e) => set({ salary: e.target.value })} className="input" /></Field>
+          {onPayroll && <Field label="Ο μισθός είναι"><PopSelect ariaLabel="Βάση μισθού" width="w-full" value={pay.basis} onChange={(v) => sp({ basis: v })} options={[['gross', 'Μικτός'], ['net', 'Καθαρός']]} /></Field>}
           <Field label="Προμήθεια %"><input type="number" min={0} step="0.1" value={f.commission} onChange={(e) => set({ commission: e.target.value })} className="input" /></Field>
+          {onPayroll && Number(f.salary) > 0 && <p className="self-end pb-2 text-[13px] text-charcoal-600"><span>Ωρομίσθιο (40 ώρες/εβδομάδα):</span> <span className="font-semibold tabular-nums text-charcoal">€{(Math.round(Number(f.salary) * 12 / 52 / 40 * 100) / 100).toFixed(2)}</span></p>}
+          {!onPayroll && <p className="text-[13px] text-charcoal-600 sm:col-span-2">Χωρίς μισθοδοσία: δεν μπαίνει στο Team & HR ούτε στη μισθοδοσία.</p>}
         </Section>
+
+        {onPayroll && <Section title="Μισθοδοσία & παροχές">
+          <div className="space-y-2 sm:col-span-2">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="flex items-center gap-2 rounded-xl border border-stone-line px-3 py-2 text-sm"><input type="checkbox" checked={pay.provident} onChange={(e) => sp({ provident: e.target.checked })} /> <span>Ταμείο Προνοίας</span></label>
+              <label className="flex items-center gap-2 rounded-xl border border-stone-line px-3 py-2 text-sm"><input type="checkbox" checked={pay.thirteenth} onChange={(e) => sp({ thirteenth: e.target.checked })} /> <span>13ος μισθός</span></label>
+              <label className="flex items-center gap-2 rounded-xl border border-stone-line px-3 py-2 text-sm"><input type="checkbox" checked={pay.bonus} onChange={(e) => sp({ bonus: e.target.checked })} /> <span>Δικαιούται bonus</span></label>
+              <label className="flex items-center gap-2 rounded-xl border border-stone-line px-3 py-2 text-sm"><input type="checkbox" checked={pay.car} onChange={(e) => sp({ car: e.target.checked })} /> <span>Εταιρικό αυτοκίνητο</span></label>
+              <label className="flex items-center gap-2 rounded-xl border border-stone-line px-3 py-2 text-sm"><input type="checkbox" checked={pay.medical} onChange={(e) => sp({ medical: e.target.checked })} /> <span>Ιατρικό σχέδιο</span></label>
+            </div>
+            {pay.provident && <div className="grid gap-2 sm:grid-cols-2"><Field label="Ταμείο Προνοίας υπαλλήλου %"><input type="number" min={0} step="0.5" value={pay.pfEe} onChange={(e) => sp({ pfEe: e.target.value })} placeholder="π.χ. 2" className="input" /></Field><Field label="Ταμείο Προνοίας εργοδότη %"><input type="number" min={0} step="0.5" value={pay.pfEr} onChange={(e) => sp({ pfEr: e.target.value })} placeholder="π.χ. 3" className="input" /></Field></div>}
+            {pay.medical && <div className="grid gap-2 sm:grid-cols-2"><Field label="Ιατρικό υπαλλήλου €/μήνα"><input type="number" min={0} value={pay.medEe} onChange={(e) => sp({ medEe: e.target.value })} className="input" /></Field><Field label="Ιατρικό εργοδότη €/μήνα"><input type="number" min={0} value={pay.medEr} onChange={(e) => sp({ medEr: e.target.value })} className="input" /></Field></div>}
+            {pay.car && <Field label="Αυτοκίνητο: ωφέλημα σε είδος €/μήνα (για φόρο / ΓεΣΥ)"><input type="number" min={0} value={pay.carBik} onChange={(e) => sp({ carBik: e.target.value })} placeholder="π.χ. 150" className="input" /></Field>}
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Field label="Καύσιμα €/μήνα"><input type="number" min={0} value={pay.fuel} onChange={(e) => sp({ fuel: e.target.value })} placeholder="0" className="input" /></Field>
+              <Field label="Επίδομα τηλεφώνου €/μήνα"><input type="number" min={0} value={pay.phoneAllow} onChange={(e) => sp({ phoneAllow: e.target.value })} placeholder="0" className="input" /></Field>
+            </div>
+            <p className="text-[12px] text-charcoal-600">Όλα αυτά εμφανίζονται στην καρτέλα του υπαλλήλου και στο εκκαθαριστικό του. Το αυτοκίνητο μένει σημειωμένο ώστε να επιστραφεί αν τερματιστεί.</p>
+          </div>
+        </Section>}
 
         <section className="space-y-3">
           <p className="eyebrow border-b border-stone-line pb-1.5">Πρόσβαση</p>

@@ -281,7 +281,7 @@ function DetailsDialog({ e, onClose, onDone }: { e: PayrollEmployee; onClose: ()
           )}
           <div className="grid gap-3 sm:grid-cols-3">
             {txt('employeeNo', 'Αρ. υπαλλήλου')}{txt('idCard', 'Αρ. ταυτότητας')}{txt('siNo', 'Αρ. Κοιν. Ασφαλίσεων')}
-            {txt('taxId', 'ΑΦΤ (Tax Id)')}{txt('iban', 'IBAN')}{numf('weeklyHours', 'Ώρες εβδομάδας', 'π.χ. 40')}
+            {txt('taxId', 'ΑΦΤ (Tax Id)')}{txt('iban', 'IBAN')}<div><span className={lbl}>Εργάσιμες μέρες</span><PopSelect ariaLabel="Εργάσιμες μέρες" width="w-full" value={String(d.workDays ?? 5)} onChange={(v) => set({ workDays: v === '6' ? 6 : 5 })} options={[['5', 'Πενθήμερο (8 ώρες/μέρα)'], ['6', 'Εξαήμερο (6,67 ώρες/μέρα)']]} /></div>
           </div>
           <label className="flex items-center gap-2 rounded-xl border border-stone-line px-3 py-2 text-sm"><input type="checkbox" checked={!!d.excluded} onChange={(ev) => set({ excluded: ev.target.checked })} /> <span>Εκτός μισθοδοσίας (π.χ. ιδιοκτήτης — δεν βγαίνει εκκαθαριστικό)</span></label>
           <label className="block"><span className={lbl}>Διεύθυνση</span><textarea className="input min-h-[56px]" value={d.address ?? ''} onChange={(ev) => set({ address: ev.target.value })} /></label>
@@ -289,11 +289,15 @@ function DetailsDialog({ e, onClose, onDone }: { e: PayrollEmployee; onClose: ()
             {txt('location', 'Location', 'π.χ. Limassol')}{txt('region', 'Region')}{txt('localLos', 'Local Los')}{txt('employeeType', 'Employee Type', 'π.χ. Employee')}
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            {numf('providentEmployeePct', 'Ταμ. Προνοίας υπαλλήλου %', 'π.χ. 2')}{numf('providentEmployerPct', 'Ταμ. Προνοίας εργοδότη %', 'π.χ. 3')}{numf('allowances', 'Επιδόματα / μήνα (€)', 'π.χ. 20')}
+            {numf('providentEmployeePct', 'Ταμ. Προνοίας υπαλλήλου %', 'π.χ. 2')}{numf('providentEmployerPct', 'Ταμ. Προνοίας εργοδότη %', 'π.χ. 3')}{numf('allowances', 'Επίδομα τηλεφώνου / μήνα (€)', 'π.χ. 20')}
             {numf('medicalEmployee', 'Ιατρικό υπαλλήλου / μήνα (€)')}{numf('medicalEmployer', 'Ιατρικό εργοδότη / μήνα (€)')}{numf('generalAccident', 'Ασφάλεια ατυχημάτων / μήνα (€)')}
+            {numf('fuelAllowance', 'Καύσιμα / μήνα (€)')}
             <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={!!d.hasThirteenth} onChange={(ev) => set({ hasThirteenth: ev.target.checked })} /> Παίρνει 13ο μισθό</label>
+            <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={!!d.bonusEligible} onChange={(ev) => set({ bonusEligible: ev.target.checked })} /> Δικαιούται bonus</label>
+            <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={!!d.companyCar} onChange={(ev) => set({ companyCar: ev.target.checked })} /> Εταιρικό αυτοκίνητο</label>
+            {d.companyCar && numf('carBik', 'Αυτοκίνητο: ωφέλημα σε είδος €/μήνα')}
           </div>
-          <p className="text-[12px] text-charcoal-600">Τα επιδόματα (π.χ. τηλέφωνο) δεν έχουν Κοινωνικές Ασφαλίσεις / ΓεΣΥ. Με 13ο μισθό ο φόρος μοιράζεται σε 13 δόσεις και ο εργοδότης κρατά πρόβλεψη 13ου κάθε μήνα.</p>
+          <p className="text-[12px] text-charcoal-600"><span>Ώρες: 40 την εβδομάδα (τυπικό) — ωρομίσθιο</span> <span className="font-semibold tabular-nums">€{(Math.round(n(salary) * 12 / 52 / 40 * 100) / 100).toFixed(2)}</span>. Το επίδομα τηλεφώνου δεν έχει Κοινωνικές Ασφαλίσεις / ΓεΣΥ· τα καύσιμα φορολογούνται κανονικά. Με 13ο μισθό ο φόρος μοιράζεται σε 13 δόσεις και ο εργοδότης κρατά πρόβλεψη 13ου κάθε μήνα.</p>
           {err && <p className="text-sm text-signal-danger">{err}</p>}
         </div>
         <div className="flex justify-end gap-2 border-t border-stone-line px-6 py-4"><button type="button" className="btn-ghost" onClick={onClose}>Ακύρωση</button><button type="button" className="btn-primary" disabled={pending} onClick={save}>{pending ? 'Αποθήκευση…' : 'Αποθήκευση'}</button></div>

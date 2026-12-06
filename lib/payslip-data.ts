@@ -45,7 +45,7 @@ export async function loadPayslipData(payslipId: string): Promise<PayslipData | 
   const emp = (slip.profiles ?? {}) as any;
   const pd = (pay?.data ?? {}) as EmployeePayroll;
   const base = Number(slip.breakdown?.baseGross ?? 0);
-  const weekly = Number(pd.weeklyHours ?? 0);
+  const weekly = Number(pd.weeklyHours) || 40;
   return {
     id: slip.id, period: slip.period, paymentDate: slip.payment_date, status: slip.status, currency: slip.currency ?? 'EUR',
     periodNo: Number(seq) || 1,
@@ -58,7 +58,7 @@ export async function loadPayslipData(payslipId: string): Promise<PayslipData | 
     employee: {
       name: emp.full_name ?? '—', jobTitle: emp.job_title ?? '', department: emp.department ?? '', employmentDate: emp.employment_start_date ?? null,
       employeeNo: pd.employeeNo ?? '', idCard: pd.idCard ?? '', siNo: pd.siNo ?? '', taxId: pd.taxId ?? '', address: pd.address ?? '',
-      weeklyHours: weekly || null, hourlyRate: weekly ? Math.round((base * 12 / 52 / weekly) * 100) / 100 : null,
+      weeklyHours: weekly, hourlyRate: base > 0 ? Math.round((base * 12 / 52 / weekly) * 100) / 100 : null,
       location: pd.location ?? '', region: pd.region ?? '', localLos: pd.localLos ?? '', employeeType: pd.employeeType ?? '',
     },
     b: slip.breakdown ?? {}, ytd, tx: (slip.breakdown?.tx ?? {}) as Record<string, number>, txYtd,

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Check } from 'lucide-react';
 import { saveEmployeeBenefits } from '@/app/actions/payroll';
 
-export const EMPLOYEE_BENEFITS: [string, string][] = [['health_insurance', 'Ιατρική ασφάλεια'], ['company_car', 'Εταιρικό αυτοκίνητο'], ['fuel_allowance', 'Επίδομα καυσίμων'], ['phone_allowance', 'Επίδομα τηλεφώνου'], ['bonus_eligible', 'Δικαιούται bonus'], ['commission_eligible', 'Δικαιούται προμήθεια']];
+export const EMPLOYEE_BENEFITS: [string, string][] = [['health_insurance', 'Ιατρική ασφάλεια'], ['company_car', 'Εταιρικό αυτοκίνητο'], ['fuel_allowance', 'Επίδομα καυσίμων'], ['phone_allowance', 'Επίδομα τηλεφώνου'], ['bonus_eligible', 'Δικαιούται bonus'], ['commission_eligible', 'Δικαιούται προμήθεια'], ['provident_fund', 'Ταμείο Προνοίας'], ['thirteenth_salary', '13ος μισθός']];
 
 /** Παροχές του υπαλλήλου (στο πλήρες προφίλ του). */
 export function EmployeeBenefits({ profileId, value, canEdit }: { profileId: string; value: Record<string, boolean>; canEdit: boolean }) {

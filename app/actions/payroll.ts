@@ -6,7 +6,7 @@ import { requireProfile, requirePermission } from '@/lib/auth';
 import { INTERNAL_ROLES } from '@/lib/permissions';
 import { isPayrollEmployee } from '@/lib/staff-shared';
 import { notifyUser } from '@/lib/notifications';
-import { computePayroll, resolveGross, SLIP_INPUT_KEYS, type EmployeePayroll, type PayrollExtras, type SlipInputs } from '@/lib/payroll';
+import { computePayroll, resolveGross, benefitsFrom, SLIP_INPUT_KEYS, STANDARD_WEEKLY_HOURS, workingDays, type EmployeePayroll, type PayrollExtras, type SlipInputs } from '@/lib/payroll';
 import { loadPayslipData } from '@/lib/payslip-data';
 import { renderPayslipPdf } from '@/lib/payslip-pdf';
 import { commissionsForMonth } from '@/lib/commissions';
@@ -23,6 +23,7 @@ function cleanPayroll(d: EmployeePayroll): EmployeePayroll {
     employeeNo: str(d.employeeNo, 40), idCard: str(d.idCard, 40), siNo: str(d.siNo, 40), taxId: str(d.taxId, 40), address: str(d.address, 300), iban: str(d.iban, 40),
     weeklyHours: num(d.weeklyHours, 80), providentEmployeePct: num(d.providentEmployeePct, 30), providentEmployerPct: num(d.providentEmployerPct, 30),
     medicalEmployee: num(d.medicalEmployee, 5000), medicalEmployer: num(d.medicalEmployer, 5000), allowances: num(d.allowances, 20000), hasThirteenth: !!d.hasThirteenth,
+    workDays: Number(d.workDays) === 6 ? 6 : 5, fuelAllowance: num(d.fuelAllowance, 20000), companyCar: !!d.companyCar, carBik: num(d.carBik, 20000), bonusEligible: !!d.bonusEligible,
     generalAccident: num(d.generalAccident, 5000), location: str(d.location, 80), region: str(d.region, 80), localLos: str(d.localLos, 80), employeeType: str(d.employeeType, 80), excluded: !!d.excluded,
   };
 }
@@ -44,7 +45,11 @@ export async function savePayrollDetails(profileId: string, p: { agreedSalary: n
     ...(p.employmentStart !== undefined ? { employment_start_date: p.employmentStart || null } : {}),
   }).eq('id', profileId);
   if (e1) return { ok: false, error: e1.message };
-  const { error } = await db.from('employee_payroll').upsert({ profile_id: profileId, data: cleanPayroll(p.data ?? {}), updated_at: new Date().toISOString() });
+  const clean = cleanPayroll(p.data ?? {});
+  const { error } = await db.from('employee_payroll').upsert({ profile_id: profileId, data: clean, updated_at: new Date().toISOString() });
+  // Η καρτέλα του υπαλλήλου ακολουθεί: πενθήμερο/εξαήμερο και παροχές (αυτοκίνητο, καύσιμα, τηλέφωνο, ιατρικό, bonus).
+  const { data: bp } = await db.from('profiles').select('benefits').eq('id', profileId).maybeSingle();
+  await db.from('profiles').update({ work_schedule: clean.workDays === 6 ? '6_day' : '5_day', benefits: { ...(bp?.benefits ?? {}), ...benefitsFrom(clean) } }).eq('id', profileId);
   if (error) return { ok: false, error: /does not exist|schema cache/i.test(error.message) ? 'Λείπει ενημέρωση της βάσης (0120).' : error.message };
   paths();
   return { ok: true };
@@ -82,16 +87,17 @@ function cleanInputs(i: SlipInputs | undefined): SlipInputs {
 function buildSlip(salary: number, basis: string | null, d: EmployeePayroll, inputs: SlipInputs, period: string, autoCommission = 0) {
   const extras: PayrollExtras = {
     providentEmployeePct: d.providentEmployeePct, providentEmployerPct: d.providentEmployerPct, medicalEmployee: d.medicalEmployee, medicalEmployer: d.medicalEmployer,
-    allowances: d.allowances, hasThirteenth: d.hasThirteenth, generalAccident: d.generalAccident,
+    allowances: d.allowances, hasThirteenth: d.hasThirteenth, generalAccident: d.generalAccident, fuelAllowance: d.fuelAllowance,
+    bikCar: d.companyCar ? d.carBik : undefined,
     ...inputs,
     // Προμήθειες του μήνα από τις πωλήσεις — εκτός αν γράψατε ποσό χειροκίνητα.
     commission: inputs.commission != null ? inputs.commission : autoCommission,
   };
   const gross = inputs.basicOverride ?? resolveGross(salary, basis === 'net' ? 'net' : 'gross', extras);
   const b = computePayroll(gross, extras) as any;
-  const [y, m] = period.split('-').map(Number);
-  const weekly = Number(d.weeklyHours ?? 0);
-  b.tx = { justHrs: 0, unjustHrs: 0, workHours: weekly ? Math.round(weekly * 52 / 12 * 100) / 100 : 0, jAbsDays: 0, unjusDays: 0, workDays: new Date(Date.UTC(y, m, 0)).getUTCDate(), ovtHrs: 0, anHolHrs: 0, ...(inputs.tx ?? {}) };
+  const weekly = Number(d.weeklyHours) || STANDARD_WEEKLY_HOURS;
+  const days = workingDays(period, d.workDays === 6 ? 6 : 5);
+  b.tx = { justHrs: 0, unjustHrs: 0, workHours: Math.round(days * (weekly / (d.workDays === 6 ? 6 : 5)) * 100) / 100, jAbsDays: 0, unjusDays: 0, workDays: days, ovtHrs: 0, anHolHrs: 0, ...(inputs.tx ?? {}) };
   b.inputs = inputs;
   b.commissionAuto = Math.round(autoCommission * 100) / 100;
   return b;
