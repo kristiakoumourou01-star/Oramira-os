@@ -42,11 +42,11 @@ export async function savePayrollDetails(profileId: string, p: { agreedSalary: n
 }
 
 /** Στοιχεία εταιρείας για τα εκκαθαριστικά (Αρ. Μητρώου Εργοδότη ΚΑ, ΑΦΤ). */
-export async function saveCompanyPayroll(p: { siRegNo: string; taxId: string }): Promise<R> {
+export async function saveCompanyPayroll(p: { siRegNo: string; taxId: string; addressEn?: string; fax?: string }): Promise<R> {
   await requirePermission('hr', 'edit');
   const svc = createSupabaseServiceRoleClient() as any;
   const { data } = await svc.from('org_settings').select('data').eq('id', 'org').maybeSingle();
-  const next = { ...(data?.data ?? {}), payroll: { siRegNo: str(p.siRegNo, 40), taxId: str(p.taxId, 40) } };
+  const next = { ...(data?.data ?? {}), payroll: { siRegNo: str(p.siRegNo, 40), taxId: str(p.taxId, 40), addressEn: str(p.addressEn, 300), fax: str(p.fax, 40) } };
   const { error } = await svc.from('org_settings').upsert({ id: 'org', data: next });
   if (error) return { ok: false, error: error.message };
   paths();

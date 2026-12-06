@@ -1,15 +1,16 @@
 import 'server-only';
 import { createSupabaseServiceRoleClient } from '@/lib/supabase/server';
 import { getOrgSettingsRaw } from '@/lib/org-settings';
+import { getBranding } from '@/lib/branding';
 import type { EmployeePayroll } from '@/lib/payroll';
 import type { PayslipData } from '@/lib/payslip-shared';
 
 /** Στοιχεία εταιρείας για τη μισθοδοσία (org_settings.data.payroll). */
-export async function loadCompanyPayroll(): Promise<{ siRegNo: string; taxId: string }> {
+export async function loadCompanyPayroll(): Promise<{ siRegNo: string; taxId: string; addressEn: string; fax: string }> {
   const svc = createSupabaseServiceRoleClient() as any;
   const { data } = await svc.from('org_settings').select('data').eq('id', 'org').maybeSingle();
   const p = (data?.data?.payroll ?? {}) as Record<string, unknown>;
-  return { siRegNo: String(p.siRegNo ?? ''), taxId: String(p.taxId ?? '') };
+  return { siRegNo: String(p.siRegNo ?? ''), taxId: String(p.taxId ?? ''), addressEn: String(p.addressEn ?? ''), fax: String(p.fax ?? '') };
 }
 
 /**
@@ -24,11 +25,12 @@ export async function loadPayslipData(payslipId: string): Promise<PayslipData | 
     .eq('id', payslipId).maybeSingle();
   if (!slip) return null;
   const year = String(slip.period).slice(0, 4);
-  const [{ data: pay }, { data: prior }, settings, company] = await Promise.all([
+  const [{ data: pay }, { data: prior }, settings, company, brand] = await Promise.all([
     svc.from('employee_payroll').select('data').eq('profile_id', slip.profile_id).maybeSingle(),
     svc.from('payslips').select('id, period, breakdown, status').eq('profile_id', slip.profile_id).like('period', `${year}-%`).lte('period', slip.period).in('status', ['approved', 'paid']),
     getOrgSettingsRaw(),
     loadCompanyPayroll(),
+    getBranding().catch(() => null),
   ]);
   const ytd: Record<string, number> = {};
   const txYtd: Record<string, number> = {};
@@ -47,8 +49,8 @@ export async function loadPayslipData(payslipId: string): Promise<PayslipData | 
     periodNo: Number(String(slip.period).slice(5, 7)) || null,
     company: {
       name: b.officialName || b.tradingName || 'Oramira Ltd',
-      address: [b.address1, b.address2, [b.postalCode, b.city].filter(Boolean).join(' ')].filter(Boolean),
-      fax: (b as any).fax ?? '',
+      address: company.addressEn.trim() ? company.addressEn.split('\n').map((x) => x.trim()).filter(Boolean) : [b.address1, b.address2, [b.postalCode, b.city].filter(Boolean).join(' ')].filter(Boolean),
+      fax: company.fax, color: (brand as any)?.colorPrimary ?? '#1F3A30',
       phone: b.landline || b.mobile || '', siRegNo: company.siRegNo, taxId: company.taxId || b.vatNo || '',
     },
     employee: {

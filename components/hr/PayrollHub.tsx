@@ -25,7 +25,7 @@ const monthName = (period: string) => { const [y, m] = period.split('-').map(Num
  * πρόχειρη → έγκριση → πληρωμή, εκκαθαριστικά για προβολή / PDF / CSV,
  * και τα στοιχεία μισθοδοσίας κάθε υπαλλήλου.
  */
-export function PayrollHub({ employees, slips, company, canEdit }: { employees: PayrollEmployee[]; slips: PayrollSlip[]; company: { siRegNo: string; taxId: string }; canEdit: boolean }) {
+export function PayrollHub({ employees, slips, company, canEdit }: { employees: PayrollEmployee[]; slips: PayrollSlip[]; company: { siRegNo: string; taxId: string; addressEn: string; fax: string }; canEdit: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -189,8 +189,10 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
             <p className="flex basis-full items-center gap-2 text-[13px] font-semibold text-charcoal"><Building2 size={15} className="text-forest" /> Εταιρεία στο εκκαθαριστικό</p>
             <label className="block"><span className={lbl}>Αρ. Μητρώου Εργοδότη (ΚΑ)</span><input className="input h-9" value={co.siRegNo} onChange={(e) => setCo({ ...co, siRegNo: e.target.value })} /></label>
             <label className="block"><span className={lbl}>ΑΦΤ εταιρείας</span><input className="input h-9" value={co.taxId} onChange={(e) => setCo({ ...co, taxId: e.target.value })} /></label>
+            <label className="block"><span className={lbl}>Fax</span><input className="input h-9" value={co.fax} onChange={(e) => setCo({ ...co, fax: e.target.value })} /></label>
+            <label className="block min-w-[220px] flex-1"><span className={lbl}>Διεύθυνση στα αγγλικά (μία γραμμή ανά σειρά)</span><textarea className="input min-h-[60px]" value={co.addressEn} onChange={(e) => setCo({ ...co, addressEn: e.target.value })} placeholder={'1st of April 28\n3117 Limassol'} /></label>
             <button type="submit" className="btn-secondary h-9 text-[13px]" disabled={pending}>Αποθήκευση</button>
-            <p className="basis-full text-[12px] text-charcoal-600">Επωνυμία, διεύθυνση και τηλέφωνο έρχονται από τις Ρυθμίσεις → Επιχείρηση.</p>
+            <p className="basis-full text-[12px] text-charcoal-600">Επωνυμία και τηλέφωνο έρχονται από τις Ρυθμίσεις → Επιχείρηση.</p>
           </form>
         )}
       </div>

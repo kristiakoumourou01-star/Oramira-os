@@ -1,7 +1,7 @@
 /** Δεδομένα εκκαθαριστικού (οθόνη + PDF). Client-safe. */
 export interface PayslipData {
   id: string; period: string; periodNo: number | null; paymentDate: string | null; status: string; currency: string;
-  company: { name: string; address: string[]; phone: string; fax: string; siRegNo: string; taxId: string };
+  company: { name: string; address: string[]; phone: string; fax: string; siRegNo: string; taxId: string; color: string };
   employee: {
     name: string; jobTitle: string; department: string; employmentDate: string | null;
     employeeNo: string; idCard: string; siNo: string; taxId: string; address: string;

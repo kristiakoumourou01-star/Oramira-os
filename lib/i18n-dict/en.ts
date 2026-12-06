@@ -5825,4 +5825,6 @@ export const EN: Record<string, string> = {
   "Αποθήκευση & επανυπολογισμός": "Save & recalculate",
   "Το εκκαθαριστικό του/της {} ενημερώθηκε.": "{}'s payslip was updated.",
   "Μόνο πρόχειρα αλλάζουν — κάντε πρώτα «Επαναφορά σε πρόχειρο».": "Only drafts can be changed — first use «Back to draft».",
+  "Διεύθυνση στα αγγλικά (μία γραμμή ανά σειρά)": "Address in English (one line per row)",
+  "Επωνυμία και τηλέφωνο έρχονται από τις Ρυθμίσεις → Επιχείρηση.": "Name and phone come from Settings → Business.",
 };
