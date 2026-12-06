@@ -85,10 +85,10 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
       {msg && <p className={`rounded-xl border px-4 py-2.5 text-sm ${msg.ok ? 'border-forest/20 bg-forest/[0.05] text-forest' : 'border-signal-danger/30 bg-rose-50 text-signal-danger'}`}>{msg.text}</p>}
 
       {canEdit && (
-        <div className="rounded-2xl border border-stone-line bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-5">
+        <div className="rounded-2xl border border-forest/25 bg-gradient-to-br from-white to-forest/[0.07] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-5">
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-0 flex-1 basis-full sm:basis-auto">
-              <p className="flex items-center gap-2 font-semibold text-charcoal"><CalendarPlus size={17} className="text-forest" /> Νέα μισθοδοσία μήνα</p>
+              <p className="flex items-center gap-2 font-semibold text-charcoal"><span className="flex h-8 w-8 items-center justify-center rounded-lg icon-tile"><CalendarPlus size={16} /></span> Νέα μισθοδοσία μήνα</p>
               <p className="text-[13px] text-charcoal-600">Δημιουργεί πρόχειρο εκκαθαριστικό για κάθε υπάλληλο με μισθό. Μετά ελέγχετε και εγκρίνετε — μόνο τότε το βλέπει ο υπάλληλος.</p>
             </div>
             <div><span className={lbl}>Μήνας</span><PopSelect width="min-w-[150px]" ariaLabel="Μήνας" value={period.slice(5, 7)} onChange={(v) => { const p = `${period.slice(0, 4)}-${v}`; setPeriod(p); setPayDate(lastDay(p)); }} options={Array.from({ length: 12 }, (_, i) => [String(i + 1).padStart(2, '0'), monthLabel(i + 1)] as [string, string])} /></div>
@@ -115,7 +115,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-stone-line bg-white px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-forest/15 bg-forest/[0.04] px-4 py-3">
         <span className="flex items-center gap-1.5 text-[13px] font-semibold text-charcoal"><Filter size={14} className="text-forest" /> Φίλτρα</span>
         <PopSelect width="w-[120px]" ariaLabel="Έτος" value={fYear} onChange={setFYear} options={[['', 'Όλα τα έτη'], ...yearOpts.map((y) => [String(y), String(y)] as [string, string])]} />
         <PopSelect width="min-w-[140px]" ariaLabel="Μήνας" value={fMonth} onChange={setFMonth} options={[['', 'Όλοι οι μήνες'], ...Array.from({ length: 12 }, (_, i) => [String(i + 1).padStart(2, '0'), monthLabel(i + 1)] as [string, string])]} />
@@ -135,15 +135,15 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
           const state = drafts === rows.length ? 'draft' : drafts ? 'partial' : approved ? 'approved' : 'paid';
           const isOpen = open === m;
           return (
-            <div key={m} className="overflow-hidden rounded-2xl border border-stone-line bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-              <button type="button" onClick={() => setOpen(isOpen ? null : m)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-left hover:bg-forest/[0.03] sm:px-5">
+            <div key={m} className={`overflow-hidden rounded-2xl border border-l-4 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] ${state === 'draft' || state === 'partial' ? 'border-stone-line border-l-signal-warning' : 'border-stone-line border-l-forest'}`}>
+              <button type="button" onClick={() => setOpen(isOpen ? null : m)} className={`flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-left hover:bg-forest/[0.05] sm:px-5 ${isOpen ? 'bg-forest/[0.05]' : ''}`}>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl icon-tile"><Wallet size={17} /></span>
                 <span className="min-w-[150px] flex-1"><span className="block font-semibold capitalize text-charcoal">{monthName(m)}</span><span className="text-[12px] text-charcoal-600"><span>{rows.length}</span> <span>εκκαθαριστικά</span></span></span>
                 <StatusPill tone={state === 'partial' ? 'amber' : toneFor(state)} dot>{state === 'partial' ? 'Μερικώς εγκεκριμένη' : PAYSLIP_STATUS[state]}</StatusPill>
-                <span className="grid grid-cols-3 gap-4 text-right text-[12px] text-charcoal-600">
-                  <span><span className="block">Μικτά</span><span className="font-semibold tabular-nums text-charcoal">{money(sum('grossPay'))}</span></span>
-                  <span><span className="block">Καθαρά</span><span className="font-semibold tabular-nums text-charcoal">{money(sum('netPayable'))}</span></span>
-                  <span><span className="block">Κόστος εργοδότη</span><span className="font-semibold tabular-nums text-charcoal">{money(sum('employerCost'))}</span></span>
+                <span className="grid grid-cols-3 gap-2 text-right text-[12px] text-charcoal-600">
+                  <span className="rounded-xl bg-stone-100/80 px-3 py-1.5"><span className="block">Μικτά</span><span className="font-semibold tabular-nums text-charcoal">{money(sum('grossPay'))}</span></span>
+                  <span className="rounded-xl bg-forest/10 px-3 py-1.5"><span className="block text-forest">Καθαρά</span><span className="font-bold tabular-nums text-forest">{money(sum('netPayable'))}</span></span>
+                  <span className="rounded-xl bg-stone-100/80 px-3 py-1.5"><span className="block">Κόστος εργοδότη</span><span className="font-semibold tabular-nums text-charcoal">{money(sum('employerCost'))}</span></span>
                 </span>
                 <ChevronDown size={16} className={`text-charcoal-600 transition ${isOpen ? 'rotate-180' : ''}`} />
               </button>
@@ -157,7 +157,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
                   </div>
                   <div className="overflow-x-auto border-t border-stone-line">
                     <table className="o-table">
-                      <thead><tr><th>Υπάλληλος</th><th className="text-right">Μικτά</th><th className="text-right">Κοιν. Ασφ.</th><th className="text-right">ΓεΣΥ</th><th className="text-right">Φόρος</th><th className="text-right">Ταμ. Προνοίας</th><th className="text-right">Άλλες</th><th className="text-right">Καθαρά</th><th className="text-right">Κόστος εργοδότη</th><th>Κατάσταση</th><th /></tr></thead>
+                      <thead className="bg-forest/[0.06]"><tr><th>Υπάλληλος</th><th className="text-right">Μικτά</th><th className="text-right">Κοιν. Ασφ.</th><th className="text-right">ΓεΣΥ</th><th className="text-right">Φόρος</th><th className="text-right">Ταμ. Προνοίας</th><th className="text-right">Άλλες</th><th className="text-right">Καθαρά</th><th className="text-right">Κόστος εργοδότη</th><th>Κατάσταση</th><th /></tr></thead>
                       <tbody>
                         {rows.map((r) => (
                           <tr key={r.id}>
@@ -168,7 +168,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
                             <td className="text-right tabular-nums">{money(r.b.paye)}</td>
                             <td className="text-right tabular-nums">{money(r.b.providentEmployee)}</td>
                             <td className="text-right tabular-nums">{money(Number(r.b.medicalEmployee ?? 0) + Number(r.b.otherDeductions ?? 0) + Number(r.b.advances ?? 0))}</td>
-                            <td className="text-right font-semibold tabular-nums">{money(r.b.netPayable)}</td>
+                            <td className="text-right font-bold tabular-nums text-forest">{money(r.b.netPayable)}</td>
                             <td className="text-right tabular-nums">{money(r.b.employerCost)}</td>
                             <td><StatusPill tone={toneFor(r.status)} dot>{PAYSLIP_STATUS[r.status] ?? r.status}</StatusPill></td>
                             <td className="text-right"><span className="inline-flex gap-0.5">
@@ -181,11 +181,11 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
                             </span></td>
                           </tr>
                         ))}
-                        <tr className="bg-stone-50 font-semibold">
+                        <tr className="bg-forest/[0.08] font-semibold">
                           <td>Σύνολο</td>
                           {['grossPay', 'socialInsuranceEmployee', 'gesyEmployee', 'paye', 'providentEmployee'].map((k) => <td key={k} className="text-right tabular-nums">{money(sum(k))}</td>)}
                           <td className="text-right tabular-nums">{money(sum('medicalEmployee') + sum('otherDeductions') + sum('advances'))}</td>
-                          <td className="text-right tabular-nums">{money(sum('netPayable'))}</td><td className="text-right tabular-nums">{money(sum('employerCost'))}</td><td /><td />
+                          <td className="text-right font-bold tabular-nums text-forest">{money(sum('netPayable'))}</td><td className="text-right tabular-nums">{money(sum('employerCost'))}</td><td /><td />
                         </tr>
                       </tbody>
                     </table>
@@ -198,7 +198,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-stone-line bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-        <div className="px-4 py-3 sm:px-5"><p className="font-semibold text-charcoal">Στοιχεία μισθοδοσίας υπαλλήλων</p><p className="text-[13px] text-charcoal-600">Μισθός, ταυτότητα, αρ. Κοινωνικών Ασφαλίσεων, ΑΦΤ, Ταμείο Προνοίας, ιατρικό σχέδιο, επιδόματα και 13ος — εμφανίζονται στο εκκαθαριστικό.</p></div>
+        <div className="border-b border-forest/10 bg-forest/[0.04] px-4 py-3 sm:px-5"><p className="font-semibold text-charcoal">Στοιχεία μισθοδοσίας υπαλλήλων</p><p className="text-[13px] text-charcoal-600">Μισθός, ταυτότητα, αρ. Κοινωνικών Ασφαλίσεων, ΑΦΤ, Ταμείο Προνοίας, ιατρικό σχέδιο, επιδόματα και 13ος — εμφανίζονται στο εκκαθαριστικό.</p></div>
         <div className="overflow-x-auto border-t border-stone-line">
           <table className="o-table">
             <thead><tr><th>Υπάλληλος</th><th className="text-right">Μισθός</th><th>Βάση</th><th>13ος</th><th>Λείπουν</th><th /></tr></thead>
@@ -375,13 +375,13 @@ export function EmployeePayrollView({ e, slips }: { e: PayrollEmployee; slips: P
   const sum = (k: string) => list.reduce((a, r) => a + Number(r.b[k] ?? 0), 0);
   const hist = [...e.history].sort((a, b) => a.from.localeCompare(b.from));
   const tag = DATE_TAG[currentLocale().lang];
-  const kpi = (l: string, v: string) => <div className="rounded-xl border border-stone-line px-3 py-2"><p className="text-[11px] uppercase tracking-wide text-charcoal-600">{l}</p><p className="text-[15px] font-semibold tabular-nums text-charcoal">{v}</p></div>;
+  const kpi = (l: string, v: string, hi?: boolean) => <div className={`rounded-xl border px-3 py-2 ${hi ? 'border-forest/30 bg-forest/10' : 'border-stone-line bg-stone-50'}`}><p className={`text-[11px] uppercase tracking-wide ${hi ? 'text-forest' : 'text-charcoal-600'}`}>{l}</p><p className={`text-[15px] font-semibold tabular-nums ${hi ? 'text-forest' : 'text-charcoal'}`}>{v}</p></div>;
   return (
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {kpi('Τρέχων μισθός', e.agreedSalary ? formatCurrency(e.agreedSalary) : '—')}
             {kpi(`Μικτά ${year}`, formatCurrency(sum('grossPay')))}
-            {kpi(`Καθαρά ${year}`, formatCurrency(sum('netPayable')))}
+            {kpi(`Καθαρά ${year}`, formatCurrency(sum('netPayable')), true)}
             {kpi(`Κόστος εργοδότη ${year}`, formatCurrency(sum('employerCost')))}
           </div>
 
@@ -389,7 +389,7 @@ export function EmployeePayrollView({ e, slips }: { e: PayrollEmployee; slips: P
             <p className="mb-2 flex items-center gap-1.5 font-semibold text-charcoal"><TrendingUp size={15} className="text-forest" /> Ιστορικό μισθού</p>
             {hist.length === 0 ? <p className="text-sm text-charcoal-600">Δεν έχει καταγραφεί μισθός.</p> : (
               <div className="overflow-x-auto rounded-xl border border-stone-line"><table className="o-table">
-                <thead><tr><th>Από</th><th className="text-right">Μισθός</th><th>Βάση</th><th className="text-right">Αλλαγή</th><th>Σημείωση</th></tr></thead>
+                <thead className="bg-forest/[0.06]"><tr><th>Από</th><th className="text-right">Μισθός</th><th>Βάση</th><th className="text-right">Αλλαγή</th><th>Σημείωση</th></tr></thead>
                 <tbody>{hist.map((h, i) => { const prev = hist[i - 1]; const pct = prev && prev.salary ? ((h.salary - prev.salary) / prev.salary) * 100 : null; return (
                   <tr key={h.id}><td className="tabular-nums">{new Date(h.from).toLocaleDateString(tag)}</td><td className="text-right font-semibold tabular-nums">{formatCurrency(h.salary)}</td><td>{h.basis === 'net' ? 'Καθαρός μισθός' : 'Μικτός μισθός'}</td>
                     <td className={`text-right tabular-nums ${pct == null ? '' : pct >= 0 ? 'text-forest' : 'text-signal-danger'}`}>{pct == null ? '—' : `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`}</td><td>{h.note ?? ''}</td></tr>
@@ -403,7 +403,7 @@ export function EmployeePayrollView({ e, slips }: { e: PayrollEmployee; slips: P
               {years.length > 0 && <PopSelect width="w-[100px]" ariaLabel="Έτος" value={year} onChange={setYear} options={years.map((y) => [y, y] as [string, string])} />}</div>
             {list.length === 0 ? <p className="text-sm text-charcoal-600">Δεν υπάρχουν εκκαθαριστικά για αυτό το έτος.</p> : (
               <div className="overflow-x-auto rounded-xl border border-stone-line"><table className="o-table">
-                <thead><tr><th>Μήνας</th><th>Πληρωμή</th><th className="text-right">Μικτά</th><th className="text-right">Αποκοπές</th><th className="text-right">Καθαρά</th><th className="text-right">Κόστος εργοδότη</th><th>Κατάσταση</th><th /></tr></thead>
+                <thead className="bg-forest/[0.06]"><tr><th>Μήνας</th><th>Πληρωμή</th><th className="text-right">Μικτά</th><th className="text-right">Αποκοπές</th><th className="text-right">Καθαρά</th><th className="text-right">Κόστος εργοδότη</th><th>Κατάσταση</th><th /></tr></thead>
                 <tbody>
                   {list.map((r) => (
                     <tr key={r.id}><td className="o-strong capitalize">{monthName(r.period)}</td><td className="tabular-nums">{r.paymentDate ? new Date(r.paymentDate).toLocaleDateString(tag) : '—'}</td>
@@ -411,7 +411,7 @@ export function EmployeePayrollView({ e, slips }: { e: PayrollEmployee; slips: P
                       <td><StatusPill tone={toneFor(r.status)} dot>{PAYSLIP_STATUS[r.status] ?? r.status}</StatusPill></td>
                       <td className="text-right"><span className="inline-flex gap-0.5"><a href={`/payslips/${r.id}`} target="_blank" rel="noopener noreferrer" title="Προβολή" aria-label="Προβολή" className="flex h-8 w-8 items-center justify-center rounded-full text-charcoal-600 hover:bg-forest/10 hover:text-forest"><FileText size={15} /></a><button type="button" onClick={() => onPdf(r.id)} title="PDF" aria-label="PDF" className="flex h-8 w-8 items-center justify-center rounded-full text-charcoal-600 hover:bg-forest/10 hover:text-forest"><Download size={15} /></button></span></td></tr>
                   ))}
-                  <tr className="bg-stone-50 font-semibold"><td>Σύνολο</td><td /><td className="text-right tabular-nums">{money(sum('grossPay'))}</td><td className="text-right tabular-nums">{money(sum('totalDeductions') + sum('advances'))}</td><td className="text-right tabular-nums">{money(sum('netPayable'))}</td><td className="text-right tabular-nums">{money(sum('employerCost'))}</td><td /><td /></tr>
+                  <tr className="bg-forest/[0.08] font-semibold"><td>Σύνολο</td><td /><td className="text-right tabular-nums">{money(sum('grossPay'))}</td><td className="text-right tabular-nums">{money(sum('totalDeductions') + sum('advances'))}</td><td className="text-right tabular-nums">{money(sum('netPayable'))}</td><td className="text-right tabular-nums">{money(sum('employerCost'))}</td><td /><td /></tr>
                 </tbody>
               </table></div>
             )}
