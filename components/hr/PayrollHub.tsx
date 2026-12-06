@@ -54,6 +54,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
   const passes = (x: PayrollSlip) => { const e = empById.get(x.profileId); return (!fYear || x.period.startsWith(fYear)) && (!fMonth || x.period.slice(5, 7) === fMonth) && (!fTitle || e?.jobTitle === fTitle) && (!fRole || e?.role === fRole) && (!fEmp || x.profileId === fEmp) && (!fStatus || x.status === fStatus); };
   const empPasses = (e: PayrollEmployee) => (!fTitle || e.jobTitle === fTitle) && (!fRole || e.role === fRole) && (!fEmp || e.id === fEmp);
   const [co, setCo] = useState(company);
+  const [coOpen, setCoOpen] = useState(false);
 
   const months = useMemo(() => {
     const m = new Map<string, PayrollSlip[]>();
@@ -216,9 +217,15 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
             ); })}</tbody>
           </table>
         </div>
-        {canEdit && (
-          <form className="flex flex-wrap items-end gap-3 border-t border-stone-line px-4 py-3 sm:px-5" onSubmit={(ev) => { ev.preventDefault(); run(() => saveCompanyPayroll(co), () => 'Τα στοιχεία της εταιρείας αποθηκεύτηκαν.'); }}>
-            <p className="flex basis-full items-center gap-2 text-[13px] font-semibold text-charcoal"><Building2 size={15} className="text-forest" /> Εταιρεία στο εκκαθαριστικό</p>
+        <div className="border-t border-stone-line">
+          <button type="button" onClick={() => setCoOpen((x) => !x)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left text-[13px] hover:bg-forest/[0.03] sm:px-5">
+            <span className="flex items-center gap-2 font-semibold text-charcoal"><Building2 size={15} className="text-forest" /> Εταιρεία στο εκκαθαριστικό</span>
+            <span className="text-charcoal-600"><span>S.I. Reg. No:</span> <span data-no-tr>{co.siRegNo || '—'}</span></span>
+            {co.taxId && <span className="text-charcoal-600"><span>Tax Id:</span> <span data-no-tr>{co.taxId}</span></span>}
+            <span className="ml-auto inline-flex items-center gap-1 font-medium text-forest">{canEdit ? <><Pencil size={13} /> <span>Αλλαγή</span></> : null}<ChevronDown size={14} className={coOpen ? 'rotate-180' : ''} /></span>
+          </button>
+          {coOpen && canEdit && (
+          <form className="flex flex-wrap items-end gap-3 border-t border-stone-line px-4 py-3 sm:px-5" onSubmit={(ev) => { ev.preventDefault(); run(() => saveCompanyPayroll(co), () => 'Τα στοιχεία της εταιρείας αποθηκεύτηκαν.'); setCoOpen(false); }}>
             <label className="block"><span className={lbl}>Αρ. Μητρώου Εργοδότη (ΚΑ)</span><input className="input h-9" value={co.siRegNo} onChange={(e) => setCo({ ...co, siRegNo: e.target.value })} /></label>
             <label className="block"><span className={lbl}>ΑΦΤ εταιρείας</span><input className="input h-9" value={co.taxId} onChange={(e) => setCo({ ...co, taxId: e.target.value })} /></label>
             <label className="block"><span className={lbl}>Fax</span><input className="input h-9" value={co.fax} onChange={(e) => setCo({ ...co, fax: e.target.value })} /></label>
@@ -226,7 +233,8 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
             <button type="submit" className="btn-secondary h-9 text-[13px]" disabled={pending}>Αποθήκευση</button>
             <p className="basis-full text-[12px] text-charcoal-600">Επωνυμία και τηλέφωνο έρχονται από τις Ρυθμίσεις → Επιχείρηση.</p>
           </form>
-        )}
+          )}
+        </div>
       </div>
 
       {edit && <DetailsDialog e={edit} onClose={() => setEdit(null)} onDone={(t) => { setEdit(null); setMsg({ ok: true, text: t }); router.refresh(); }} />}
