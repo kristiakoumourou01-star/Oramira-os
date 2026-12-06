@@ -5705,4 +5705,5 @@ export const EN: Record<string, string> = {
   "Έργο · Μονάδα": "Project · Unit",
   "Εκκρεμούν στο έργο:": "Pending in project:",
   "Χωρίς πελάτη": "No customer",
+  "Η νέα επαφή προστέθηκε στη λίστα.": "The new contact was added to the list.",
 };

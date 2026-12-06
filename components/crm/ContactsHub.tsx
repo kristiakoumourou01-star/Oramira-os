@@ -253,7 +253,7 @@ export function ContactsHub({ rows: allRows, staff, groupDefs = [], initialRole 
       {groupDlg && <GroupDialog group={groupDlg === 'new' ? null : groupDlg} rows={rows} preselect={groupDlg === 'new' ? [...sel] : undefined}
         onClose={() => setGroupDlg(null)} onSaved={(t) => { setGroupDlg(null); setSel(new Set()); setMsg({ ok: true, text: t }); router.refresh(); }} />}
       {editRow && <EditContactDialog row={editRow} staff={staff} onClose={() => setEditRow(null)} onSaved={(t) => { setEditRow(null); setMsg({ ok: true, text: t }); router.refresh(); }} />}
-      {adding && <NewContactDialog staff={staff} defaultRole={f.role || (view === 'leads' ? 'lead' : 'buyer')} onClose={() => setAdding(false)} onCreated={(id) => { setAdding(false); router.push(`/crm/${id}`); }} />}
+      {adding && <NewContactDialog staff={staff} defaultRole={f.role || (view === 'leads' ? 'lead' : 'buyer')} onClose={() => setAdding(false)} onCreated={() => { setAdding(false); setMsg({ ok: true, text: 'Η νέα επαφή προστέθηκε στη λίστα.' }); router.refresh(); }} />}
       {pending && <span className="sr-only">Αποθήκευση…</span>}
     </div>
   );
