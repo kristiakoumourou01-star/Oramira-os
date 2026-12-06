@@ -346,15 +346,9 @@ function SlipDialog({ s, onClose, onDone }: { s: PayrollSlip; onClose: () => voi
   );
 }
 
-/** Πλήρες προφίλ μισθοδοσίας υπαλλήλου: μισθός, αυξήσεις, όλα τα εκκαθαριστικά και σύνολα ανά έτος. */
-function ProfileDialog({ e, slips, onClose, onEdit, onPdf }: { e: PayrollEmployee; slips: PayrollSlip[]; onClose: () => void; onEdit?: () => void; onPdf: (id: string) => void }) {
-  const years = Array.from(new Set(slips.map((x) => x.period.slice(0, 4)))).sort().reverse();
-  const [year, setYear] = useState(years[0] ?? String(new Date().getFullYear()));
-  const list = slips.filter((x) => x.period.startsWith(year)).sort((a, b) => b.period.localeCompare(a.period));
-  const sum = (k: string) => list.reduce((a, r) => a + Number(r.b[k] ?? 0), 0);
-  const hist = [...e.history].sort((a, b) => a.from.localeCompare(b.from));
+/** Πλήρες προφίλ μισθοδοσίας υπαλλήλου (παράθυρο από τη Μισθοδοσία). */
+function ProfileDialog({ e, slips, onClose, onEdit }: { e: PayrollEmployee; slips: PayrollSlip[]; onClose: () => void; onEdit?: () => void; onPdf?: (id: string) => void }) {
   const tag = DATE_TAG[currentLocale().lang];
-  const kpi = (l: string, v: string) => <div className="rounded-xl border border-stone-line px-3 py-2"><p className="text-[11px] uppercase tracking-wide text-charcoal-600">{l}</p><p className="text-[15px] font-semibold tabular-nums text-charcoal">{v}</p></div>;
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-charcoal/30 sm:items-center sm:p-4" onClick={onClose}>
       <div className="flex max-h-[94vh] w-full max-w-4xl flex-col rounded-t-2xl bg-white shadow-overlay sm:rounded-2xl" onClick={(ev) => ev.stopPropagation()}>
@@ -363,9 +357,27 @@ function ProfileDialog({ e, slips, onClose, onEdit, onPdf }: { e: PayrollEmploye
             <span className="flex h-11 w-11 items-center justify-center rounded-full icon-tile text-[14px] font-semibold" data-no-tr>{e.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</span>
             <div><h3 className="text-xl" data-no-tr>{e.name}</h3><p className="text-[13px] text-charcoal-600"><span data-no-tr>{e.jobTitle ?? ''}</span>{e.jobTitle ? ' · ' : ''}<span>{e.role}</span>{e.employmentStart && <> · <span>Από</span> <span>{new Date(e.employmentStart).toLocaleDateString(tag)}</span></>}</p></div>
           </div>
-          <span className="flex items-center gap-2">{onEdit && <button type="button" onClick={onEdit} className="btn-secondary h-9 text-[13px]"><Pencil size={14} /> Στοιχεία</button>}<button type="button" onClick={onClose} aria-label="Κλείσιμο"><X size={18} /></button></span>
+          <span className="flex items-center gap-2"><a href={`/hr/employees/${e.id}`} className="btn-secondary h-9 text-[13px]">Πλήρες προφίλ</a>{onEdit && <button type="button" onClick={onEdit} className="btn-secondary h-9 text-[13px]"><Pencil size={14} /> Στοιχεία</button>}<button type="button" onClick={onClose} aria-label="Κλείσιμο"><X size={18} /></button></span>
         </div>
-        <div className="space-y-5 overflow-y-auto px-6 py-5">
+        <div className="overflow-y-auto px-6 py-5"><EmployeePayrollView e={e} slips={slips} /></div>
+      </div>
+    </div>
+  );
+}
+
+/** Μισθός, αυξήσεις, εκκαθαριστικά και σύνολα ανά έτος ενός υπαλλήλου. */
+export function EmployeePayrollView({ e, slips }: { e: PayrollEmployee; slips: PayrollSlip[] }) {
+  const [, start] = useTransition();
+  const onPdf = (id: string) => start(async () => { const u = await payslipPdfUrl(id); if (u) window.location.href = u; });
+  const years = Array.from(new Set(slips.map((x) => x.period.slice(0, 4)))).sort().reverse();
+  const [year, setYear] = useState(years[0] ?? String(new Date().getFullYear()));
+  const list = slips.filter((x) => x.period.startsWith(year)).sort((a, b) => b.period.localeCompare(a.period));
+  const sum = (k: string) => list.reduce((a, r) => a + Number(r.b[k] ?? 0), 0);
+  const hist = [...e.history].sort((a, b) => a.from.localeCompare(b.from));
+  const tag = DATE_TAG[currentLocale().lang];
+  const kpi = (l: string, v: string) => <div className="rounded-xl border border-stone-line px-3 py-2"><p className="text-[11px] uppercase tracking-wide text-charcoal-600">{l}</p><p className="text-[15px] font-semibold tabular-nums text-charcoal">{v}</p></div>;
+  return (
+        <div className="space-y-5">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {kpi('Τρέχων μισθός', e.agreedSalary ? formatCurrency(e.agreedSalary) : '—')}
             {kpi(`Μικτά ${year}`, formatCurrency(sum('grossPay')))}
@@ -405,7 +417,5 @@ function ProfileDialog({ e, slips, onClose, onEdit, onPdf }: { e: PayrollEmploye
             )}
           </div>
         </div>
-      </div>
-    </div>
   );
 }
