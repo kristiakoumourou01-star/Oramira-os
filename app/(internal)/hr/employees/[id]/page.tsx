@@ -44,8 +44,9 @@ export default async function EmployeeProfilePage({ params, searchParams }: { pa
     const [kind, exp] = String(d.description ?? '').split('|');
     return { id: d.id, profileId: d.entity_id, employee: name, title: d.title ?? 'Έγγραφο', kind: kind || 'other', expires: exp?.startsWith('λήξη:') ? exp.slice(5) : null, notes: d.notes, bucket: d.bucket, path: d.storage_path, createdAt: d.created_at, uploader: d.uploader?.full_name ?? null };
   });
+  const LABELS = ['Ρόλος', 'Απασχόληση'];
   const info = (rows: [string, string | null | undefined][]) => (
-    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">{rows.map(([k, v]) => <div key={k}><dt className="text-[12px] font-semibold uppercase tracking-wide text-charcoal-600">{k}</dt><dd className="mt-0.5 text-sm text-charcoal" data-no-tr>{v || '—'}</dd></div>)}</dl>
+    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">{rows.map(([k, v]) => <div key={k}><dt className="text-[12px] font-semibold uppercase tracking-wide text-charcoal-600">{k}</dt><dd className="mt-0.5 text-sm text-charcoal" data-no-tr={LABELS.includes(k) ? undefined : ''}>{v || '—'}</dd></div>)}</dl>
   );
   const pending = ((leave ?? []) as any[]).filter((r) => r.status === 'pending').length;
 
@@ -64,7 +65,7 @@ export default async function EmployeeProfilePage({ params, searchParams }: { pa
     { id: 'leave', label: 'Άδειες', icon: 'Plane', value: pending, sub: pending ? `${pending} περιμένουν έγκριση` : 'Αιτήματα και υπόλοιπα', content: (
       <LeaveManager me={me.id} canEdit={canEdit} employees={[{ id: p.id, full_name: name }]} balances={((balances ?? []) as any[]).map((b) => ({ ...b, total_days: Number(b.total_days ?? 0), used_days: Number(b.used_days ?? 0) }))} requests={((leave ?? []) as any[]).map((r) => ({ ...r, employee: name }))} />
     ) },
-    { id: 'benefits', label: 'Παροχές', icon: 'Gift', value: Object.values(p.benefits ?? {}).filter(Boolean).length, sub: 'Παροχές και εκπτώσεις συνεργατών', content: (
+    { id: 'benefits', label: 'Benefits', icon: 'Gift', value: Object.values(p.benefits ?? {}).filter(Boolean).length, sub: 'Παροχές και εκπτώσεις συνεργατών', content: (
       <div className="space-y-4">
         <div className="panel p-6"><p className="mb-3 font-semibold text-charcoal">Παροχές υπαλλήλου</p><EmployeeBenefits profileId={p.id} value={p.benefits ?? {}} canEdit={canEdit} /></div>
         <div className="panel p-6"><p className="mb-1 font-semibold text-charcoal">Εκπτώσεις συνεργατών</p><p className="mb-3 text-[13px] text-charcoal-600">Όσες παροχές του Marketing → Benefits είναι «για Υπαλλήλους» — ο υπάλληλος τις βλέπει στον λογαριασμό του.</p><BenefitsWallet rows={perks} /></div>
