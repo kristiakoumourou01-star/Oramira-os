@@ -5,48 +5,37 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { PrintButton } from '@/components/hr/PrintButton';
 import { DownloadPayslipButton } from '@/components/hr/DownloadPayslipButton';
-import { PayslipDocument, type PayslipEmployee } from '@/components/hr/PayslipDocument';
+import { PayslipDocument } from '@/components/hr/PayslipDocument';
+import { loadPayslipData } from '@/lib/payslip-data';
+
+export const dynamic = 'force-dynamic';
 
 /**
- * Standalone payslip view (outside the app chrome so print → PDF is clean).
- * RLS returns the row only to its owner or HR.
+ * Εκκαθαριστικό σε δική του σελίδα (χωρίς μενού, για καθαρή εκτύπωση / PDF).
+ * Το RLS επιστρέφει τη γραμμή μόνο στον ίδιο τον υπάλληλο (όταν έχει εγκριθεί) ή στο HR.
  */
 export default async function PayslipPage({ params }: { params: { id: string } }) {
-  await requireProfile();
+  const me = await requireProfile();
   const supabase = await createSupabaseServerClient();
-  const { data: slip } = await supabase
-    .from('payslips')
-    .select(
-      `id, period, payment_date, status, currency, breakdown,
-       profiles(full_name, job_title, department, employment_start_date, agreed_salary, salary_basis, commission_pct, work_schedule)`
-    )
-    .eq('id', params.id)
-    .maybeSingle();
-  if (!slip) notFound(); // RLS returns null if not yours / not HR
-
-  const emp = (slip as any).profiles as PayslipEmployee;
+  const { data: slip } = await supabase.from('payslips').select('id, profile_id').eq('id', params.id).maybeSingle();
+  if (!slip) notFound();
+  const d = await loadPayslipData(slip.id);
+  if (!d) notFound();
+  const back = slip.profile_id === me.id ? '/account?tab=payslips' : '/hr?tab=salary';
 
   return (
-    <div className="min-h-screen bg-stone p-8">
-      <div className="mx-auto mb-4 flex max-w-4xl items-center justify-between print:hidden">
-        <Link href="/dashboard" className="inline-flex items-center gap-1 text-sm text-charcoal-600/70 hover:text-forest">
-          <ArrowLeft size={14} strokeWidth={1.75} /> Back
+    <div className="min-h-screen bg-stone p-3 sm:p-8">
+      <div className="mx-auto mb-4 flex max-w-5xl items-center justify-between print:hidden">
+        <Link href={back} className="inline-flex items-center gap-1 text-sm text-charcoal-600/70 hover:text-forest">
+          <ArrowLeft size={14} strokeWidth={1.75} /> Πίσω
         </Link>
         <div className="flex items-center gap-2">
-          {slip.status === 'approved' && <DownloadPayslipButton payslipId={slip.id} />}
+          <DownloadPayslipButton payslipId={slip.id} />
           <PrintButton />
         </div>
       </div>
-
-      <div className="mx-auto max-w-4xl rounded-md border border-stone-line shadow-soft print:border-0 print:shadow-none">
-        <PayslipDocument
-          employee={emp}
-          period={slip.period}
-          paymentDate={slip.payment_date}
-          status={slip.status}
-          currency={slip.currency}
-          b={slip.breakdown ?? {}}
-        />
+      <div className="mx-auto max-w-5xl overflow-x-auto rounded-md border border-stone-line bg-white shadow-soft print:border-0 print:shadow-none">
+        <div className="min-w-[760px]"><PayslipDocument d={d} /></div>
       </div>
     </div>
   );

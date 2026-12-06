@@ -1,0 +1,56 @@
+import 'server-only';
+import { createSupabaseServiceRoleClient } from '@/lib/supabase/server';
+import { getOrgSettingsRaw } from '@/lib/org-settings';
+import type { EmployeePayroll } from '@/lib/payroll';
+import type { PayslipData } from '@/lib/payslip-shared';
+
+/** Στοιχεία εταιρείας για τη μισθοδοσία (org_settings.data.payroll). */
+export async function loadCompanyPayroll(): Promise<{ siRegNo: string; taxId: string }> {
+  const svc = createSupabaseServiceRoleClient() as any;
+  const { data } = await svc.from('org_settings').select('data').eq('id', 'org').maybeSingle();
+  const p = (data?.data?.payroll ?? {}) as Record<string, unknown>;
+  return { siRegNo: String(p.siRegNo ?? ''), taxId: String(p.taxId ?? '') };
+}
+
+/**
+ * Όλα όσα χρειάζεται ένα εκκαθαριστικό: εταιρεία, υπάλληλος, ποσά μήνα και
+ * «από αρχή έτους» (εγκεκριμένα εκκαθαριστικά του ίδιου έτους μέχρι αυτόν τον μήνα).
+ * Ο έλεγχος πρόσβασης γίνεται ΠΡΙΝ (RLS στο payslips από τον καλούντα).
+ */
+export async function loadPayslipData(payslipId: string): Promise<PayslipData | null> {
+  const svc = createSupabaseServiceRoleClient() as any;
+  const { data: slip } = await svc.from('payslips')
+    .select('id, profile_id, period, payment_date, status, currency, breakdown, profiles!payslips_profile_id_fkey(full_name, job_title, department, employment_start_date, agreed_salary, salary_basis)')
+    .eq('id', payslipId).maybeSingle();
+  if (!slip) return null;
+  const year = String(slip.period).slice(0, 4);
+  const [{ data: pay }, { data: prior }, settings, company] = await Promise.all([
+    svc.from('employee_payroll').select('data').eq('profile_id', slip.profile_id).maybeSingle(),
+    svc.from('payslips').select('id, period, breakdown, status').eq('profile_id', slip.profile_id).like('period', `${year}-%`).lte('period', slip.period).in('status', ['approved', 'paid']),
+    getOrgSettingsRaw(),
+    loadCompanyPayroll(),
+  ]);
+  const ytd: Record<string, number> = {};
+  const rows = ((prior ?? []) as any[]).filter((r) => r.id !== slip.id).concat([{ breakdown: slip.breakdown }]);
+  for (const r of rows) for (const [k, v] of Object.entries(r.breakdown ?? {})) if (typeof v === 'number') ytd[k] = Math.round(((ytd[k] ?? 0) + v) * 100) / 100;
+  const b = settings.business;
+  const emp = (slip.profiles ?? {}) as any;
+  const pd = (pay?.data ?? {}) as EmployeePayroll;
+  const base = Number(slip.breakdown?.baseGross ?? 0);
+  const weekly = Number(pd.weeklyHours ?? 0);
+  return {
+    id: slip.id, period: slip.period, paymentDate: slip.payment_date, status: slip.status, currency: slip.currency ?? 'EUR',
+    periodNo: Number(String(slip.period).slice(5, 7)) || null,
+    company: {
+      name: b.officialName || b.tradingName || 'Oramira Ltd',
+      address: [b.address1, b.address2, [b.postalCode, b.city].filter(Boolean).join(' ')].filter(Boolean),
+      phone: b.landline || b.mobile || '', siRegNo: company.siRegNo, taxId: company.taxId || b.vatNo || '',
+    },
+    employee: {
+      name: emp.full_name ?? '—', jobTitle: emp.job_title ?? '', department: emp.department ?? '', employmentDate: emp.employment_start_date ?? null,
+      employeeNo: pd.employeeNo ?? '', idCard: pd.idCard ?? '', siNo: pd.siNo ?? '', taxId: pd.taxId ?? '', address: pd.address ?? '',
+      weeklyHours: weekly || null, hourlyRate: weekly ? Math.round((base * 12 / 52 / weekly) * 100) / 100 : null,
+    },
+    b: slip.breakdown ?? {}, ytd,
+  };
+}

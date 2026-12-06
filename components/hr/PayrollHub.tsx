@@ -1,0 +1,243 @@
+'use client';
+
+import { Fragment, useMemo, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { CalendarPlus, Check, ChevronDown, Download, FileText, Pencil, RotateCcw, Trash2, Wallet, X, Building2, AlertTriangle, BadgeCheck } from 'lucide-react';
+import { StatusPill } from '@/components/ui/StatusPill';
+import { toneFor } from '@/lib/status-tone-shared';
+import { generatePayrollRun, approvePayslips, markPayrollPaid, deleteDraftPayslip, reopenPayslip, savePayrollDetails, saveCompanyPayroll, payslipPdfUrl, type RunExtra } from '@/app/actions/payroll';
+import type { EmployeePayroll } from '@/lib/payroll';
+import { PAYSLIP_STATUS } from '@/lib/payslip-shared';
+import { DATE_TAG, currentLocale } from '@/lib/locale-shared';
+import { formatCurrency } from '@/lib/format';
+
+export interface PayrollEmployee { id: string; name: string; jobTitle: string | null; agreedSalary: number | null; salaryBasis: string | null; employmentStart: string | null; payroll: EmployeePayroll }
+export interface PayrollSlip { id: string; profileId: string; employee: string; period: string; status: string; paymentDate: string | null; b: Record<string, number> }
+
+const lbl = 'mb-1 block text-[12px] font-semibold uppercase tracking-wide text-charcoal-600';
+const money = (n: number | undefined) => formatCurrency(Number(n ?? 0));
+const thisMonth = () => new Date().toISOString().slice(0, 7);
+const lastDay = (period: string) => { const [y, m] = period.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
+const monthName = (period: string) => { const [y, m] = period.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString(DATE_TAG[currentLocale().lang], { month: 'long', year: 'numeric' }); };
+
+/**
+ * Μισθοδοσία: μηνιαίες μισθοδοσίες για όλη την ομάδα (κυπριακές αποκοπές),
+ * πρόχειρη → έγκριση → πληρωμή, εκκαθαριστικά για προβολή / PDF / CSV,
+ * και τα στοιχεία μισθοδοσίας κάθε υπαλλήλου.
+ */
+export function PayrollHub({ employees, slips, company, canEdit }: { employees: PayrollEmployee[]; slips: PayrollSlip[]; company: { siRegNo: string; taxId: string }; canEdit: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [period, setPeriod] = useState(thisMonth());
+  const [payDate, setPayDate] = useState(lastDay(thisMonth()));
+  const [showExtras, setShowExtras] = useState(false);
+  const [extras, setExtras] = useState<Record<string, RunExtra>>({});
+  const [open, setOpen] = useState<string | null>(slips[0]?.period ?? null);
+  const [edit, setEdit] = useState<PayrollEmployee | null>(null);
+  const [co, setCo] = useState(company);
+
+  const months = useMemo(() => {
+    const m = new Map<string, PayrollSlip[]>();
+    for (const s of slips) m.set(s.period, [...(m.get(s.period) ?? []), s]);
+    return Array.from(m.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  }, [slips]);
+  const missing = (e: PayrollEmployee) => [!(Number(e.agreedSalary) > 0) && 'μισθός', !e.payroll.siNo && 'αρ. ΚΑ', !e.payroll.idCard && 'ταυτότητα', !e.payroll.taxId && 'ΑΦΤ'].filter(Boolean) as string[];
+  const run = (fn: () => Promise<{ ok: boolean; error?: string } & Record<string, any>>, ok: (r: any) => string) => start(async () => { const r = await fn(); setMsg(r.ok ? { ok: true, text: ok(r) } : { ok: false, text: r.error ?? 'Σφάλμα' }); router.refresh(); });
+  const generate = () => run(() => generatePayrollRun({ period, paymentDate: payDate || null, extras }), (r) => {
+    setOpen(period);
+    const parts = [`Δημιουργήθηκαν ${r.created} πρόχειρα εκκαθαριστικά για ${monthName(period)}.`];
+    if (r.skipped) parts.push(`${r.skipped} ήταν ήδη εγκεκριμένα.`);
+    if (r.noSalary?.length) parts.push(`Χωρίς μισθό: ${r.noSalary.join(', ')}.`);
+    return parts.join(' ');
+  });
+  const pdf = (id: string) => start(async () => { const u = await payslipPdfUrl(id); if (u) window.location.href = u; else setMsg({ ok: false, text: 'Το PDF δεν είναι διαθέσιμο.' }); });
+  const csv = (period: string, rows: PayrollSlip[]) => {
+    const head = ['Employee', 'Period', 'Basic', 'Gross', 'Social Ins (EE)', 'GESY (EE)', 'Income Tax', 'Prov. Fund (EE)', 'Med. Scheme (EE)', 'Other Ded.', 'Advances', 'Net', 'Social Ins (ER)', 'GESY (ER)', 'Prov. Fund (ER)', 'Soc. Cohesion', 'Redundancy', 'Ind. Training', 'Med. Scheme (ER)', '13th Prov.', 'Employer cost', 'Status'];
+    const keys = ['baseGross', 'grossPay', 'socialInsuranceEmployee', 'gesyEmployee', 'paye', 'providentEmployee', 'medicalEmployee', 'otherDeductions', 'advances', 'netPayable', 'socialInsuranceEmployer', 'gesyEmployer', 'providentEmployer', 'socialCohesion', 'redundancy', 'training', 'medicalEmployer', 'thirteenthProvision', 'employerCost'];
+    const q = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const lines = [head.map(q).join(','), ...rows.map((r) => [q(r.employee), r.period, ...keys.map((k) => Number(r.b[k] ?? 0).toFixed(2)), r.status].join(','))];
+    const blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `payroll-${period}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  };
+
+  return (
+    <div className="space-y-5">
+      {msg && <p className={`rounded-xl border px-4 py-2.5 text-sm ${msg.ok ? 'border-forest/20 bg-forest/[0.05] text-forest' : 'border-signal-danger/30 bg-rose-50 text-signal-danger'}`}>{msg.text}</p>}
+
+      {canEdit && (
+        <div className="rounded-2xl border border-stone-line bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-5">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+              <p className="flex items-center gap-2 font-semibold text-charcoal"><CalendarPlus size={17} className="text-forest" /> Νέα μισθοδοσία μήνα</p>
+              <p className="text-[13px] text-charcoal-600">Δημιουργεί πρόχειρο εκκαθαριστικό για κάθε υπάλληλο με μισθό. Μετά ελέγχετε και εγκρίνετε — μόνο τότε το βλέπει ο υπάλληλος.</p>
+            </div>
+            <label className="block"><span className={lbl}>Μήνας</span><input type="month" className="input h-10" value={period} onChange={(e) => { setPeriod(e.target.value); if (e.target.value) setPayDate(lastDay(e.target.value)); }} /></label>
+            <label className="block"><span className={lbl}>Ημ. πληρωμής</span><input type="date" className="input h-10" value={payDate} onChange={(e) => setPayDate(e.target.value)} /></label>
+            <button type="button" className="btn-secondary h-10" onClick={() => setShowExtras((x) => !x)}>Έκτακτα ποσά <ChevronDown size={14} className={showExtras ? 'rotate-180' : ''} /></button>
+            <button type="button" className="btn-primary h-10" disabled={pending || !period} onClick={generate}><Wallet size={15} /> {pending ? 'Υπολογισμός…' : 'Δημιουργία μισθοδοσίας'}</button>
+          </div>
+          {showExtras && (
+            <div className="mt-4 overflow-x-auto rounded-xl border border-stone-line">
+              <table className="o-table">
+                <thead><tr><th>Υπάλληλος</th><th>Bonus (€)</th><th>Προμήθεια (€)</th><th>13ος μισθός (€)</th><th>Προκαταβολή (€)</th><th>Άλλες αποκοπές (€)</th></tr></thead>
+                <tbody>{employees.map((e) => (
+                  <tr key={e.id}><td className="o-strong" data-no-tr>{e.name}</td>
+                    {(['bonus', 'commission', 'thirteenthSalary', 'advances', 'otherDeductions'] as const).map((k) => (
+                      <td key={k}><input className="input h-8 w-[110px] py-1 text-[13px]" inputMode="decimal" value={extras[e.id]?.[k] ?? ''} placeholder="0"
+                        onChange={(ev) => { const v = Number(ev.target.value.replace(',', '.')); setExtras((x) => ({ ...x, [e.id]: { ...x[e.id], [k]: Number.isFinite(v) ? v : 0 } })); }} /></td>
+                    ))}
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {months.length === 0 && <p className="rounded-2xl border border-stone-line bg-white p-6 text-sm text-charcoal-600">Δεν υπάρχει ακόμη μισθοδοσία. Διαλέξτε μήνα και πατήστε «Δημιουργία μισθοδοσίας».</p>}
+        {months.map(([m, rows]) => {
+          const sum = (k: string) => rows.reduce((a, r) => a + Number(r.b[k] ?? 0), 0);
+          const drafts = rows.filter((r) => r.status === 'draft').length;
+          const approved = rows.filter((r) => r.status === 'approved').length;
+          const state = drafts === rows.length ? 'draft' : drafts ? 'partial' : approved ? 'approved' : 'paid';
+          const isOpen = open === m;
+          return (
+            <div key={m} className="overflow-hidden rounded-2xl border border-stone-line bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+              <button type="button" onClick={() => setOpen(isOpen ? null : m)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-left hover:bg-forest/[0.03] sm:px-5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl icon-tile"><Wallet size={17} /></span>
+                <span className="min-w-[150px] flex-1"><span className="block font-semibold capitalize text-charcoal">{monthName(m)}</span><span className="text-[12px] text-charcoal-600"><span>{rows.length}</span> <span>εκκαθαριστικά</span></span></span>
+                <StatusPill tone={state === 'partial' ? 'amber' : toneFor(state)} dot>{state === 'partial' ? 'Μερικώς εγκεκριμένη' : PAYSLIP_STATUS[state]}</StatusPill>
+                <span className="grid grid-cols-3 gap-4 text-right text-[12px] text-charcoal-600">
+                  <span><span className="block">Μικτά</span><span className="font-semibold tabular-nums text-charcoal">{money(sum('grossPay'))}</span></span>
+                  <span><span className="block">Καθαρά</span><span className="font-semibold tabular-nums text-charcoal">{money(sum('netPayable'))}</span></span>
+                  <span><span className="block">Κόστος εργοδότη</span><span className="font-semibold tabular-nums text-charcoal">{money(sum('employerCost'))}</span></span>
+                </span>
+                <ChevronDown size={16} className={`text-charcoal-600 transition ${isOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {isOpen && (
+                <div className="border-t border-stone-line">
+                  <div className="flex flex-wrap items-center gap-2 px-4 py-3 sm:px-5">
+                    {canEdit && drafts > 0 && <button type="button" className="btn-primary h-9 text-[13px]" disabled={pending} onClick={() => { if (confirm(`Έγκριση ${drafts} εκκαθαριστικών για ${monthName(m)}; Μετά θα τα βλέπουν οι υπάλληλοι.`)) run(() => approvePayslips({ period: m }), (r) => `Εγκρίθηκαν ${r.approved} εκκαθαριστικά — οι υπάλληλοι ειδοποιήθηκαν.`); }}><BadgeCheck size={15} /> Έγκριση μήνα</button>}
+                    {canEdit && approved > 0 && <button type="button" className="btn-secondary h-9 text-[13px]" disabled={pending} onClick={() => run(() => markPayrollPaid(m), (r) => `${r.paid} εκκαθαριστικά σημειώθηκαν ως πληρωμένα.`)}><Check size={15} /> Σήμανση ως πληρωμένα</button>}
+                    <button type="button" className="btn-secondary h-9 text-[13px]" onClick={() => csv(m, rows)}><Download size={15} /> Λήψη Excel (CSV)</button>
+                    {canEdit && <button type="button" className="btn-ghost h-9 text-[13px]" disabled={pending} onClick={() => { setPeriod(m); setPayDate(rows[0]?.paymentDate ?? lastDay(m)); run(() => generatePayrollRun({ period: m, paymentDate: rows[0]?.paymentDate ?? lastDay(m), extras }), (r) => `Ξαναϋπολογίστηκαν ${r.created} πρόχειρα.`); }}><RotateCcw size={14} /> Επανυπολογισμός πρόχειρων</button>}
+                  </div>
+                  <div className="overflow-x-auto border-t border-stone-line">
+                    <table className="o-table">
+                      <thead><tr><th>Υπάλληλος</th><th className="text-right">Μικτά</th><th className="text-right">Κοιν. Ασφ.</th><th className="text-right">ΓεΣΥ</th><th className="text-right">Φόρος</th><th className="text-right">Ταμ. Προνοίας</th><th className="text-right">Άλλες</th><th className="text-right">Καθαρά</th><th className="text-right">Κόστος εργοδότη</th><th>Κατάσταση</th><th /></tr></thead>
+                      <tbody>
+                        {rows.map((r) => (
+                          <tr key={r.id}>
+                            <td className="o-strong" data-no-tr>{r.employee}</td>
+                            <td className="text-right tabular-nums">{money(r.b.grossPay)}</td>
+                            <td className="text-right tabular-nums">{money(r.b.socialInsuranceEmployee)}</td>
+                            <td className="text-right tabular-nums">{money(r.b.gesyEmployee)}</td>
+                            <td className="text-right tabular-nums">{money(r.b.paye)}</td>
+                            <td className="text-right tabular-nums">{money(r.b.providentEmployee)}</td>
+                            <td className="text-right tabular-nums">{money(Number(r.b.medicalEmployee ?? 0) + Number(r.b.otherDeductions ?? 0) + Number(r.b.advances ?? 0))}</td>
+                            <td className="text-right font-semibold tabular-nums">{money(r.b.netPayable)}</td>
+                            <td className="text-right tabular-nums">{money(r.b.employerCost)}</td>
+                            <td><StatusPill tone={toneFor(r.status)} dot>{PAYSLIP_STATUS[r.status] ?? r.status}</StatusPill></td>
+                            <td className="text-right"><span className="inline-flex gap-0.5">
+                              <a href={`/payslips/${r.id}`} target="_blank" rel="noopener noreferrer" title="Προβολή" aria-label="Προβολή" className="flex h-8 w-8 items-center justify-center rounded-full text-charcoal-600 hover:bg-forest/10 hover:text-forest"><FileText size={15} /></a>
+                              <button type="button" onClick={() => pdf(r.id)} title="PDF" aria-label="PDF" className="flex h-8 w-8 items-center justify-center rounded-full text-charcoal-600 hover:bg-forest/10 hover:text-forest"><Download size={15} /></button>
+                              {canEdit && r.status === 'draft' && <button type="button" disabled={pending} onClick={() => run(() => approvePayslips({ ids: [r.id] }), () => `Εγκρίθηκε το εκκαθαριστικό του/της ${r.employee}.`)} title="Έγκριση" aria-label="Έγκριση" className="flex h-8 w-8 items-center justify-center rounded-full text-forest hover:bg-forest/10"><Check size={15} /></button>}
+                              {canEdit && r.status === 'draft' && <button type="button" disabled={pending} onClick={() => { if (confirm('Διαγραφή του πρόχειρου;')) run(() => deleteDraftPayslip(r.id), () => 'Διαγράφηκε.'); }} title="Διαγραφή" aria-label="Διαγραφή" className="flex h-8 w-8 items-center justify-center rounded-full text-charcoal-600 hover:bg-rose-50 hover:text-signal-danger"><Trash2 size={15} /></button>}
+                              {canEdit && r.status === 'approved' && <button type="button" disabled={pending} onClick={() => { if (confirm('Επαναφορά σε πρόχειρο για διόρθωση; Ο υπάλληλος δεν θα το βλέπει μέχρι να εγκριθεί ξανά.')) run(() => reopenPayslip(r.id), () => 'Έγινε πρόχειρο.'); }} title="Επαναφορά σε πρόχειρο" aria-label="Επαναφορά σε πρόχειρο" className="flex h-8 w-8 items-center justify-center rounded-full text-charcoal-600 hover:bg-forest/10"><RotateCcw size={14} /></button>}
+                            </span></td>
+                          </tr>
+                        ))}
+                        <tr className="bg-stone-50 font-semibold">
+                          <td>Σύνολο</td>
+                          {['grossPay', 'socialInsuranceEmployee', 'gesyEmployee', 'paye', 'providentEmployee'].map((k) => <td key={k} className="text-right tabular-nums">{money(sum(k))}</td>)}
+                          <td className="text-right tabular-nums">{money(sum('medicalEmployee') + sum('otherDeductions') + sum('advances'))}</td>
+                          <td className="text-right tabular-nums">{money(sum('netPayable'))}</td><td className="text-right tabular-nums">{money(sum('employerCost'))}</td><td /><td />
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border border-stone-line bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+        <div className="px-4 py-3 sm:px-5"><p className="font-semibold text-charcoal">Στοιχεία μισθοδοσίας υπαλλήλων</p><p className="text-[13px] text-charcoal-600">Μισθός, ταυτότητα, αρ. Κοινωνικών Ασφαλίσεων, ΑΦΤ, Ταμείο Προνοίας, ιατρικό σχέδιο, επιδόματα και 13ος — εμφανίζονται στο εκκαθαριστικό.</p></div>
+        <div className="overflow-x-auto border-t border-stone-line">
+          <table className="o-table">
+            <thead><tr><th>Υπάλληλος</th><th className="text-right">Μισθός</th><th>Βάση</th><th>13ος</th><th>Λείπουν</th><th /></tr></thead>
+            <tbody>{employees.map((e) => { const miss = missing(e); return (
+              <tr key={e.id}>
+                <td className="o-strong"><span data-no-tr>{e.name}</span>{e.jobTitle && <span className="block text-[12px] font-normal text-charcoal-600" data-no-tr>{e.jobTitle}</span>}</td>
+                <td className="text-right tabular-nums">{e.agreedSalary ? money(e.agreedSalary) : '—'}</td>
+                <td>{e.salaryBasis === 'net' ? 'Καθαρός' : 'Μικτός'}</td>
+                <td>{e.payroll.hasThirteenth ? 'Ναι' : 'Όχι'}</td>
+                <td>{miss.length ? <span className="inline-flex items-center gap-1 text-[12px] text-signal-warning"><AlertTriangle size={13} /> {miss.map((x, i) => <Fragment key={x}>{i > 0 && ', '}<span>{x}</span></Fragment>)}</span> : <span className="inline-flex items-center gap-1 text-[12px] text-forest"><Check size={13} /> Πλήρη</span>}</td>
+                <td className="text-right">{canEdit && <button type="button" onClick={() => setEdit(e)} className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-stone-line px-2.5 text-[12px] text-charcoal hover:border-forest/40"><Pencil size={13} /> Στοιχεία</button>}</td>
+              </tr>
+            ); })}</tbody>
+          </table>
+        </div>
+        {canEdit && (
+          <form className="flex flex-wrap items-end gap-3 border-t border-stone-line px-4 py-3 sm:px-5" onSubmit={(ev) => { ev.preventDefault(); run(() => saveCompanyPayroll(co), () => 'Τα στοιχεία της εταιρείας αποθηκεύτηκαν.'); }}>
+            <p className="flex basis-full items-center gap-2 text-[13px] font-semibold text-charcoal"><Building2 size={15} className="text-forest" /> Εταιρεία στο εκκαθαριστικό</p>
+            <label className="block"><span className={lbl}>Αρ. Μητρώου Εργοδότη (ΚΑ)</span><input className="input h-9" value={co.siRegNo} onChange={(e) => setCo({ ...co, siRegNo: e.target.value })} /></label>
+            <label className="block"><span className={lbl}>ΑΦΤ εταιρείας</span><input className="input h-9" value={co.taxId} onChange={(e) => setCo({ ...co, taxId: e.target.value })} /></label>
+            <button type="submit" className="btn-secondary h-9 text-[13px]" disabled={pending}>Αποθήκευση</button>
+            <p className="basis-full text-[12px] text-charcoal-600">Επωνυμία, διεύθυνση και τηλέφωνο έρχονται από τις Ρυθμίσεις → Επιχείρηση.</p>
+          </form>
+        )}
+      </div>
+
+      {edit && <DetailsDialog e={edit} onClose={() => setEdit(null)} onDone={(t) => { setEdit(null); setMsg({ ok: true, text: t }); router.refresh(); }} />}
+    </div>
+  );
+}
+
+function DetailsDialog({ e, onClose, onDone }: { e: PayrollEmployee; onClose: () => void; onDone: (t: string) => void }) {
+  const [salary, setSalary] = useState(e.agreedSalary != null ? String(e.agreedSalary) : '');
+  const [basis, setBasis] = useState<'gross' | 'net'>(e.salaryBasis === 'net' ? 'net' : 'gross');
+  const [startDate, setStartDate] = useState(e.employmentStart ?? '');
+  const [d, setD] = useState<EmployeePayroll>({ providentEmployeePct: 0, providentEmployerPct: 0, medicalEmployee: 0, medicalEmployer: 0, allowances: 0, hasThirteenth: false, ...e.payroll });
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const set = (p: Partial<EmployeePayroll>) => setD((x) => ({ ...x, ...p }));
+  const n = (v: string) => { const x = Number(v.replace(',', '.')); return Number.isFinite(x) ? x : 0; };
+  const txt = (k: keyof EmployeePayroll, label: string, ph = '') => <label className="block"><span className={lbl}>{label}</span><input className="input" value={String(d[k] ?? '')} placeholder={ph} onChange={(ev) => set({ [k]: ev.target.value } as any)} /></label>;
+  const numf = (k: keyof EmployeePayroll, label: string, ph = '0') => <label className="block"><span className={lbl}>{label}</span><input className="input" inputMode="decimal" value={d[k] ? String(d[k]) : ''} placeholder={ph} onChange={(ev) => set({ [k]: n(ev.target.value) } as any)} /></label>;
+  const save = () => start(async () => {
+    const r = await savePayrollDetails(e.id, { agreedSalary: n(salary), salaryBasis: basis, employmentStart: startDate || null, data: d });
+    if (r.ok) onDone(`Τα στοιχεία μισθοδοσίας του/της ${e.name} αποθηκεύτηκαν.`); else setErr(r.error);
+  });
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-charcoal/30 sm:items-center sm:p-4" onClick={onClose}>
+      <div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-t-2xl bg-white shadow-overlay sm:rounded-2xl" onClick={(ev) => ev.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-stone-line px-6 py-4"><h3 className="text-xl"><span>Στοιχεία μισθοδοσίας</span> · <em className="text-forest" data-no-tr>{e.name}</em></h3><button type="button" onClick={onClose} aria-label="Κλείσιμο"><X size={18} /></button></div>
+        <div className="space-y-4 overflow-y-auto px-6 py-5">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block"><span className={lbl}>Μηνιαίος μισθός (€)</span><input className="input" inputMode="decimal" value={salary} onChange={(ev) => setSalary(ev.target.value)} /></label>
+            <label className="block"><span className={lbl}>Ο μισθός είναι</span><select className="input" value={basis} onChange={(ev) => setBasis(ev.target.value as 'gross' | 'net')}><option value="gross">Μικτός</option><option value="net">Καθαρός (υπολογίζεται ο μικτός)</option></select></label>
+            <label className="block"><span className={lbl}>Ημ. πρόσληψης</span><input type="date" className="input" value={startDate} onChange={(ev) => setStartDate(ev.target.value)} /></label>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {txt('employeeNo', 'Αρ. υπαλλήλου')}{txt('idCard', 'Αρ. ταυτότητας')}{txt('siNo', 'Αρ. Κοιν. Ασφαλίσεων')}
+            {txt('taxId', 'ΑΦΤ (Tax Id)')}{txt('iban', 'IBAN')}{numf('weeklyHours', 'Ώρες εβδομάδας', 'π.χ. 40')}
+          </div>
+          <label className="block"><span className={lbl}>Διεύθυνση</span><textarea className="input min-h-[56px]" value={d.address ?? ''} onChange={(ev) => set({ address: ev.target.value })} /></label>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {numf('providentEmployeePct', 'Ταμ. Προνοίας υπαλλήλου %', 'π.χ. 2')}{numf('providentEmployerPct', 'Ταμ. Προνοίας εργοδότη %', 'π.χ. 3')}{numf('allowances', 'Επιδόματα / μήνα (€)', 'π.χ. 20')}
+            {numf('medicalEmployee', 'Ιατρικό υπαλλήλου / μήνα (€)')}{numf('medicalEmployer', 'Ιατρικό εργοδότη / μήνα (€)')}
+            <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={!!d.hasThirteenth} onChange={(ev) => set({ hasThirteenth: ev.target.checked })} /> Παίρνει 13ο μισθό</label>
+          </div>
+          <p className="text-[12px] text-charcoal-600">Τα επιδόματα (π.χ. τηλέφωνο) δεν έχουν Κοινωνικές Ασφαλίσεις / ΓεΣΥ. Με 13ο μισθό ο φόρος μοιράζεται σε 13 δόσεις και ο εργοδότης κρατά πρόβλεψη 13ου κάθε μήνα.</p>
+          {err && <p className="text-sm text-signal-danger">{err}</p>}
+        </div>
+        <div className="flex justify-end gap-2 border-t border-stone-line px-6 py-4"><button type="button" className="btn-ghost" onClick={onClose}>Ακύρωση</button><button type="button" className="btn-primary" disabled={pending} onClick={save}>{pending ? 'Αποθήκευση…' : 'Αποθήκευση'}</button></div>
+      </div>
+    </div>
+  );
+}

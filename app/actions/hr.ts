@@ -3,8 +3,6 @@
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from '@/lib/supabase/server';
 import { requireProfile, requirePermission } from '@/lib/auth';
 import { notifyUser } from '@/lib/notifications';
-import { computePayroll, resolveGross } from '@/lib/payroll';
-import { renderPayslipPdf } from '@/lib/payslip-pdf';
 import { revalidatePath } from 'next/cache';
 import { formatCurrency } from '@/lib/format';
 
@@ -112,104 +110,13 @@ export async function setLeaveBalance(params: { profileId: string; leaveType: st
 }
 
 /**
- * Generate a payslip via the Cyprus payroll engine. Grosses up the employee's
- * agreed salary (net or gross), applies bonuses/commission/advances/deductions,
- * and stores the full breakdown. Created as a draft until payroll is approved.
- */
-export async function generatePayslip(params: {
-  profileId: string;
-  period: string;
-  paymentDate?: string;
-  bonus?: number;
-  commission?: number;
-  advances?: number;
-  otherDeductions?: number;
-}) {
-  await requirePermission('hr', 'edit');
-  const supabase = await createSupabaseServerClient();
-  const { data: emp } = await supabase.from('profiles').select('agreed_salary, salary_basis').eq('id', params.profileId).single();
-
-  const gross = resolveGross(Number(emp?.agreed_salary ?? 0), (emp?.salary_basis as 'net' | 'gross') ?? 'gross');
-  const b = computePayroll(gross, {
-    bonus: params.bonus, commission: params.commission, advances: params.advances, otherDeductions: params.otherDeductions,
-  });
-
-  await supabase.from('payslips').insert({
-    profile_id: params.profileId,
-    period: params.period,
-    payment_date: params.paymentDate ?? null,
-    gross_amount: b.grossPay,
-    net_amount: b.netPayable,
-    employer_cost: b.employerCost,
-    total_deductions: b.totalDeductions,
-    bonus: b.bonus,
-    commission: b.commission,
-    advances: b.advances,
-    breakdown: b as any,
-    status: 'draft',
-  });
-  revalidatePath('/hr');
-}
-
-/**
- * Approve a payslip / payroll run — locks it, renders a real PDF, stores it in
- * the private hr-documents bucket, records the path, and notifies the employee.
- */
-export async function approvePayroll(payslipId: string) {
-  const profile = await requirePermission('hr', 'edit');
-  const supabase = await createSupabaseServerClient();
-  const { data: slip } = await supabase
-    .from('payslips')
-    .select('profile_id, period, payment_date, currency, breakdown, profiles(full_name, job_title, department)')
-    .eq('id', payslipId)
-    .single();
-
-  let pdfPath: string | null = null;
-  if (slip) {
-    const emp = (slip as any).profiles ?? {};
-    try {
-      const bytes = await renderPayslipPdf({
-        employeeName: emp.full_name ?? 'Employee',
-        position: emp.job_title ?? '',
-        department: emp.department ?? '',
-        period: slip.period,
-        paymentDate: slip.payment_date,
-        currency: slip.currency,
-        b: slip.breakdown ?? {},
-      });
-      const path = `${slip.profile_id}/${payslipId}.pdf`;
-      const svc = createSupabaseServiceRoleClient();
-      const { error } = await svc.storage
-        .from('hr-documents')
-        .upload(path, Buffer.from(bytes), { contentType: 'application/pdf', upsert: true });
-      if (!error) pdfPath = path;
-    } catch (e) {
-      console.error('payslip pdf render/upload failed', e);
-    }
-  }
-
-  await supabase
-    .from('payslips')
-    .update({ status: 'approved', approved_by: profile.id, approved_at: new Date().toISOString(), ...(pdfPath ? { pdf_path: pdfPath } : {}) })
-    .eq('id', payslipId);
-  if (slip) await notifyUser({ userId: slip.profile_id, title: 'Payslip available', body: `Your payslip for ${slip.period} is ready to download.`, link: '/dashboard', event: 'payslip_ready' });
-  revalidatePath('/hr');
-  revalidatePath('/dashboard');
-}
-
-/**
  * Return a short-lived signed download URL for a payslip PDF. RLS on the
  * payslips table gates who may read the row (owner or HR); the file itself
  * lives in a private bucket and is signed with the service role.
  */
 export async function payslipDownloadUrl(payslipId: string): Promise<string | null> {
-  await requireProfile();
-  const supabase = await createSupabaseServerClient();
-  const { data: slip } = await supabase.from('payslips').select('pdf_path').eq('id', payslipId).maybeSingle();
-  if (!slip?.pdf_path) return null; // RLS null = not owner/HR, or PDF not generated
-  const svc = createSupabaseServiceRoleClient();
-  const { data } = await svc.storage.from('hr-documents').createSignedUrl(slip.pdf_path, 120, { download: true });
-  return data?.signedUrl ?? null;
+  const { payslipPdfUrl } = await import('@/app/actions/payroll');
+  return payslipPdfUrl(payslipId);
 }
 
 /** Record an employment document (contract / amendment / NDA / agreement). The
