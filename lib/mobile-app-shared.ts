@@ -115,6 +115,7 @@ export const BLOCK_CATALOG: BlockDef[] = [
   { key: 'projects', label: 'Έργα & διαθέσιμα ακίνητα', hint: 'Τα έργα που επιλέγετε στο Content.', image: true },
   { key: 'viewings', label: 'Κλείστε προβολή', hint: 'Κουμπί για ραντεβού προβολής.' },
   { key: 'agent', label: 'Ο σύμβουλός σας', hint: 'Στοιχεία και κουμπιά κλήσης / WhatsApp.' },
+  { key: 'benefits', label: 'Benefits', hint: 'Εκπτώσεις συνεργατών με κωδικό και χάρτη (από το Marketing → Benefits).', image: true },
   { key: 'notice', label: 'Σημείωμα', hint: 'Ελεύθερο κείμενο, π.χ. ωράριο γραφείου ή οδηγίες.', text: true, image: true },
   { key: 'footer', label: 'Υποσέλιδο', hint: 'Δεν μετακινείται.', locked: true },
 ];

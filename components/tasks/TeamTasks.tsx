@@ -292,7 +292,7 @@ function TaskDialog({ row, staff, me, lists, onClose, onDone }: { row: BoardRow 
   });
   return (
     <Shell onClose={onClose} title={<>{row ? 'Επεξεργασία ' : 'Νέα '}<em className="text-forest">εργασία</em></>}
-      footer={<><button type="button" className="btn-ghost" onClick={onClose}>Ακύρωση</button><button type="button" className="btn-primary" disabled={pending || !title.trim() || (!row && mode === 'people' && !people.size)} onClick={save}>{pending ? 'Αποθήκευση…' : row ? 'Αποθήκευση' : 'Ανάθεση'}</button></>}>
+      footer={<><button type="button" className="btn-ghost" onClick={onClose}>Ακύρωση</button><button type="button" className="btn-primary" disabled={pending || !title.trim() || (!row && mode === 'people' && !people.size)} onClick={save}>{pending ? 'Αποθήκευση…' : row ? 'Αποθήκευση' : 'Ανάθεση εργασίας'}</button></>}>
       <label className="block"><span className={lbl}>Τίτλος *</span><input autoFocus className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="π.χ. Ετοιμάστε τα συμβόλαια του Block B" /></label>
       <label className="block"><span className={lbl}>Περιγραφή</span><textarea className="input min-h-[80px]" value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -307,7 +307,7 @@ function TaskDialog({ row, staff, me, lists, onClose, onDone }: { row: BoardRow 
             <button type="button" onClick={() => setMode('people')} className={`rounded-full border px-3 py-1 text-sm ${mode === 'people' ? 'border-forest bg-forest text-white' : 'border-stone-line'}`}>Συγκεκριμένα άτομα</button>
             <button type="button" onClick={() => setMode('all')} className={`rounded-full border px-3 py-1 text-sm ${mode === 'all' ? 'border-forest bg-forest text-white' : 'border-stone-line'}`}>{`Όλη η ομάδα (${staff.length})`}</button>
           </div>}
-          {(row || mode === 'people') && <div className="flex flex-wrap gap-1.5">{staff.map((s) => <button key={s.id} type="button" onClick={() => flip(s.id)} className={`rounded-full border px-3 py-1 text-sm ${people.has(s.id) ? 'border-forest bg-forest text-white' : 'border-stone-line text-charcoal'}`} data-no-tr>{s.name}{s.id === me ? ' ✓' : ''}</button>)}</div>}
+          {(row || mode === 'people') && <PeopleChecklist staff={staff} me={me} picked={people} onFlip={flip} onSet={row ? undefined : setPeople} />}
           {!row && mode === 'all' && <p className="text-[13px] text-charcoal-600">Κάθε μέλος της ομάδας παίρνει τη δική του εργασία και ειδοποίηση· βλέπετε πόσοι την ολοκλήρωσαν.</p>}
         </div>
       )}
@@ -358,10 +358,41 @@ export function CallListDialog({ staff, me, reports = [], groups = [], fixed, on
       <label className="block sm:w-1/2"><span className={lbl}>Προθεσμία</span><input type="datetime-local" className="input text-sm" value={due} onChange={(e) => setDue(e.target.value)} /></label>
       <div>
         <span className={lbl}>Ανάθεση σε</span>
-        <div className="flex flex-wrap gap-1.5">{staff.map((s) => <button key={s.id} type="button" onClick={() => flip(s.id)} className={`rounded-full border px-3 py-1 text-sm ${people.has(s.id) ? 'border-forest bg-forest text-white' : 'border-stone-line text-charcoal'}`} data-no-tr>{s.name}</button>)}</div>
+        <PeopleChecklist staff={staff} me={me} picked={people} onFlip={flip} onSet={setPeople} />
         {people.size > 1 && <p className="mt-1.5 text-[13px] text-charcoal-600">Οι επαφές μοιράζονται ισόποσα — κάθε άτομο παίρνει τη δική του λίστα.</p>}
       </div>
       {err && <p className="text-sm text-signal-danger">{err}</p>}
     </Shell>
+  );
+}
+
+/** Λίστα ομάδας με κουτάκια: τικάρετε όσα άτομα θέλετε (με αναζήτηση και «όλοι / κανένας»). */
+function PeopleChecklist({ staff, me, picked, onFlip, onSet }: { staff: Staff[]; me: string; picked: Set<string>; onFlip: (id: string) => void; onSet?: (s: Set<string>) => void }) {
+  const [q, setQ] = useState('');
+  const ql = q.trim().toLowerCase();
+  const list = staff.filter((s) => !ql || s.name.toLowerCase().includes(ql));
+  const ini = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  return (
+    <div className="overflow-hidden rounded-xl border border-stone-line">
+      <div className="flex items-center gap-2 border-b border-stone-line px-3 py-2">
+        <Search size={14} className="text-charcoal-600" />
+        <input className="min-w-0 flex-1 bg-transparent text-sm outline-none" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Αναζήτηση ατόμου…" aria-label="Αναζήτηση ατόμου" />
+        <span className="shrink-0 text-[12px] text-charcoal-600"><span>Επιλεγμένα:</span> {picked.size}</span>
+        {onSet && <button type="button" className="shrink-0 text-[12px] font-medium text-forest hover:underline" onClick={() => onSet(new Set(picked.size === staff.length ? [] : staff.map((s) => s.id)))}>{picked.size === staff.length ? 'Κανένας' : 'Όλοι'}</button>}
+      </div>
+      <ul className="max-h-[220px] divide-y divide-stone-line overflow-y-auto">
+        {list.map((s) => (
+          <li key={s.id}>
+            <label className={`flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-forest/[0.04] ${picked.has(s.id) ? 'bg-forest/[0.06]' : ''}`}>
+              <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--c-forest))]" checked={picked.has(s.id)} onChange={() => onFlip(s.id)} />
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full icon-tile text-[11px] font-semibold" data-no-tr>{ini(s.name)}</span>
+              <span className="min-w-0 flex-1 truncate text-sm text-charcoal" data-no-tr>{s.name}</span>
+              {s.id === me && <span className="text-[12px] text-charcoal-600">(εγώ)</span>}
+            </label>
+          </li>
+        ))}
+        {list.length === 0 && <li className="px-3 py-4 text-center text-sm text-charcoal-600">Κανένα αποτέλεσμα.</li>}
+      </ul>
+    </div>
   );
 }
