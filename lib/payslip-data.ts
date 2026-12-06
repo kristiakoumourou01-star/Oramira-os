@@ -25,12 +25,14 @@ export async function loadPayslipData(payslipId: string): Promise<PayslipData | 
     .eq('id', payslipId).maybeSingle();
   if (!slip) return null;
   const year = String(slip.period).slice(0, 4);
-  const [{ data: pay }, { data: prior }, settings, company, brand] = await Promise.all([
+  const [{ data: pay }, { data: prior }, settings, company, brand, { count: seq }] = await Promise.all([
     svc.from('employee_payroll').select('data').eq('profile_id', slip.profile_id).maybeSingle(),
     svc.from('payslips').select('id, period, breakdown, status').eq('profile_id', slip.profile_id).like('period', `${year}-%`).lte('period', slip.period).in('status', ['approved', 'paid']),
     getOrgSettingsRaw(),
     loadCompanyPayroll(),
     getBranding().catch(() => null),
+    // Payroll Period = πόσες πληρωμές έχει πάρει ο υπάλληλος μέσα στο έτος μέχρι και αυτή (1/2026, 2/2026…).
+    svc.from('payslips').select('id', { count: 'exact', head: true }).eq('profile_id', slip.profile_id).like('period', `${year}-%`).lte('period', slip.period),
   ]);
   const ytd: Record<string, number> = {};
   const txYtd: Record<string, number> = {};
@@ -46,7 +48,7 @@ export async function loadPayslipData(payslipId: string): Promise<PayslipData | 
   const weekly = Number(pd.weeklyHours ?? 0);
   return {
     id: slip.id, period: slip.period, paymentDate: slip.payment_date, status: slip.status, currency: slip.currency ?? 'EUR',
-    periodNo: Number(String(slip.period).slice(5, 7)) || null,
+    periodNo: Number(seq) || 1,
     company: {
       name: b.officialName || b.tradingName || 'Oramira Ltd',
       address: company.addressEn.trim() ? company.addressEn.split('\n').map((x) => x.trim()).filter(Boolean) : [b.address1, b.address2, [b.postalCode, b.city].filter(Boolean).join(' ')].filter(Boolean),
