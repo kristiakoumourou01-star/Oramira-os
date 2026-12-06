@@ -1,5 +1,6 @@
 'use server';
 
+import { accrueCommission, cancelCommission } from '@/lib/commissions';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/auth';
 import { logActivity } from '@/lib/activity';
@@ -81,6 +82,8 @@ export async function createReservation(params: {
   await logActivity({ entityType: 'unit', entityId: params.unitId, action: 'reserved', metadata: { reservationId: reservation.id } });
   await logActivity({ entityType: 'contact', entityId: params.buyerContactId, action: 'unit_reserved', metadata: { unitId: params.unitId } });
   await onReservationCreated(params.buyerContactId, params.unitId);
+  // Προμήθεια πωλητή (ποσοστό της μονάδας / του πωλητή) — μπαίνει στη μισθοδοσία του μήνα.
+  await accrueCommission(supabase, { reservationId: reservation.id, unitId: params.unitId, contactId: params.buyerContactId });
 
   revalidatePath(`/projects/${unit.project_id}/units/${params.unitId}`);
   revalidatePath(`/crm/${params.buyerContactId}`);
@@ -137,6 +140,7 @@ export async function cancelReservation(reservationId: string) {
   if (!reservation) throw new Error('Reservation not found');
 
   await supabase.from('reservations').update({ status: 'cancelled' }).eq('id', reservationId);
+  await cancelCommission(supabase, reservationId);
 
   // Only release the unit if it is still merely reserved (not already sold).
   if ((reservation as any).units?.status === 'reserved') {

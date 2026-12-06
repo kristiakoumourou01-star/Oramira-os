@@ -22,13 +22,14 @@ export function CommissionsAdmin({ commissions }: { commissions: CommissionRow[]
   const router = useRouter();
 
   const total = commissions.reduce((s, c) => s + Number(c.amount ?? 0), 0);
-  const paid = commissions.filter((c) => c.status === 'paid').reduce((s, c) => s + Number(c.amount ?? 0), 0);
+  const live = commissions.filter((c) => c.status !== 'cancelled');
+  const paid = live.filter((c) => c.status === 'paid').reduce((s, c) => s + Number(c.amount ?? 0), 0);
 
   return (
     <div className="panel p-6">
       <div className="mb-4 flex items-center justify-between">
         <h4 className="flex items-center gap-2"><BadgePercent size={15} className="text-olive" strokeWidth={1.75} /> Sales commissions</h4>
-        <span className="text-sm text-charcoal-600/70">{formatCurrency(paid)} paid · {formatCurrency(total - paid)} pending</span>
+        <span className="text-sm text-charcoal-600/70">{formatCurrency(paid)} paid · {formatCurrency(live.reduce((a, c) => a + Number(c.amount ?? 0), 0) - paid)} pending · <span>μπαίνουν αυτόματα στη μισθοδοσία του μήνα</span></span>
       </div>
       {commissions.length === 0 ? (
         <p className="text-sm text-charcoal-600/70">No commissions accrued yet. They are created automatically when an agent&apos;s lead converts to a reservation.</p>
@@ -42,7 +43,7 @@ export function CommissionsAdmin({ commissions }: { commissions: CommissionRow[]
               </div>
               <div className="flex items-center gap-2">
                 <span className="figure text-charcoal">{formatCurrency(c.amount)}</span>
-                <span className={c.status === 'paid' ? 'badge-forest' : 'badge-champagne'}>{({ active: 'Ενεργή', inactive: 'Ανενεργή', paid: 'Πληρώθηκε', pending: 'Εκκρεμεί' } as Record<string, string>)[c.status] ?? c.status}</span>
+                <span className={c.status === 'paid' ? 'badge-forest' : 'badge-champagne'}>{({ active: 'Ενεργή', inactive: 'Ανενεργή', paid: 'Πληρώθηκε', pending: 'Εκκρεμεί', cancelled: 'Ακυρώθηκε' } as Record<string, string>)[c.status] ?? c.status}</span>
                 <button
                   onClick={() => startTransition(async () => { await setCommissionStatus(c.id, c.status === 'paid' ? 'pending' : 'paid'); router.refresh(); })}
                   disabled={isPending}
