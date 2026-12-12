@@ -223,7 +223,7 @@ function TimeGrid({ columns, onSlot, onEvent, onMove }: { columns: GridColumn[];
         {columns.map((c) => {
           const isToday = sameDay(c.date, now);
           return (
-            <div key={c.key} className={`sticky top-0 z-30 border-b px-2 py-2.5 text-center sm:top-14 ${isToday ? 'border-b-2 border-b-forest bg-[color-mix(in_srgb,rgb(var(--c-forest))_12%,white)]' : 'border-stone-line/70 bg-white'}`}>
+            <div key={c.key} className={`sticky top-0 z-30 border-b px-2 py-2.5 text-center sm:top-14 ${isToday ? 'border-b-2 border-b-forest bg-white bg-[linear-gradient(rgb(var(--c-forest)/0.12),rgb(var(--c-forest)/0.12))]' : 'border-stone-line/70 bg-white'}`}>
               <p className={`truncate text-[11px] font-semibold uppercase tracking-[0.12em] ${isToday ? 'text-forest' : 'text-charcoal-600/55'}`}>{c.label}</p>
               {isToday && <p className="text-[10px] font-semibold text-forest">Σήμερα</p>}
               {c.sublabel && <p className={`mx-auto mt-1 flex h-9 w-9 items-center justify-center rounded-full text-lg font-semibold ${isToday ? 'bg-forest text-white shadow-sm' : 'text-charcoal'}`}>{c.sublabel}</p>}
