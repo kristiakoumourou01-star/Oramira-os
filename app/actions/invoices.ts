@@ -69,6 +69,12 @@ export async function issueDocument(kind: DocKind, input: IssueInput): Promise<D
     if (!Number.isFinite(l.qty) || !Number.isFinite(l.unit_price)) return { ok: false, error: 'Ελέγξτε ποσότητες και τιμές.' };
   }
   if (!lines.length && kind !== 'credit_note') return { ok: false, error: 'Προσθέστε τουλάχιστον μία γραμμή.' };
+  // Νόμος (από 1/7/2026): ενοίκια πάνω από €500 πληρώνονται μόνο ηλεκτρονικά / με τράπεζα — όχι μετρητά.
+  const total = lines.reduce((a, l) => a + l.qty * l.unit_price * (1 + l.vat_rate / 100), 0);
+  const isRent = lines.some((l) => /ενοίκ|ενοικ|rent|аренд/i.test(l.description));
+  if (kind === 'receipt' && isRent && total > 500 && /cash|μετρητ|налич/i.test(String(input.payment_method ?? ''))) {
+    return { ok: false, error: 'Ενοίκιο πάνω από €500 δεν επιτρέπεται να πληρωθεί με μετρητά (νόμος από 1/7/2026) — επιλέξτε τράπεζα / κάρτα.' };
+  }
 
   const s = (v?: string) => (typeof v === 'string' ? v.trim() : '');
   const doc = {

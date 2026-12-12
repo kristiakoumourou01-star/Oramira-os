@@ -6,10 +6,11 @@ import { requireProfile, requirePermission } from '@/lib/auth';
 import { INTERNAL_ROLES } from '@/lib/permissions';
 import { isPayrollEmployee } from '@/lib/staff-shared';
 import { notifyUser } from '@/lib/notifications';
-import { computePayroll, resolveGross, benefitsFrom, SLIP_INPUT_KEYS, STANDARD_WEEKLY_HOURS, workingDays, type EmployeePayroll, type PayrollExtras, type SlipInputs } from '@/lib/payroll';
-import { loadPayslipData } from '@/lib/payslip-data';
+import { computePayroll, resolveGross, benefitsFrom, annualTaxReliefs, mergeRules, SLIP_INPUT_KEYS, workingDays, type PayrollRules, type EmployeePayroll, type PayrollExtras, type SlipInputs } from '@/lib/payroll';
+import { loadPayslipData, loadPayrollRules } from '@/lib/payslip-data';
 import { renderPayslipPdf } from '@/lib/payslip-pdf';
 import { commissionsForMonth } from '@/lib/commissions';
+import { ensureStatutoryLeave } from '@/lib/leave-defaults';
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -24,6 +25,7 @@ function cleanPayroll(d: EmployeePayroll): EmployeePayroll {
     weeklyHours: num(d.weeklyHours, 80), providentEmployeePct: num(d.providentEmployeePct, 30), providentEmployerPct: num(d.providentEmployerPct, 30),
     medicalEmployee: num(d.medicalEmployee, 5000), medicalEmployer: num(d.medicalEmployer, 5000), allowances: num(d.allowances, 20000), hasThirteenth: !!d.hasThirteenth,
     workDays: Number(d.workDays) === 6 ? 6 : 5, fuelAllowance: num(d.fuelAllowance, 20000), companyCar: !!d.companyCar, carBik: num(d.carBik, 20000), bonusEligible: !!d.bonusEligible,
+    children: Math.min(20, Math.floor(num(d.children, 20))), childIncomeEligible: d.childIncomeEligible !== false, housingRelief: num(d.housingRelief, 100000), greenRelief: num(d.greenRelief, 100000), lifeInsurance: num(d.lifeInsurance, 100000),
     generalAccident: num(d.generalAccident, 5000), location: str(d.location, 80), region: str(d.region, 80), localLos: str(d.localLos, 80), employeeType: str(d.employeeType, 80), excluded: !!d.excluded,
   };
 }
@@ -50,6 +52,7 @@ export async function savePayrollDetails(profileId: string, p: { agreedSalary: n
   // Η καρτέλα του υπαλλήλου ακολουθεί: πενθήμερο/εξαήμερο και παροχές (αυτοκίνητο, καύσιμα, τηλέφωνο, ιατρικό, bonus).
   const { data: bp } = await db.from('profiles').select('benefits').eq('id', profileId).maybeSingle();
   await db.from('profiles').update({ work_schedule: clean.workDays === 6 ? '6_day' : '5_day', benefits: { ...(bp?.benefits ?? {}), ...benefitsFrom(clean) } }).eq('id', profileId);
+  await ensureStatutoryLeave(profileId, clean.workDays === 6 ? 6 : 5, p.employmentStart ?? cur?.employment_start_date ?? null);
   if (error) return { ok: false, error: /does not exist|schema cache/i.test(error.message) ? 'Λείπει ενημέρωση της βάσης (0120).' : error.message };
   paths();
   return { ok: true };
@@ -84,7 +87,7 @@ function cleanInputs(i: SlipInputs | undefined): SlipInputs {
 }
 
 /** Υπολογισμός ενός εκκαθαριστικού από τα στοιχεία του υπαλλήλου + τα χειροκίνητα ποσά του μήνα. */
-function buildSlip(salary: number, basis: string | null, d: EmployeePayroll, inputs: SlipInputs, period: string, autoCommission = 0) {
+function buildSlip(salary: number, basis: string | null, d: EmployeePayroll, inputs: SlipInputs, period: string, autoCommission: number, rules: PayrollRules) {
   const extras: PayrollExtras = {
     providentEmployeePct: d.providentEmployeePct, providentEmployerPct: d.providentEmployerPct, medicalEmployee: d.medicalEmployee, medicalEmployer: d.medicalEmployer,
     allowances: d.allowances, hasThirteenth: d.hasThirteenth, generalAccident: d.generalAccident, fuelAllowance: d.fuelAllowance,
@@ -92,10 +95,15 @@ function buildSlip(salary: number, basis: string | null, d: EmployeePayroll, inp
     ...inputs,
     // Προμήθειες του μήνα από τις πωλήσεις — εκτός αν γράψατε ποσό χειροκίνητα.
     commission: inputs.commission != null ? inputs.commission : autoCommission,
+    annualReliefs: annualTaxReliefs(d, rules),
   };
-  const gross = inputs.basicOverride ?? resolveGross(salary, basis === 'net' ? 'net' : 'gross', extras);
-  const b = computePayroll(gross, extras) as any;
-  const weekly = Number(d.weeklyHours) || STANDARD_WEEKLY_HOURS;
+  const gross0 = inputs.basicOverride ?? resolveGross(salary, basis === 'net' ? 'net' : 'gross', extras, rules);
+  // Υπερωρίες: ώρες × ωρομίσθιο × συντελεστής (Ρυθμίσεις).
+  const weeklyH = Number(d.weeklyHours) || rules.weeklyHours;
+  const ovt = Number(inputs.tx?.ovtHrs ?? 0);
+  if (ovt > 0) extras.overtimePay = Math.round(ovt * (gross0 * 12 / 52 / weeklyH) * rules.overtimeMultiplier * 100) / 100;
+  const b = computePayroll(gross0, extras, rules) as any;
+  const weekly = Number(d.weeklyHours) || rules.weeklyHours;
   const days = workingDays(period, d.workDays === 6 ? 6 : 5);
   b.tx = { justHrs: 0, unjustHrs: 0, workHours: Math.round(days * (weekly / (d.workDays === 6 ? 6 : 5)) * 100) / 100, jAbsDays: 0, unjusDays: 0, workDays: days, ovtHrs: 0, anHolHrs: 0, ...(inputs.tx ?? {}) };
   b.inputs = inputs;
@@ -135,6 +143,7 @@ export async function generatePayrollRun(p: { period: string; paymentDate?: stri
   const drafts = draftRows.map((r) => r.id);
   const keptInputs = new Map(draftRows.map((r) => [r.profile_id, (r.breakdown?.inputs ?? {}) as SlipInputs]));
   const autoCom = await commissionsForMonth(db, ids, monthEnd(p.period), drafts);
+  const rules = await loadPayrollRules();
   const noSalary: string[] = [];
   const rows: any[] = [];
   for (const e of (emps ?? []) as any[]) {
@@ -147,7 +156,7 @@ export async function generatePayrollRun(p: { period: string; paymentDate?: stri
     if (d.excluded) continue;
     const x = p.extras?.[e.id] ?? {};
     const inputs = cleanInputs({ ...(keptInputs.get(e.id) ?? {}), ...Object.fromEntries(Object.entries(x).filter(([, v]) => Number(v))) } as SlipInputs);
-    const b = buildSlip(salary, basis, d, inputs, p.period, autoCom.get(e.id)?.total ?? 0);
+    const b = buildSlip(salary, basis, d, inputs, p.period, autoCom.get(e.id)?.total ?? 0, rules);
     rows.push({
       profile_id: e.id, period: p.period, payment_date: p.paymentDate || null, currency: 'EUR', status: 'draft', generated_by: me.id,
       gross_amount: b.grossPay, net_amount: b.netPayable, employer_cost: b.employerCost, total_deductions: b.totalDeductions,
@@ -270,7 +279,7 @@ export async function updatePayslip(id: string, p: { inputs: SlipInputs; payment
   ]);
   const inputs = cleanInputs(p.inputs);
   const auto = (await commissionsForMonth(db, [slip.profile_id], monthEnd(slip.period), [id])).get(slip.profile_id) ?? { ids: [], total: 0 };
-  const b = buildSlip(h ? Number(h.salary) : Number(emp?.agreed_salary ?? 0), h?.basis ?? emp?.salary_basis ?? 'gross', (pay?.data ?? {}) as EmployeePayroll, inputs, slip.period, auto.total);
+  const b = buildSlip(h ? Number(h.salary) : Number(emp?.agreed_salary ?? 0), h?.basis ?? emp?.salary_basis ?? 'gross', (pay?.data ?? {}) as EmployeePayroll, inputs, slip.period, auto.total, await loadPayrollRules());
   await db.from('commissions').update({ payslip_id: null }).eq('payslip_id', id).eq('status', 'pending');
   if (inputs.commission == null && auto.ids.length) await db.from('commissions').update({ payslip_id: id }).in('id', auto.ids);
   const { error } = await db.from('payslips').update({
@@ -291,5 +300,17 @@ export async function saveEmployeeBenefits(profileId: string, benefits: Record<s
   const { error } = await db.from('profiles').update({ benefits: clean }).eq('id', profileId);
   if (error) return { ok: false, error: error.message };
   revalidatePath(`/hr/employees/${profileId}`);
+  return { ok: true };
+}
+
+/** Ρυθμίσεις → Μισθοδοσία & νομοθεσία. */
+export async function savePayrollRules(rules: unknown): Promise<R> {
+  await requirePermission('hr', 'edit');
+  const clean = mergeRules(rules);
+  const svc = createSupabaseServiceRoleClient() as any;
+  const { data } = await svc.from('org_settings').select('data').eq('id', 'org').maybeSingle();
+  const { error } = await svc.from('org_settings').upsert({ id: 'org', data: { ...(data?.data ?? {}), payrollRules: clean } });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath('/settings'); paths();
   return { ok: true };
 }

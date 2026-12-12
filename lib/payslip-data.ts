@@ -2,8 +2,15 @@ import 'server-only';
 import { createSupabaseServiceRoleClient } from '@/lib/supabase/server';
 import { getOrgSettingsRaw } from '@/lib/org-settings';
 import { getBranding } from '@/lib/branding';
-import type { EmployeePayroll } from '@/lib/payroll';
+import { mergeRules, type EmployeePayroll, type PayrollRules } from '@/lib/payroll';
 import type { PayslipData } from '@/lib/payslip-shared';
+
+/** Κανόνες μισθοδοσίας / νομοθεσίας (Ρυθμίσεις). */
+export async function loadPayrollRules(): Promise<PayrollRules> {
+  const svc = createSupabaseServiceRoleClient() as any;
+  const { data } = await svc.from('org_settings').select('data').eq('id', 'org').maybeSingle();
+  return mergeRules(data?.data?.payrollRules);
+}
 
 /** Στοιχεία εταιρείας για τη μισθοδοσία (org_settings.data.payroll). */
 export async function loadCompanyPayroll(): Promise<{ siRegNo: string; taxId: string; addressEn: string; fax: string }> {

@@ -151,7 +151,7 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
               {isOpen && (
                 <div className="border-t border-stone-line">
                   <div className="flex flex-wrap items-center gap-2 px-4 py-3 sm:px-5">
-                    {canEdit && drafts > 0 && <button type="button" className="btn-primary h-9 text-[13px]" disabled={pending} onClick={() => { if (confirm(`Έγκριση ${drafts} εκκαθαριστικών για ${monthName(m)}; Μετά θα τα βλέπουν οι υπάλληλοι.`)) run(() => approvePayslips({ period: m }), (r) => `Εγκρίθηκαν ${r.approved} εκκαθαριστικά — οι υπάλληλοι ειδοποιήθηκαν.`); }}><BadgeCheck size={15} /> Έγκριση μήνα</button>}
+                    {canEdit && drafts > 0 && <button type="button" className="btn-primary h-9 text-[13px]" disabled={pending} onClick={() => { const warn = rows.map((r) => empById.get(r.profileId)).filter((e): e is PayrollEmployee => !!e && missing(e).length > 0); if (confirm(`${warn.length ? `Προσοχή: λείπουν στοιχεία (ΚΑ / ταυτότητα / ΑΦΤ) για ${warn.map((e) => e.name).join(', ')}.\n\n` : ''}Έγκριση ${drafts} εκκαθαριστικών για ${monthName(m)}; Μετά θα τα βλέπουν οι υπάλληλοι.`)) run(() => approvePayslips({ period: m }), (r) => `Εγκρίθηκαν ${r.approved} εκκαθαριστικά — οι υπάλληλοι ειδοποιήθηκαν.`); }}><BadgeCheck size={15} /> Έγκριση μήνα</button>}
                     {canEdit && approved > 0 && <button type="button" className="btn-secondary h-9 text-[13px]" disabled={pending} onClick={() => run(() => markPayrollPaid(m), (r) => `${r.paid} εκκαθαριστικά σημειώθηκαν ως πληρωμένα.`)}><Check size={15} /> Σήμανση ως πληρωμένα</button>}
                     <button type="button" className="btn-secondary h-9 text-[13px]" onClick={() => csv(m, rows)}><Download size={15} /> Λήψη Excel (CSV)</button>
                     {canEdit && <button type="button" className="btn-ghost h-9 text-[13px]" disabled={pending} onClick={() => { setPeriod(m); setPayDate(rows[0]?.paymentDate ?? lastDay(m)); run(() => generatePayrollRun({ period: m, paymentDate: rows[0]?.paymentDate ?? lastDay(m), extras }), (r) => `Ξαναϋπολογίστηκαν ${r.created} πρόχειρα.`); }}><RotateCcw size={14} /> Επανυπολογισμός πρόχειρων</button>}
@@ -296,6 +296,17 @@ function DetailsDialog({ e, onClose, onDone }: { e: PayrollEmployee; onClose: ()
             <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={!!d.bonusEligible} onChange={(ev) => set({ bonusEligible: ev.target.checked })} /> Δικαιούται bonus</label>
             <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={!!d.companyCar} onChange={(ev) => set({ companyCar: ev.target.checked })} /> Εταιρικό αυτοκίνητο</label>
             {d.companyCar && numf('carBik', 'Αυτοκίνητο: ωφέλημα σε είδος €/μήνα')}
+          </div>
+          <div className="space-y-2 rounded-xl border border-stone-line p-3">
+            <p className="text-[12px] font-semibold uppercase tracking-wide text-forest">Φορολογικές εκπτώσεις (νόμος 2026)</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {numf('children', 'Εξαρτώμενα παιδιά (έως 24)', '0')}
+              {numf('housingRelief', 'Ενοίκιο / τόκοι 1ης κατοικίας €/έτος', '0')}
+              {numf('greenRelief', 'Πράσινες αναβαθμίσεις / EV €/έτος', '0')}
+              {numf('lifeInsurance', 'Ασφάλιστρα ζωής €/έτος', '0')}
+              <label className="flex items-center gap-2 self-end pb-2 text-sm sm:col-span-2"><input type="checkbox" checked={d.childIncomeEligible !== false} onChange={(ev) => set({ childIncomeEligible: ev.target.checked })} /> <span>Το οικογενειακό εισόδημα είναι μέσα στα όρια για την έκπτωση παιδιών</span></label>
+            </div>
+            <p className="text-[12px] text-charcoal-600">Μειώνουν τον φόρο κάθε μήνα (παιδιά: €1.000 / €1.250 / €1.500 ανά γονέα· ενοίκιο/τόκοι έως €2.000· πράσινες έως €1.000 — όρια από τις Ρυθμίσεις).</p>
           </div>
           <p className="text-[12px] text-charcoal-600"><span>Ώρες: 40 την εβδομάδα (τυπικό) — ωρομίσθιο</span> <span className="font-semibold tabular-nums">€{(Math.round(n(salary) * 12 / 52 / 40 * 100) / 100).toFixed(2)}</span>. Το επίδομα τηλεφώνου δεν έχει Κοινωνικές Ασφαλίσεις / ΓεΣΥ· τα καύσιμα φορολογούνται κανονικά. Με 13ο μισθό ο φόρος μοιράζεται σε 13 δόσεις και ο εργοδότης κρατά πρόβλεψη 13ου κάθε μήνα.</p>
           {err && <p className="text-sm text-signal-danger">{err}</p>}

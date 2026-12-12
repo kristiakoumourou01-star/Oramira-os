@@ -7,6 +7,7 @@ import { isCalendarConnected } from '@/lib/calendar-sync';
 import { listSeries } from '@/lib/invoices';
 import { recentErasures, gdprMissing } from '@/lib/gdpr';
 import { SettingsScreen } from '@/components/admin/SettingsScreen';
+import { loadPayrollRules } from '@/lib/payslip-data';
 import { requestLocale } from '@/lib/locale-server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getMfaStatus } from '@/lib/mfa';
@@ -101,6 +102,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: { s
       gdprMissing={gdprMiss}
       team={team}
       extra={extra}
+      payrollRules={initialSection === 'payroll' ? await loadPayrollRules() : null}
       payConnected={payConnected}
       aiConnected={aiConnected}
       currentIp={((await headers()).get('x-forwarded-for') ?? '').split(',')[0].trim() || null}

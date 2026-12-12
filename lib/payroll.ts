@@ -8,37 +8,84 @@
  * is used for real disbursement. Currency: EUR, monthly basis.
  */
 
-export const PAYROLL_RATES = {
-  socialInsurance: { employee: 0.088, employer: 0.088, monthlyCap: 5742 }, // insurable-earnings cap
-  gesy: { employee: 0.0265, employer: 0.029 }, // National Health (high cap, treated uncapped monthly)
-  employerOther: { socialCohesion: 0.02, redundancy: 0.012, training: 0.005 },
-  // Annual income tax (PAYE) bands
-  taxBands: [
-    { upTo: 22000, rate: 0 },
-    { upTo: 32000, rate: 0.2 },
-    { upTo: 42000, rate: 0.25 },
-    { upTo: 72000, rate: 0.3 },
-    { upTo: Infinity, rate: 0.35 },
-  ],
+/**
+ * Κανόνες μισθοδοσίας / νομοθεσίας (Ρυθμίσεις → Μισθοδοσία & νομοθεσία).
+ * Αλλάζουν χωρίς κώδικα όταν αλλάξει ο νόμος. Προεπιλογές: Κύπρος 2026.
+ */
+export interface PayrollRules {
+  year: number;
+  siEmployee: number; siEmployer: number; siMonthlyCap: number;   // %, %, €/μήνα
+  gesyEmployee: number; gesyEmployer: number; gesyAnnualCap: number;
+  cohesion: number; redundancy: number; training: number;         // %
+  holidayFundExempt: boolean; holidayFund: number;                // Ταμείο Αδειών (8% αν δεν υπάρχει εξαίρεση)
+  taxBands: { upTo: number | null; rate: number }[];             // ετήσια κλίμακα (null = χωρίς όριο), rate %
+  reliefCapFraction: number;                                      // όριο εκπτώσεων ΚΑ/ΓεΣΥ/Ταμείων (1/5 = 20%)
+  childDeductions: [number, number, number];                      // 1ο, 2ο, 3ο+ παιδί (ανά γονέα)
+  housingCap: number; greenCap: number;                           // ενοίκιο/τόκοι, πράσινα
+  minWageStart: number; minWageAfter6: number;                    // κατώτατος μισθός (40 ώρες)
+  leaveDays5: number; leaveDays6: number;                         // ετήσια άδεια
+  weeklyHours: number; overtimeMultiplier: number;
+  payDay: number;                                                 // 0 = τελευταία μέρα του μήνα
+  thirteenthMonth: number;                                        // μήνας πληρωμής 13ου (12 = Δεκέμβριος)
+}
+export const DEFAULT_PAYROLL_RULES: PayrollRules = {
+  year: 2026,
+  siEmployee: 8.8, siEmployer: 8.8, siMonthlyCap: 5742,
+  gesyEmployee: 2.65, gesyEmployer: 2.9, gesyAnnualCap: 180000,
+  cohesion: 2, redundancy: 1.2, training: 0.5,
+  holidayFundExempt: false, holidayFund: 8,
+  taxBands: [{ upTo: 22000, rate: 0 }, { upTo: 32000, rate: 20 }, { upTo: 42000, rate: 25 }, { upTo: 72000, rate: 30 }, { upTo: null, rate: 35 }],
+  reliefCapFraction: 20,
+  childDeductions: [1000, 1250, 1500], housingCap: 2000, greenCap: 1000,
+  minWageStart: 979, minWageAfter6: 1088,
+  leaveDays5: 20, leaveDays6: 24,
+  weeklyHours: 40, overtimeMultiplier: 1.5,
+  payDay: 0, thirteenthMonth: 12,
 };
+/** Συμπλήρωση / καθάρισμα κανόνων από τις ρυθμίσεις. */
+export function mergeRules(x: unknown): PayrollRules {
+  const d = DEFAULT_PAYROLL_RULES; const o = (x && typeof x === 'object' ? x : {}) as Record<string, any>;
+  const num = (v: unknown, def: number) => (Number.isFinite(Number(v)) && v !== '' && v !== null ? Number(v) : def);
+  const bands = Array.isArray(o.taxBands) && o.taxBands.length ? o.taxBands.map((b: any) => ({ upTo: b?.upTo === null || b?.upTo === '' || b?.upTo === undefined ? null : num(b.upTo, 0), rate: num(b?.rate, 0) })) : d.taxBands;
+  const cd = Array.isArray(o.childDeductions) ? o.childDeductions : d.childDeductions;
+  return {
+    year: num(o.year, d.year), siEmployee: num(o.siEmployee, d.siEmployee), siEmployer: num(o.siEmployer, d.siEmployer), siMonthlyCap: num(o.siMonthlyCap, d.siMonthlyCap),
+    gesyEmployee: num(o.gesyEmployee, d.gesyEmployee), gesyEmployer: num(o.gesyEmployer, d.gesyEmployer), gesyAnnualCap: num(o.gesyAnnualCap, d.gesyAnnualCap),
+    cohesion: num(o.cohesion, d.cohesion), redundancy: num(o.redundancy, d.redundancy), training: num(o.training, d.training),
+    holidayFundExempt: typeof o.holidayFundExempt === 'boolean' ? o.holidayFundExempt : d.holidayFundExempt, holidayFund: num(o.holidayFund, d.holidayFund),
+    taxBands: bands, reliefCapFraction: num(o.reliefCapFraction, d.reliefCapFraction),
+    childDeductions: [num(cd[0], d.childDeductions[0]), num(cd[1], d.childDeductions[1]), num(cd[2], d.childDeductions[2])],
+    housingCap: num(o.housingCap, d.housingCap), greenCap: num(o.greenCap, d.greenCap),
+    minWageStart: num(o.minWageStart, d.minWageStart), minWageAfter6: num(o.minWageAfter6, d.minWageAfter6),
+    leaveDays5: num(o.leaveDays5, d.leaveDays5), leaveDays6: num(o.leaveDays6, d.leaveDays6),
+    weeklyHours: num(o.weeklyHours, d.weeklyHours), overtimeMultiplier: num(o.overtimeMultiplier, d.overtimeMultiplier),
+    payDay: num(o.payDay, d.payDay), thirteenthMonth: num(o.thirteenthMonth, d.thirteenthMonth),
+  };
+}
 
-function annualTax(annualTaxable: number): number {
+function annualTax(annualTaxable: number, rules: PayrollRules): number {
   let tax = 0;
   let lower = 0;
-  for (const band of PAYROLL_RATES.taxBands) {
+  for (const band of rules.taxBands) {
+    const upTo = band.upTo ?? Infinity;
     if (annualTaxable <= lower) break;
-    const taxedInBand = Math.min(annualTaxable, band.upTo) - lower;
-    tax += taxedInBand * band.rate;
-    lower = band.upTo;
+    tax += (Math.min(annualTaxable, upTo) - lower) * band.rate / 100;
+    lower = upTo;
   }
   return tax;
 }
 
-function marginalRate(annualTaxable: number): number {
-  for (const band of PAYROLL_RATES.taxBands) {
-    if (annualTaxable <= band.upTo) return band.rate;
-  }
-  return PAYROLL_RATES.taxBands[PAYROLL_RATES.taxBands.length - 1].rate;
+function marginalRate(annualTaxable: number, rules: PayrollRules): number {
+  for (const band of rules.taxBands) if (annualTaxable <= (band.upTo ?? Infinity)) return band.rate / 100;
+  return (rules.taxBands[rules.taxBands.length - 1]?.rate ?? 0) / 100;
+}
+
+/** Ετήσιες φορολογικές εκπτώσεις του υπαλλήλου (νόμος 2026): παιδιά, ενοίκιο/τόκοι, πράσινες, ασφάλιστρα. */
+export function annualTaxReliefs(d: { children?: number; childIncomeEligible?: boolean; housingRelief?: number; greenRelief?: number; lifeInsurance?: number }, rules: PayrollRules = DEFAULT_PAYROLL_RULES): number {
+  const kids = Math.max(0, Math.floor(Number(d.children ?? 0)));
+  let child = 0;
+  if (kids && d.childIncomeEligible !== false) for (let i = 1; i <= kids; i++) child += rules.childDeductions[Math.min(i, 3) - 1];
+  return child + Math.min(Number(d.housingRelief ?? 0), rules.housingCap) + Math.min(Number(d.greenRelief ?? 0), rules.greenCap) + Math.max(0, Number(d.lifeInsurance ?? 0));
 }
 
 export interface PayrollExtras {
@@ -72,6 +119,10 @@ export interface PayrollExtras {
   generalAccident?: number;
   /** Χειροκίνητος φόρος (αντικαθιστά τον υπολογισμό). */
   taxOverride?: number | null;
+  /** Ετήσιες φορολογικές εκπτώσεις (παιδιά, ενοίκιο, πράσινες, ασφάλιστρα). */
+  annualReliefs?: number;
+  /** Υπερωρίες: ποσό του μήνα (ώρες × ωρομίσθιο × συντελεστής). */
+  overtimePay?: number;
 }
 
 export interface PayrollBreakdown {
@@ -80,7 +131,7 @@ export interface PayrollBreakdown {
   commission: number;
   thirteenthSalary: number;
   allowances: number;
-  thirteenthAdjustment: number; otherEarnings: number; basicArrears: number; annualHoliday: number; utilities: number; bikCar: number; fuelAllowance: number;
+  thirteenthAdjustment: number; otherEarnings: number; basicArrears: number; annualHoliday: number; utilities: number; bikCar: number; fuelAllowance: number; overtimePay: number;
   grossPay: number;
   insurable: number;
   // employee deductions
@@ -104,30 +155,32 @@ export interface PayrollBreakdown {
   redundancy: number;
   training: number;
   thirteenthProvision: number;
-  generalAccident: number; cohesionNoSI: number;
+  generalAccident: number; cohesionNoSI: number; holidayFund: number;
   employerContributions: number;
   employerCost: number;        // grossPay + employer contributions
 }
 
-export function computePayroll(baseGross: number, extras: PayrollExtras = {}): PayrollBreakdown {
+export function computePayroll(baseGross: number, extras: PayrollExtras = {}, rules: PayrollRules = DEFAULT_PAYROLL_RULES): PayrollBreakdown {
   const n = (v?: number | null) => (Number.isFinite(v) ? Number(v) : 0);
   const bonus = n(extras.bonus), commission = n(extras.commission), otherDeductions = n(extras.otherDeductions), advances = n(extras.advances);
   const thirteenthSalary = n(extras.thirteenthSalary), allowances = n(extras.allowances);
   const thirteenthAdjustment = n(extras.thirteenthAdjustment), otherEarnings = n(extras.otherEarnings), basicArrears = n(extras.basicArrears), annualHoliday = n(extras.annualHoliday);
-  const fuelAllowance = n(extras.fuelAllowance);
+  const fuelAllowance = n(extras.fuelAllowance), overtimePay = n(extras.overtimePay);
   const utilities = n(extras.utilities), bikCar = n(extras.bikCar), loan = n(extras.loan), rent = n(extras.rent), generalAccident = n(extras.generalAccident);
-  const variable = bonus + commission + thirteenthSalary + thirteenthAdjustment + otherEarnings + basicArrears + annualHoliday + fuelAllowance;
+  const variable = bonus + commission + thirteenthSalary + thirteenthAdjustment + otherEarnings + basicArrears + annualHoliday + fuelAllowance + overtimePay;
   const grossPay = baseGross + variable + allowances + utilities + bikCar;
   const insurableRaw = baseGross + variable;
   const gesyBase = insurableRaw + bikCar;
   // Όπως στα κυπριακά συστήματα μισθοδοσίας: ασφαλιστέες αποδοχές σε ακέραια ευρώ,
   // εισφορές ΚΑ στρογγυλεμένες στο λεπτό, ΓεΣΥ / Ταμεία με αποκοπή (όχι στρογγύλεμα).
   const cut = (x: number) => Math.floor(x * 100 + 1e-6) / 100;
-  const insurable = Math.min(Math.round(insurableRaw), PAYROLL_RATES.socialInsurance.monthlyCap);
-  const socialInsuranceEmployee = Math.round(insurable * PAYROLL_RATES.socialInsurance.employee * 100) / 100;
-  const socialInsuranceEmployer = Math.round(insurable * PAYROLL_RATES.socialInsurance.employer * 100) / 100;
-  const gesyEmployee = cut(gesyBase * PAYROLL_RATES.gesy.employee);
-  const gesyEmployer = cut(gesyBase * PAYROLL_RATES.gesy.employer);
+  const pct = (x: number) => x / 100;
+  const insurable = Math.min(Math.round(insurableRaw), rules.siMonthlyCap);
+  const socialInsuranceEmployee = Math.round(insurable * pct(rules.siEmployee) * 100) / 100;
+  const socialInsuranceEmployer = Math.round(insurable * pct(rules.siEmployer) * 100) / 100;
+  const gesyCapped = Math.min(gesyBase, rules.gesyAnnualCap / 12);
+  const gesyEmployee = cut(gesyCapped * pct(rules.gesyEmployee));
+  const gesyEmployer = cut(gesyCapped * pct(rules.gesyEmployer));
   const providentEmployee = baseGross * n(extras.providentEmployeePct) / 100;
   const providentEmployer = baseGross * n(extras.providentEmployerPct) / 100;
   const medicalEmployee = n(extras.medicalEmployee), medicalEmployer = n(extras.medicalEmployer);
@@ -136,26 +189,30 @@ export function computePayroll(baseGross: number, extras: PayrollExtras = {}): P
   // μοιρασμένο σε 12 ή 13 δόσεις· τα έκτακτα φορολογούνται με τον οριακό συντελεστή.
   const periods = extras.hasThirteenth ? 13 : 12;
   const annualGross = baseGross * periods;
-  const annualRelief = Math.min(annualGross * (PAYROLL_RATES.socialInsurance.employee + PAYROLL_RATES.gesy.employee) + providentEmployee * 12, annualGross / 5 + annualGross * PAYROLL_RATES.gesy.employee);
+  // ΚΑ + Ταμείο Προνοίας + ασφάλιστρα εκπίπτουν μέχρι το 1/5 του εισοδήματος· το ΓεΣΥ εκπίπτει ολόκληρο.
+  const contribRelief = Math.min(annualGross * pct(rules.siEmployee) + providentEmployee * 12, annualGross * pct(rules.reliefCapFraction));
+  const annualRelief = contribRelief + annualGross * pct(rules.gesyEmployee) + n(extras.annualReliefs);
   const annualTaxable = Math.max(0, annualGross - annualRelief);
-  const payeBase = annualTax(annualTaxable) / periods;
-  const computedPaye = payeBase + (bonus + commission + thirteenthAdjustment + otherEarnings + basicArrears + annualHoliday + fuelAllowance + bikCar) * marginalRate(annualTaxable) + (thirteenthSalary > 0 ? payeBase * (thirteenthSalary / Math.max(baseGross, 1)) : 0);
+  const payeBase = annualTax(annualTaxable, rules) / periods;
+  const computedPaye = payeBase + (bonus + commission + thirteenthAdjustment + otherEarnings + basicArrears + annualHoliday + fuelAllowance + overtimePay + bikCar) * marginalRate(annualTaxable, rules) + (thirteenthSalary > 0 ? payeBase * (thirteenthSalary / Math.max(baseGross, 1)) : 0);
   const paye = extras.taxOverride != null && Number.isFinite(extras.taxOverride) ? Math.max(0, Number(extras.taxOverride)) : computedPaye;
 
-  const socialCohesion = cut(insurableRaw * PAYROLL_RATES.employerOther.socialCohesion);
-  const redundancy = cut(Math.min(insurableRaw, PAYROLL_RATES.socialInsurance.monthlyCap) * PAYROLL_RATES.employerOther.redundancy);
-  const training = cut(Math.min(insurableRaw, PAYROLL_RATES.socialInsurance.monthlyCap) * PAYROLL_RATES.employerOther.training);
+  const socialCohesion = cut(insurableRaw * pct(rules.cohesion));
+  const redundancy = cut(Math.min(insurableRaw, rules.siMonthlyCap) * pct(rules.redundancy));
+  const training = cut(Math.min(insurableRaw, rules.siMonthlyCap) * pct(rules.training));
+  // Κεντρικό Ταμείο Αδειών: 8% στις ασφαλιστέες αποδοχές, εκτός αν η εταιρεία έχει εξαίρεση.
+  const holidayFund = rules.holidayFundExempt ? 0 : cut(Math.min(insurableRaw, rules.siMonthlyCap) * pct(rules.holidayFund));
   const thirteenthProvision = extras.hasThirteenth ? baseGross / 12 : 0;
 
   const statutoryDeductions = socialInsuranceEmployee + gesyEmployee + paye;
   const totalDeductions = statutoryDeductions + providentEmployee + medicalEmployee + otherDeductions + loan + rent;
   const netPayable = grossPay - bikCar - totalDeductions - advances; // το ωφέλημα σε είδος δεν πληρώνεται σε μετρητά
-  const employerContributions = socialInsuranceEmployer + gesyEmployer + providentEmployer + medicalEmployer + socialCohesion + redundancy + training + thirteenthProvision + generalAccident;
+  const employerContributions = socialInsuranceEmployer + gesyEmployer + providentEmployer + medicalEmployer + socialCohesion + redundancy + training + thirteenthProvision + generalAccident + holidayFund;
 
   const r = (x: number) => Math.round(x * 100) / 100;
   return {
     baseGross: r(baseGross), bonus: r(bonus), commission: r(commission), thirteenthSalary: r(thirteenthSalary), allowances: r(allowances), grossPay: r(grossPay), insurable: r(insurable),
-    thirteenthAdjustment: r(thirteenthAdjustment), otherEarnings: r(otherEarnings), basicArrears: r(basicArrears), annualHoliday: r(annualHoliday), utilities: r(utilities), bikCar: r(bikCar), fuelAllowance: r(fuelAllowance),
+    thirteenthAdjustment: r(thirteenthAdjustment), otherEarnings: r(otherEarnings), basicArrears: r(basicArrears), annualHoliday: r(annualHoliday), utilities: r(utilities), bikCar: r(bikCar), fuelAllowance: r(fuelAllowance), overtimePay: r(overtimePay), holidayFund: r(holidayFund),
     loan: r(loan), rent: r(rent), tax2: 0, generalAccident: r(generalAccident), cohesionNoSI: 0,
     socialInsuranceEmployee: r(socialInsuranceEmployee), gesyEmployee: r(gesyEmployee), providentEmployee: r(providentEmployee), medicalEmployee: r(medicalEmployee), paye: r(paye),
     otherDeductions: r(otherDeductions), statutoryDeductions: r(statutoryDeductions), totalDeductions: r(totalDeductions),
@@ -168,16 +225,18 @@ export function computePayroll(baseGross: number, extras: PayrollExtras = {}): P
 
 /** Γραμμές εκκαθαριστικού (ίδιες στην οθόνη και στο PDF). */
 export type SlipLine = [key: string, label: string];
-export const EARNING_LINES: SlipLine[] = [['baseGross', 'Basic'], ['thirteenthAdjustment', '13th Adjustm'], ['otherEarnings', 'Other Earn'], ['basicArrears', 'Basic Arr.'], ['thirteenthSalary', '13Th Sal.'], ['annualHoliday', 'Annual Hol'], ['utilities', 'Utilities'], ['bonus', 'Perf.Bonus'], ['commission', 'Commission'], ['fuelAllowance', 'Fuel Allow'], ['bikCar', '+BIK Car'], ['allowances', 'Teleph. Allow']];
+export const EARNING_LINES: SlipLine[] = [['baseGross', 'Basic'], ['thirteenthAdjustment', '13th Adjustm'], ['otherEarnings', 'Other Earn'], ['basicArrears', 'Basic Arr.'], ['thirteenthSalary', '13Th Sal.'], ['annualHoliday', 'Annual Hol'], ['utilities', 'Utilities'], ['bonus', 'Perf.Bonus'], ['commission', 'Commission'], ['overtimePay', 'Overtime'], ['fuelAllowance', 'Fuel Allow'], ['bikCar', '+BIK Car'], ['allowances', 'Teleph. Allow']];
 export const DEDUCTION_LINES: SlipLine[] = [['socialInsuranceEmployee', 'Social Ins'], ['providentEmployee', 'Prov.F.'], ['paye', 'Tax-1'], ['tax2', 'Tax-2'], ['advances', 'Advances'], ['otherDeductions', 'Other Ded.'], ['medicalEmployee', 'Med.Scheme'], ['loan', 'Prf.Loan'], ['rent', 'Rent'], ['gesyEmployee', 'G.H.S.-SI']];
-export const CONTRIBUTION_LINES: SlipLine[] = [['socialInsuranceEmployer', 'Social Ins'], ['providentEmployer', 'Prov.F.'], ['socialCohesion', 'Soc. fund'], ['redundancy', 'Redundancy'], ['training', 'Ind.Train.'], ['medicalEmployer', 'Med.Scheme'], ['generalAccident', 'Gen.Acc.'], ['thirteenthProvision', '13th Prov.'], ['gesyEmployer', 'G.H.S.-SI'], ['cohesionNoSI', 'Coh.No SI']];
+export const CONTRIBUTION_LINES: SlipLine[] = [['socialInsuranceEmployer', 'Social Ins'], ['providentEmployer', 'Prov.F.'], ['socialCohesion', 'Soc. fund'], ['redundancy', 'Redundancy'], ['training', 'Ind.Train.'], ['medicalEmployer', 'Med.Scheme'], ['generalAccident', 'Gen.Acc.'], ['thirteenthProvision', '13th Prov.'], ['gesyEmployer', 'G.H.S.-SI'], ['holidayFund', 'Holiday Fund'], ['cohesionNoSI', 'Coh.No SI']];
 /** Γραμμές «Transactions» (ώρες / μέρες) — αποθηκεύονται στο breakdown.tx. */
 export const TRANSACTION_LINES: SlipLine[] = [['justHrs', 'Just.Hrs'], ['unjustHrs', 'Unjust.Hrs'], ['workHours', 'Work Hours'], ['jAbsDays', 'J.Abs.Days'], ['unjusDays', 'Unjus.Days'], ['workDays', 'Work Days'], ['ovtHrs', 'Ovt Hrs1:1'], ['anHolHrs', 'An.Hol.Hrs']];
 /** Γραμμές που εμφανίζονται μόνο όταν έχουν ποσό (δεν υπάρχουν στο τυπικό εκκαθαριστικό). */
-export const OPTIONAL_LINES = ['commission', 'fuelAllowance'];
+export const OPTIONAL_LINES = ['commission', 'fuelAllowance', 'overtimePay', 'holidayFund'];
 
 /** Τυπικές ώρες εργασίας την εβδομάδα (Κύπρος). */
 export const STANDARD_WEEKLY_HOURS = 40;
+/** Συμβατότητα: τα βασικά ποσοστά 2026. */
+export const PAYROLL_RATES = DEFAULT_PAYROLL_RULES;
 /** Ωρομίσθιο: μηνιαίος μισθός × 12 / 52 / ώρες εβδομάδας. */
 export const hourlyRate = (monthly: number, weekly = STANDARD_WEEKLY_HOURS) => (monthly > 0 && weekly > 0 ? Math.round((monthly * 12 / 52 / weekly) * 100) / 100 : 0);
 /** Εργάσιμες μέρες ενός μήνα (πενθήμερο: Δευ–Παρ, εξαήμερο: Δευ–Σαβ). */
@@ -210,27 +269,29 @@ export interface EmployeePayroll {
   companyCar?: boolean; carBik?: number;
   /** Δικαιούται bonus. */
   bonusEligible?: boolean;
+  /** Φορολογικές εκπτώσεις 2026: παιδιά (ανά γονέα), ενοίκιο/τόκοι, πράσινες, ασφάλιστρα ζωής (€/έτος). */
+  children?: number; childIncomeEligible?: boolean; housingRelief?: number; greenRelief?: number; lifeInsurance?: number;
   /** Εκτός μισθοδοσίας (π.χ. ο ιδιοκτήτης). */
   excluded?: boolean;
 }
 
 /** Gross up a net-agreed monthly salary (binary search over the take-home of the basic). */
-export function grossFromNet(targetNet: number, extras: PayrollExtras = {}): number {
+export function grossFromNet(targetNet: number, extras: PayrollExtras = {}, rules: PayrollRules = DEFAULT_PAYROLL_RULES): number {
   if (targetNet <= 0) return 0;
   const base = { ...extras, bonus: 0, commission: 0, advances: 0, otherDeductions: 0, allowances: 0, thirteenthSalary: 0 };
   let lo = targetNet;
   let hi = targetNet * 2.2;
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2;
-    if (computePayroll(mid, base).netPayable > targetNet) hi = mid;
+    if (computePayroll(mid, base, rules).netPayable > targetNet) hi = mid;
     else lo = mid;
   }
   return Math.round(((lo + hi) / 2) * 100) / 100;
 }
 
 /** Resolve the monthly gross given an agreed salary that may be net or gross. */
-export function resolveGross(agreedSalary: number, basis: 'net' | 'gross', extras: PayrollExtras = {}): number {
-  return basis === 'net' ? grossFromNet(agreedSalary, extras) : agreedSalary;
+export function resolveGross(agreedSalary: number, basis: 'net' | 'gross', extras: PayrollExtras = {}, rules: PayrollRules = DEFAULT_PAYROLL_RULES): number {
+  return basis === 'net' ? grossFromNet(agreedSalary, extras, rules) : agreedSalary;
 }
 
 /** Παροχές της καρτέλας υπαλλήλου όπως προκύπτουν από τα στοιχεία μισθοδοσίας. */

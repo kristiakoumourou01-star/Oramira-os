@@ -1,6 +1,7 @@
 'use server';
 
 import { benefitsFrom, type EmployeePayroll } from '@/lib/payroll';
+import { ensureStatutoryLeave } from '@/lib/leave-defaults';
 import { headers } from 'next/headers';
 
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from '@/lib/supabase/server';
@@ -313,6 +314,7 @@ async function saveStaffDetails(service: ReturnType<typeof createSupabaseService
   if (d.payroll) row.benefits = benefitsFrom(d.payroll);
   if (Object.keys(row).length) await service.from('profiles').update(row as any).eq('id', id);
   if (d.payroll) await (service as any).from('employee_payroll').upsert({ profile_id: id, data: d.payroll, updated_at: new Date().toISOString() });
+  if (d.employmentType ? !['owner', 'contractor'].includes(d.employmentType) : true) await ensureStatutoryLeave(id, d.workDays === 6 ? 6 : 5, d.startDate);
   if (d.agreedSalary && d.agreedSalary > 0) await (service as any).from('salary_history').insert({ profile_id: id, salary: d.agreedSalary, basis: d.salaryBasis === 'net' ? 'net' : 'gross', effective_from: d.startDate || new Date().toISOString().slice(0, 10), note: 'Αρχικός μισθός' });
   if (d.calendarColor) await service.from('profiles').update({ calendar_color: d.calendarColor } as any).eq('id', id);
 }
