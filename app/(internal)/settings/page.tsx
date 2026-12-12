@@ -5,7 +5,7 @@ import { getBranding } from '@/lib/branding';
 import { getOrgSettingsRaw } from '@/lib/org-settings';
 import { isCalendarConnected } from '@/lib/calendar-sync';
 import { listSeries } from '@/lib/invoices';
-import { recentErasures, gdprMissing } from '@/lib/gdpr';
+import { recentErasures, gdprMissing, loadBreaches } from '@/lib/gdpr';
 import { SettingsScreen } from '@/components/admin/SettingsScreen';
 import { loadPayrollRules } from '@/lib/payslip-data';
 import { requestLocale } from '@/lib/locale-server';
@@ -26,7 +26,7 @@ export const dynamic = 'force-dynamic';
 export default async function SettingsPage({ searchParams }: { searchParams: { section?: string } }) {
   const profile = await requireRole(['admin']);
   const initialSection = getSection(searchParams.section).key as SettingsKey;
-  const isGdpr = initialSection === 'privacy';
+  const isGdpr = initialSection === 'privacy' || (initialSection as string) === 'gdpr';
   const needSeries = initialSection === 'vats' || initialSection === 'receipts';
   // Email: φεύγει με Resend ή, αλλιώς, από το Gmail ενός Admin που έχει συνδέσει Google.
   const gmailReady = await (async () => {
@@ -36,11 +36,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: { s
       return (count ?? 0) > 0;
     } catch { return false; }
   })();
-  const [branding, settings, conn, docSeries, erasures, gdprMiss] = await Promise.all([
+  const [branding, settings, conn, docSeries, erasures, gdprMiss, breaches] = await Promise.all([
     getBranding(), getOrgSettingsRaw(), isCalendarConnected(profile.id),
     needSeries ? listSeries() : Promise.resolve({ series: [], missing: false }),
     isGdpr ? recentErasures() : Promise.resolve([]),
     isGdpr ? gdprMissing() : Promise.resolve(false),
+    isGdpr ? loadBreaches() : Promise.resolve([]),
   ]);
   const team = initialSection === 'leads' ? await loadLeadTeam() : [];
   const sb = await createSupabaseServerClient();
@@ -100,6 +101,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: { s
       seriesMissing={docSeries.missing}
       erasures={erasures}
       gdprMissing={gdprMiss}
+      breaches={breaches}
       team={team}
       extra={extra}
       payrollRules={initialSection === 'payroll' ? await loadPayrollRules() : null}

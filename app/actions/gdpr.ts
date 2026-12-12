@@ -59,3 +59,21 @@ export async function runRetentionNow(): Promise<GdprResult> {
     return { ok: false, error: e instanceof Error ? e.message : 'Απέτυχε.' };
   }
 }
+
+/** Settings → GDPR → Μητρώο παραβιάσεων: νέο περιστατικό ή αλλαγή. Μόνο Admin. */
+export async function saveBreach(input: unknown): Promise<GdprResult & { id?: string }> {
+  const profile = await requireRole(['admin']);
+  const { cleanBreach } = await import('@/lib/breaches-shared');
+  const c = cleanBreach(input);
+  if (!c.ok) return c;
+  const { id, ...row } = c.value;
+  const svc = createSupabaseServiceRoleClient() as any;
+  const now = new Date().toISOString();
+  const res = id
+    ? await svc.from('data_breaches').update({ ...row, updated_at: now }).eq('id', id).select('id').single()
+    : await svc.from('data_breaches').insert({ ...row, created_by: profile.id }).select('id').single();
+  if (res.error) return { ok: false, error: /does not exist|schema cache/i.test(res.error.message) ? 'Χρειάζεται πρώτα η αλλαγή στη βάση (migration 0124).' : res.error.message };
+  await logActivity({ entityType: 'data_breach', entityId: res.data.id, action: id ? 'breach_updated' : 'breach_logged', metadata: { risk: row.risk, status: row.status } });
+  revalidatePath('/settings');
+  return { ok: true, id: res.data.id };
+}

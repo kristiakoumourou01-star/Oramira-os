@@ -7,7 +7,7 @@ import { formatTime, formatWeekdayDate } from '@/lib/format';
 import { PhoneInput } from '@/components/ui/PhoneInput';
 
 interface Agent { id: string; name: string | null; avatarUrl: string | null }
-export interface ConsentWording { consent: string; marketing: string; required: boolean; marketingDefault: boolean }
+export interface ConsentWording { consent: string; marketing: string; required: boolean; marketingDefault: boolean; privacyUrl?: string | null }
 
 /**
  * Public booking widget — the customer-facing surface. Two taps: pick a slot,
@@ -129,6 +129,7 @@ export function BookingWidget({ agent, days, totalSlots, project, consentWording
               <div className="space-y-1.5 text-[12px] leading-snug text-charcoal-600/80">
                 <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span>{consentWording.consent}{consentWording.required ? ' *' : ''}</span></label>
                 <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} /><span>{consentWording.marketing}</span></label>
+                {consentWording.privacyUrl && <p className="pl-5"><a href={consentWording.privacyUrl} target="_blank" rel="noopener noreferrer" className="underline hover:text-forest">Privacy Policy</a></p>}
               </div>
             )}
             {error && <p className="text-sm text-signal-danger">{error}</p>}
