@@ -41,6 +41,7 @@ export default async function MobileAppPage() {
     unitsAvailable: info.reduce((n, p) => n + p.available, 0),
     me: me.fullName ?? '',
   };
-  const url = (process.env.NEXT_PUBLIC_APP_URL || 'https://oramira-os-3mbm.vercel.app').replace(/\/$/, '');
+  const env = (process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/$/, '');
+  const url = env && !/vercel\.app$/.test(env) ? env : 'https://app.oramiraltd.com';
   return <MobileAppBuilder initial={cfg} projects={info} installUrl={url} company={brand?.company_name || 'Oramira'} stats={stats} canEdit={canEdit} signInCode={signInCode} />;
 }
