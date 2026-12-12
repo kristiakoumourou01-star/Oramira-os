@@ -228,8 +228,13 @@ export function MobileAppSettingsPanel({ cfg, set, canEdit, signInCode, setSignI
           </div>
         </Sec>
 
-        <Sec id="install" title="Εγκατάσταση στο κινητό" note="Η εφαρμογή μπαίνει στο κινητό σαν κανονική εφαρμογή, χωρίς App Store και χωρίς κόστος. Στείλτε το link στους πελάτες και στην ομάδα.">
-          <CopyField url={installUrl} />
+        <Sec id="install" title="Εγκατάσταση στο κινητό" note="Η εφαρμογή μπαίνει στο κινητό σαν κανονική εφαρμογή, χωρίς App Store και χωρίς κόστος. Κάθε φορά που ανοίγει, φέρνει τη διάταξη που αποθηκεύσατε εδώ — δεν χρειάζεται νέα εγκατάσταση.">
+          <div className="space-y-2">
+            <p className="text-[13px] font-semibold text-charcoal">Εφαρμογή πελατών</p>
+            <CopyField url={`${installUrl}/app`} />
+            <p className="pt-1 text-[13px] font-semibold text-charcoal">Εφαρμογή ομάδας</p>
+            <CopyField url={`${installUrl}/team`} />
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-stone-line p-3 text-[14px] text-charcoal-600"><p className="mb-1 flex items-center gap-1.5 font-semibold text-charcoal"><Apple size={14} /> iPhone</p><p className="text-[12.5px]">Safari → Κοινοποίηση → «Προσθήκη στην οθόνη Αφετηρίας».</p></div>
             <div className="rounded-xl border border-stone-line p-3 text-[14px] text-charcoal-600"><p className="mb-1 flex items-center gap-1.5 font-semibold text-charcoal"><Smartphone size={14} /> Android</p><p className="text-[12.5px]">Chrome → ⋮ → «Εγκατάσταση εφαρμογής».</p></div>

@@ -18,7 +18,7 @@ const PORTAL_PREFIX_TO_ROLE: Record<string, string> = {
   '/contractor': 'contractor',
 };
 
-const PUBLIC_PATHS = ['/api/perf', '/login', '/invite', '/reset-password', '/book', '/auth/signout', '/selection/', '/manifest.webmanifest'];
+const PUBLIC_PATHS = ['/api/perf', '/login', '/invite', '/reset-password', '/book', '/auth/signout', '/selection/', '/manifest.webmanifest', '/app/manifest.webmanifest', '/team/manifest.webmanifest'];
 
 /** Times the guard; slow runs (sign-in check + role lookup) show up in the logs as «[perf] middleware …». */
 export async function middleware(request: NextRequest) {
@@ -119,7 +119,8 @@ async function guard(request: NextRequest) {
     path.startsWith('/tasks') ||
     path.startsWith('/benefits') ||
     path.startsWith('/homeowner-requests') ||
-    path.startsWith('/settings');
+    path.startsWith('/settings') ||
+    path === '/team' || path.startsWith('/team/');
 
   if (isInternalPath && !STAFF_ROLES.has(role)) {
     return NextResponse.redirect(new URL(`/${role}`, request.url));

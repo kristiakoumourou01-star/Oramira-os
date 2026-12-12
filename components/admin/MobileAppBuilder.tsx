@@ -16,6 +16,8 @@ import { saveMobileApp } from '@/app/actions/mobile-app';
 import { useDragSort, moveItem } from '@/components/ui/useDragSort';
 import { Switch } from '@/components/admin/PermissionMatrix';
 import { formatCurrency } from '@/lib/format';
+import { AppHome } from '@/components/mobile/AppHome';
+import { adminTabs, customerTabs, sampleAdminData, sampleCustomerData } from '@/lib/mobile-app-data-shared';
 import { catalogFor, defaultBlocks, type BlockDef, type MobileAppKind, type MobileAppSettings, type MobileBlock } from '@/lib/mobile-app-shared';
 
 type Tab = 'home' | 'content' | 'settings';
@@ -303,70 +305,21 @@ function HowItWorks() {
 
 /** Ζωντανή προεπισκόπηση της αρχικής οθόνης σε κινητό (πελάτες ή ομάδα). */
 function Phone({ kind, cfg, projects, company, stats }: { kind: MobileAppKind; cfg: MobileAppSettings; projects: (MobileProjectInfo & { tagline?: string })[]; company: string; stats: AdminPreviewStats }) {
-  const blocks = kind === 'admin' ? cfg.adminBlocks : cfg.blocks;
-  const cat = catalogFor(kind);
-  const t = (k: string) => blocks.find((b) => b.key === k)?.title ?? cat.find((c) => c.key === k)?.label ?? k;
-  const tx = (k: string) => blocks.find((b) => b.key === k)?.text;
-  const im = (k: string) => blocks.find((b) => b.key === k)?.image;
-  const bt = (k: string) => blocks.find((b) => b.key === k)?.button;
-  const pic = (k: string, cls: string, fallback = 'bg-forest/20') => {
-    const u = im(k);
-    // eslint-disable-next-line @next/next/no-img-element
-    return u ? <img src={u} alt="" className={`${cls} w-full object-cover`} /> : <div className={`${cls} ${fallback}`} />;
-  };
-  const Head = ({ k, icon: I }: { k: string; icon: any }) => <p className="mb-1.5 flex items-center justify-between text-[12px] font-semibold text-charcoal"><span className="flex items-center gap-1.5"><I size={12} className="text-forest" /><span>{t(k)}</span></span><span className="text-[10px] font-normal text-forest">Όλα</span></p>;
-  const card = 'rounded-xl bg-white p-2.5 shadow-sm';
-  const sample = projects[0]?.name ?? 'Oramira';
-
-  const customer: Record<string, React.ReactNode> = {
-    hero: <div className="relative overflow-hidden rounded-2xl bg-forest text-white">{pic('hero', 'h-40', 'bg-forest')}<div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-charcoal/80 to-transparent p-3"><p className="text-[14px] font-semibold">{t('hero')}</p>{tx('hero') && <p className="text-[11px] text-white/85">{tx('hero')}</p>}{bt('hero') && <span className="mt-1.5 inline-block rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-charcoal">{bt('hero')}</span>}</div></div>,
-    banner: <div className="overflow-hidden rounded-2xl bg-forest text-white">{im('banner') && pic('banner', 'h-24')}<div className="p-3"><p className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-white/75"><Megaphone size={10} /> <span>{t('banner')}</span></p><p className="mt-1 text-[13px] font-semibold">{tx('banner') || 'Νέο έργο — δείτε τις πρώτες μονάδες'}</p>{bt('banner') && <span className="mt-2 inline-block rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-forest">{bt('banner')}</span>}</div></div>,
-    my_unit: <div><Head k="my_unit" icon={Home} /><div className={card}>{pic('my_unit', 'h-16 rounded-lg')}<p className="mt-1.5 text-[12px] font-semibold" data-no-tr>{sample}</p><p className="text-[10px] text-charcoal-600">Υπό κατασκευή</p></div></div>,
-    construction: cfg.showConstruction ? <div><Head k="construction" icon={Hammer} /><div className={card}>{im('construction') && pic('construction', 'mb-2 h-16 rounded-lg')}<div className="flex justify-between text-[11px]"><span>Σκελετός</span><b className="text-forest">62%</b></div><div className="mt-1 h-1.5 rounded-full bg-stone-100"><div className="h-full w-[62%] rounded-full bg-forest" /></div></div></div> : null,
-    payments: cfg.showPayments ? <div><Head k="payments" icon={CreditCard} /><div className={`flex items-center justify-between ${card}`}><span><p className="text-[11px] text-charcoal-600">Επόμενη δόση</p><p className="text-[13px] font-semibold">{formatCurrency(72150)}</p></span><span className="rounded-full bg-forest/10 px-2 py-0.5 text-[10px] text-forest">σε 12 ημ.</span></div></div> : null,
-    documents: cfg.showDocuments ? <div><Head k="documents" icon={FileText} /><div className="space-y-1">{['Συμβόλαιο αγοράς', 'Κάτοψη'].map((d) => <p key={d} className="flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[11px] shadow-sm"><FileText size={11} className="text-forest" />{d}</p>)}</div></div> : null,
-    maintenance: cfg.allowMaintenance ? <div className={`flex items-center gap-2 ${card}`}><span className="flex h-8 w-8 items-center justify-center rounded-lg icon-tile"><Wrench size={14} /></span><span><p className="text-[12px] font-semibold">{t('maintenance')}</p><p className="text-[10px] text-charcoal-600">Δηλώστε βλάβη με φωτογραφία</p></span></div> : null,
-    projects: <div><Head k="projects" icon={Building2} /><div className="flex gap-2 overflow-hidden">{(projects.length ? projects : [{ id: 'x', name: 'Oramira', location: '', available: 4, total: 4, fromPrice: 650000 } as MobileProjectInfo & { tagline?: string }]).slice(0, 3).map((p) => <div key={p.id} className="w-36 shrink-0 rounded-xl bg-white p-2 shadow-sm">{pic('projects', 'h-14 rounded-lg', 'bg-forest/25')}<p className="mt-1 truncate text-[11px] font-semibold" data-no-tr>{p.name}</p><p className="truncate text-[10px] text-charcoal-600" data-no-tr>{p.tagline || p.location || ''}</p>{(cfg.showAvailability || cfg.showPrices) && <p className="mt-0.5 flex flex-wrap gap-x-1 text-[10px] text-forest">{cfg.showAvailability && <span><span>{p.available}</span> <span>διαθέσιμες</span></span>}{cfg.showPrices && p.fromPrice ? <span><span>από</span> <span>{formatCurrency(p.fromPrice)}</span></span> : null}</p>}</div>)}</div></div>,
-    viewings: cfg.allowViewings ? <div className="flex items-center gap-2 rounded-xl bg-forest p-2.5 text-white"><Calendar size={14} /><span className="text-[12px] font-semibold">{t('viewings')}</span></div> : null,
-    benefits: <div><Head k="benefits" icon={Gift} /><div className="flex gap-2 overflow-hidden">{['-15%', '-10%'].map((d) => <div key={d} className={`min-w-[120px] flex-1 overflow-hidden p-0 ${card}`}>{pic('benefits', 'h-12 w-full', 'bg-forest/15')}<p className="px-2 pt-1 text-[11px] font-semibold">{d}</p><p className="px-2 pb-1.5 text-[10px] text-charcoal-600">Συνεργάτης</p></div>)}</div></div>,
-    agent: <div><Head k="agent" icon={User} /><div className={`flex items-center gap-2 ${card}`}><span className="flex h-8 w-8 items-center justify-center rounded-full bg-forest text-[11px] font-semibold text-white">O</span><span className="flex-1"><p className="text-[12px] font-semibold">{company}</p><p className="text-[10px] text-charcoal-600">Σύμβουλος πωλήσεων</p></span><span className="flex h-7 w-7 items-center justify-center rounded-full icon-tile"><PhoneIcon size={12} /></span><span className="flex h-7 w-7 items-center justify-center rounded-full icon-tile"><MessageCircle size={12} /></span></div></div>,
-    notice: <div className={card}>{im('notice') && pic('notice', 'mb-2 h-20 rounded-lg')}<p className="flex items-center gap-1.5 text-[12px] font-semibold"><StickyNote size={12} className="text-forest" /><span>{t('notice')}</span></p><p className="mt-1 text-[11px] text-charcoal-600">{tx('notice') || 'Το κείμενό σας εδώ.'}</p></div>,
-  };
-
-  const kpi = (n: number, l: string) => <div className="rounded-xl bg-white p-2 text-center shadow-sm"><p className="text-[15px] font-semibold tabular-nums text-charcoal">{n}</p><p className="text-[9.5px] leading-tight text-charcoal-600">{l}</p></div>;
-  const admin: Record<string, React.ReactNode> = {
-    kpis: <div><Head k="kpis" icon={LayoutTemplate} /><div className="grid grid-cols-3 gap-1.5">{kpi(stats.leadsToday, 'νέα leads')}{kpi(stats.followupsDue, 'follow-ups')}{kpi(stats.unitsAvailable, 'διαθέσιμες')}</div></div>,
-    quick_actions: <div className="grid grid-cols-4 gap-1.5">{[[UserPlus, 'Lead'], [PhoneIcon, 'Κλήση'], [Calendar, 'Ραντεβού'], [ListChecks, 'Εργασία']].map(([I, l]: any) => <span key={l} className="flex flex-col items-center gap-1 rounded-xl bg-white py-2 text-[9.5px] text-charcoal shadow-sm"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-forest text-white"><I size={13} /></span>{l}</span>)}</div>,
-    agenda: <div><Head k="agenda" icon={Calendar} /><div className="space-y-1">{[['10:00', 'Προβολή'], ['13:30', 'Υπογραφή συμβολαίου']].map(([h, l]) => <p key={h} className="flex items-center gap-2 rounded-lg bg-white px-2.5 py-1.5 text-[11px] shadow-sm"><b className="tabular-nums text-forest">{h}</b><span>{l}</span></p>)}</div></div>,
-    followups: <div><Head k="followups" icon={ListChecks} /><div className={`flex items-center justify-between ${card}`}><span className="text-[11px] text-charcoal-600">Για σήμερα</span><b className="text-[14px] tabular-nums text-charcoal">{stats.followupsDue}</b></div></div>,
-    new_leads: <div><Head k="new_leads" icon={Inbox} /><div className={`flex items-center justify-between ${card}`}><span className="text-[11px] text-charcoal-600">Σήμερα</span><b className="text-[14px] tabular-nums text-charcoal">{stats.leadsToday}</b></div></div>,
-    tasks: <div><Head k="tasks" icon={ClipboardCheck} /><div className={`flex items-center justify-between ${card}`}><span className="text-[11px] text-charcoal-600">Ανοιχτές</span><b className="text-[14px] tabular-nums text-charcoal">{stats.openTasks}</b></div></div>,
-    approvals: <div><Head k="approvals" icon={Plane} /><div className={`flex items-center justify-between ${card}`}><span className="text-[11px] text-charcoal-600">Άδειες σε αναμονή</span><b className="text-[14px] tabular-nums text-charcoal">{stats.pendingLeave}</b></div></div>,
-    availability: <div><Head k="availability" icon={Building2} /><div className="space-y-1">{(projects.length ? projects : []).slice(0, 3).map((p) => <p key={p.id} className="flex items-center justify-between rounded-lg bg-white px-2.5 py-1.5 text-[11px] shadow-sm"><span className="truncate" data-no-tr>{p.name}</span><b className="tabular-nums text-forest">{p.available}/{p.total}</b></p>)}</div></div>,
-    announcement: <div className="overflow-hidden rounded-2xl bg-forest text-white">{im('announcement') && pic('announcement', 'h-24')}<div className="p-3"><p className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-white/75"><Megaphone size={10} /> <span>{t('announcement')}</span></p><p className="mt-1 text-[12px] font-semibold">{tx('announcement') || 'Μήνυμα της διοίκησης προς την ομάδα.'}</p>{bt('announcement') && <span className="mt-2 inline-block rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-forest">{bt('announcement')}</span>}</div></div>,
-  };
-
-  const enabled = kind === 'admin' ? cfg.adminEnabled : cfg.appEnabled;
-  const body = kind === 'admin' ? admin : customer;
-  const tabs: [any, string][] = kind === 'admin'
-    ? [[Home, 'Αρχική'], [Inbox, 'Leads'], [Calendar, 'Ημερολόγιο'], [ListChecks, 'Εργασίες'], [User, 'Προφίλ']]
-    : [[Home, 'Αρχική'], [Building2, 'Ακίνητα'], [Calendar, 'Ραντεβού'], [FileText, 'Έγγραφα'], [User, 'Προφίλ']];
+  // Η ίδια οθόνη με την πραγματική εφαρμογή (/app, /team), σε κλίμακα 80%.
+  const shown = cfg.projects.length ? projects.filter((p) => cfg.projects.find((x) => x.id === p.id)?.shown !== false) : projects;
+  const withTag = shown.map((p) => ({ ...p, tagline: cfg.projects.find((x) => x.id === p.id)?.tagline ?? p.tagline }));
+  const tabs = kind === 'admin' ? adminTabs(sampleAdminData(company, stats.me, stats, withTag).modules) : customerTabs('/buyer');
   return (
     <div>
-      <div className="force-light mx-auto w-[300px] max-w-full rounded-[42px] bg-[#2b2a27] p-2.5 shadow-overlay">
+      <div className="mx-auto w-[300px] max-w-full rounded-[42px] bg-[#2b2a27] p-2.5 shadow-overlay">
         <div className="relative h-[600px] overflow-hidden rounded-[34px] bg-stone-50">
-          <div className="flex items-center justify-between px-5 pb-1 pt-2.5 text-[10px] font-semibold text-charcoal"><span>9:41</span><span className="h-4 w-20 rounded-full bg-charcoal" /><span>●●●</span></div>
-          <div className="h-[calc(100%-86px)] space-y-3 overflow-y-auto px-3 pb-4">
-            {!enabled && <p className="rounded-xl border border-stone-line bg-white p-2 text-[11px] text-charcoal-600">Η εφαρμογή είναι προσωρινά απενεργοποιημένη.</p>}
-            <div className="flex items-center justify-between pt-1">
-              <span className="min-w-0"><p className="truncate text-[10px] text-charcoal-600" data-no-tr>{kind === 'admin' ? stats.me || company : company}</p><p className="truncate text-[14px] font-semibold text-charcoal">{(kind === 'admin' ? cfg.adminWelcome : cfg.welcome) || 'Καλώς ήρθατε'}</p></span>
-              <span className="flex gap-1.5"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-white shadow-sm"><Search size={12} /></span><span className="flex h-7 w-7 items-center justify-center rounded-full bg-white shadow-sm"><Bell size={12} /></span></span>
+          <div className="origin-top-left" style={{ width: 350, height: 750, transform: 'scale(0.8)' }}>
+            <div className="flex items-center justify-between bg-stone-50 px-6 pb-1 pt-3 text-[12px] font-semibold text-charcoal"><span>9:41</span><span className="h-5 w-24 rounded-full bg-charcoal" /><span>●●●</span></div>
+            <div className="h-[calc(100%-32px)]">
+              <AppHome kind={kind} cfg={cfg} preview tabs={tabs}
+                customer={kind === 'customer' ? sampleCustomerData(company, withTag) : undefined}
+                admin={kind === 'admin' ? sampleAdminData(company, stats.me, stats, withTag) : undefined} />
             </div>
-            {blocks.filter((b) => b.on && b.key !== 'header' && b.key !== 'footer').map((b) => <div key={b.key}>{body[b.key]}</div>)}
-            <p className="pt-2 text-center text-[9px] text-charcoal-600/70" data-no-tr>{company}</p>
-          </div>
-          <div className="absolute inset-x-0 bottom-0 flex justify-around border-t border-stone-line bg-white px-2 pb-4 pt-2 text-[9px] text-charcoal-600">
-            {tabs.map(([I, l], i) => <span key={l} className={`flex flex-col items-center gap-0.5 ${i === 0 ? 'text-forest' : ''}`}><I size={15} />{l}</span>)}
           </div>
         </div>
       </div>
