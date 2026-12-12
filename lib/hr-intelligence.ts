@@ -1,6 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database.types';
 import { formatCurrency } from '@/lib/format';
+import { mergeRules } from '@/lib/payroll';
+import { INTERNAL_ROLES } from '@/lib/permissions';
+import { isPayrollEmployee } from '@/lib/staff-shared';
 
 /**
  * HR Intelligence — deterministic anomaly & risk detection over the HR data
@@ -11,7 +14,7 @@ import { formatCurrency } from '@/lib/format';
  */
 
 export type AlertSeverity = 'high' | 'medium' | 'low';
-export type AlertCategory = 'Contract' | 'Leave' | 'Payroll' | 'Commission' | 'Performance';
+export type AlertCategory = 'Contract' | 'Leave' | 'Payroll' | 'Commission' | 'Performance' | 'Compliance';
 export interface HrAlert { id: string; severity: AlertSeverity; category: AlertCategory; employee: string; message: string }
 
 type Client = SupabaseClient<Database>;
@@ -81,5 +84,49 @@ export async function computeHrAlerts(supabase: Client): Promise<HrAlert[]> {
   }
 
   const rank: Record<AlertSeverity, number> = { high: 0, medium: 1, low: 2 };
+  // ── Νομιμότητα (Κύπρος): κατώτατος μισθός, γραπτοί όροι σε 7 μέρες, ΚΑ/ταυτότητα/ΑΦΤ, ετήσια άδεια ──
+  try {
+    const db = supabase as any;
+    const [{ data: emps }, { data: pays }, { data: ctr }, { data: docs }, { data: orgRow }, { data: lb }] = await Promise.all([
+      db.from('profiles').select('id, full_name, agreed_salary, salary_basis, employment_type, employment_start_date, work_schedule, social_insurance_no, id_passport, is_active, role').eq('is_active', true),
+      db.from('employee_payroll').select('profile_id, data'),
+      db.from('employee_contracts').select('profile_id'),
+      db.from('documents').select('entity_id, description').eq('entity_type', 'profile'),
+      db.from('org_settings').select('data').eq('id', 'org').maybeSingle(),
+      db.from('leave_balances').select('profile_id, total_days').eq('year', year).eq('leave_type', 'annual'),
+    ]);
+    const rules = mergeRules(orgRow?.data?.payrollRules);
+    const payOf = new Map(((pays ?? []) as any[]).map((r) => [r.profile_id, r.data ?? {}]));
+    const hasContract = new Set([...((ctr ?? []) as any[]).map((c) => c.profile_id), ...((docs ?? []) as any[]).filter((d) => String(d.description ?? '').startsWith('contract')).map((d) => d.entity_id)]);
+    const leaveOf = new Map(((lb ?? []) as any[]).map((r) => [r.profile_id, Number(r.total_days ?? 0)]));
+    for (const e of (emps ?? []) as any[]) {
+      if (!(INTERNAL_ROLES as string[]).includes(e.role) || !isPayrollEmployee(e.employment_type)) continue;
+      const pd = payOf.get(e.id) ?? {};
+      if (pd.excluded) continue;
+      const who = e.full_name ?? 'Employee';
+      const start = e.employment_start_date ? new Date(e.employment_start_date).getTime() : null;
+      // Κατώτατος μισθός (αναλογικά για λιγότερες ώρες).
+      const salary = Number(e.agreed_salary ?? 0);
+      if (salary > 0 && e.salary_basis !== 'net') {
+        const months = start ? (now - start) / (30.44 * 86400000) : 0;
+        const weekly = Number(pd.weeklyHours) || rules.weeklyHours;
+        const min = (months >= 6 ? rules.minWageAfter6 : rules.minWageStart) * Math.min(1, weekly / rules.weeklyHours);
+        if (salary < min) alerts.push({ id: `mw_${e.id}`, severity: 'high', category: 'Compliance', employee: who, message: `Ο μισθός ${formatCurrency(salary)} είναι κάτω από τον κατώτατο (${formatCurrency(min)}).` });
+      }
+      // Γραπτοί όροι απασχόλησης μέσα σε 7 μέρες (ν. 25(I)/2023).
+      if (start && now - start > 7 * 86400000 && !hasContract.has(e.id)) alerts.push({ id: `wt_${e.id}`, severity: 'high', category: 'Compliance', employee: who, message: 'Δεν έχει ανέβει σύμβαση / γραπτοί όροι απασχόλησης — υποχρεωτικό μέσα σε 7 μέρες από την πρόσληψη.' });
+      // Στοιχεία για Κοινωνικές Ασφαλίσεις και φόρο.
+      const missing = [!(pd.siNo || e.social_insurance_no) && 'αρ. Κοινωνικών Ασφαλίσεων', !(pd.idCard || e.id_passport) && 'ταυτότητα', !pd.taxId && 'ΑΦΤ'].filter(Boolean);
+      if (missing.length) alerts.push({ id: `id_${e.id}`, severity: 'medium', category: 'Compliance', employee: who, message: `Λείπουν για τη μισθοδοσία: ${missing.join(', ')}.` });
+      // Ετήσια άδεια τουλάχιστον 20 (πενθήμερο) / 24 (εξαήμερο) μέρες, αναλογικά.
+      const statutory = (e.work_schedule === '6_day' || pd.workDays === 6) ? rules.leaveDays6 : rules.leaveDays5;
+      const startYear = start ? new Date(start).getFullYear() : year - 1;
+      const share = startYear < year ? 1 : Math.max(0, (12 - new Date(start!).getMonth()) / 12);
+      const due = Math.floor(statutory * share);
+      const given = leaveOf.get(e.id);
+      if (given != null && given < due) alerts.push({ id: `al_${e.id}`, severity: 'medium', category: 'Compliance', employee: who, message: `Ετήσια άδεια ${given} μέρες — ο νόμος δίνει τουλάχιστον ${due}.` });
+    }
+  } catch (err) { console.error('compliance alerts', err); }
+
   return alerts.sort((a, b) => rank[a.severity] - rank[b.severity]);
 }

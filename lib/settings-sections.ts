@@ -11,7 +11,7 @@ export type SettingsKey =
   | 'business' | 'appearance' | 'layout' | 'dashboard' | 'invoices'
   | 'notifications' | 'security' | 'tags' | 'pipelines' | 'leads' | 'integrations' | 'gdpr' | 'portals' | 'unitforms'
   | 'departments' | 'customerFields' | 'communication'
-  | 'privacy' | 'otp' | 'vats' | 'receipts' | 'payments';
+  | 'privacy' | 'otp' | 'vats' | 'receipts' | 'payments' | 'payroll';
 
 export interface SettingsSection {
   key: SettingsKey;
@@ -50,6 +50,7 @@ SETTINGS_SECTIONS.push(
   { key: 'vats', label: 'ΦΠΑ', subtitle: 'Οι συντελεστές ΦΠΑ για πωλήσεις, υπηρεσίες και τιμολόγια', group: 'Money', ready: true, outline: [] },
   { key: 'receipts', label: 'Αποδείξεις', subtitle: 'Διάταξη, αρίθμηση και αυτόματη αποστολή με email, με ζωντανή προεπισκόπηση', group: 'Money', ready: true, outline: [] },
   { key: 'payments', label: 'Πληρωμές', subtitle: 'Νόμισμα και πληρωμές με κάρτα', group: 'Connections', ready: true, outline: [] },
+  { key: 'payroll', label: 'Μισθοδοσία & νομοθεσία', subtitle: 'Κοινωνικές Ασφαλίσεις, ΓεΣΥ, φόρος, κατώτατος μισθός, άδειες, υπερωρίες', group: 'Money', ready: true, outline: [] },
 );
 // Παλιοί σύνδεσμοι → οι νέες ενότητες (όπως στο FitnessCRM).
 const ALIAS: Record<string, SettingsKey> = { security: 'privacy', gdpr: 'privacy', invoices: 'receipts', integrations: 'communication', atlas: 'communication' };

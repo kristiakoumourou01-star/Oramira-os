@@ -22,6 +22,8 @@ import { LeadAutomationForm } from '@/components/admin/LeadAutomationForm';
 import type { TeamMember } from '@/lib/lead-automation-shared';
 import type { DocSeries } from '@/lib/invoices-shared';
 import { MenuEditor } from '@/components/admin/MenuEditor';
+import { PayrollRulesForm } from '@/components/admin/PayrollRulesForm';
+import type { PayrollRules } from '@/lib/payroll';
 import { DashboardEditor } from '@/components/admin/DashboardEditor';
 import { AppearanceExtras } from '@/components/admin/AppearanceExtras';
 import { AppearanceBasics } from '@/components/admin/AppearanceBasics';
@@ -60,6 +62,7 @@ export function SettingsScreen({
   extra,
   payConnected = {},
   aiConnected = false,
+  payrollRules = null,
 }: {
   initialSection: SettingsKey;
   branding: Branding;
@@ -83,6 +86,7 @@ export function SettingsScreen({
   extra: ExtraSettings;
   payConnected?: Record<string, boolean>;
   aiConnected?: boolean;
+  payrollRules?: PayrollRules | null;
 }) {
   // The section comes from the URL (?section=…) — the page is keyed by it, so
   // switching in the Settings menu re-renders with the new section.
@@ -139,6 +143,8 @@ export function SettingsScreen({
               <GdprSettings initial={settings.gdpr} canEdit={canEdit} erasures={erasures} missing={gdprMissing} />
               <AmlSettingsForm initial={settings.aml} canEdit={canEdit} />
             </div>
+          ) : section.key === 'payroll' && payrollRules ? (
+            <PayrollRulesForm initial={payrollRules} canEdit={canEdit} />
           ) : section.key === 'otp' ? (
             <SignInCodeSection initial={extra} canEdit={canEdit} />
           ) : section.key === 'payments' ? (

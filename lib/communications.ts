@@ -1,3 +1,4 @@
+import { unsubscribeUrl } from '@/lib/unsubscribe';
 import { createSupabaseServiceRoleClient } from '@/lib/supabase/server';
 import { getChannelAdapter, type Channel } from '@/lib/providers';
 import { mergeCommunication, mergeOrgSettings } from '@/lib/org-settings-shared';
@@ -68,7 +69,7 @@ export async function sendMessage(args: SendArgs): Promise<{ status: string; pro
   let providerMessageId: string | null = null;
 
   // Υπογραφή στο τέλος (μία φορά), και στο μήνυμα που καταγράφεται στο ιστορικό.
-  if (args.signature !== false) args = { ...args, body: withSignature(args.body, args.channel, await getSignatureInfo(), { lang: args.lang, marketing: args.marketing }) };
+  if (args.signature !== false) args = { ...args, body: withSignature(args.body, args.channel, await getSignatureInfo(), { lang: args.lang, marketing: args.marketing, unsubUrl: args.marketing ? unsubscribeUrl((args as any).contactId) : undefined }) };
 
   if (args.to) {
     const adapter = getChannelAdapter(args.channel);

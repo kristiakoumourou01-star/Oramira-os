@@ -57,7 +57,7 @@ const CARD_LABELS: Record<MsgLang, { call: string; site: string; mail: string; w
  * (τηλέφωνο, WhatsApp, ιστοσελίδα, email) και, στα marketing, γραμμή διαγραφής.
  * Απλό HTML με πίνακα, ώστε να φαίνεται σωστά σε Gmail / Outlook / κινητό.
  */
-export function emailFooterHtml(info: SignatureInfo, lang: MsgLang, marketing: boolean): string {
+export function emailFooterHtml(info: SignatureInfo, lang: MsgLang, marketing: boolean, unsubUrl?: string): string {
   const s = info.signature.trim();
   if (!s && !marketing) return '';
   // Σκούρο κυπαρισσί (ή το χρώμα υπογραφής των Ρυθμίσεων).
@@ -95,7 +95,7 @@ export function emailFooterHtml(info: SignatureInfo, lang: MsgLang, marketing: b
       + (contact ? `<div style="font-size:12px;color:#444444;margin:6px 0 0">${contact}</div>` : '')
       + (social ? `<div style="margin:8px 0 0">${social}</div>` : '')
       + `</td></tr></table>` : '')
-    + (marketing ? `<div style="margin-top:14px;${font};font-size:11px;line-height:1.5;color:#9a9a9a">${esc(UNSUB[lang])}</div>` : '')
+    + (marketing ? `<div style="margin-top:14px;${font};font-size:11px;line-height:1.5;color:#9a9a9a">${esc(UNSUB[lang])}${unsubUrl ? ` <a href="${esc(unsubUrl)}" style="color:#7a7a7a;text-decoration:underline">${lang === 'el' ? 'Απεγγραφή' : 'Unsubscribe'}</a>` : ''}</div>` : '')
     + '</div>';
 }
 
@@ -114,7 +114,7 @@ export function emailLayout(inner: string, _info: SignatureInfo | null): string 
 }
 
 /** Βάζει την υπογραφή στο σώμα, ανάλογα με το κανάλι. Το push μένει ως έχει. */
-export function withSignature(body: string, channel: string, info: SignatureInfo | null, opts: { lang?: MsgLang; marketing?: boolean } = {}): string {
+export function withSignature(body: string, channel: string, info: SignatureInfo | null, opts: { lang?: MsgLang; marketing?: boolean; unsubUrl?: string } = {}): string {
   if (!info || channel === 'push') return body;
   if (channel === 'email') {
     if (body.includes(MARK)) return body;
@@ -123,7 +123,7 @@ export function withSignature(body: string, channel: string, info: SignatureInfo
     const plain = body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     const sig = info.signature.trim();
     // Αν το κείμενο τελειώνει ήδη με την υπογραφή, μπαίνουν μόνο τα στοιχεία επικοινωνίας.
-    const footer = emailFooterHtml(sig && plain.endsWith(sig) ? { ...info, signature: '' } : info, opts.lang ?? 'el', !!opts.marketing);
+    const footer = emailFooterHtml(sig && plain.endsWith(sig) ? { ...info, signature: '' } : info, opts.lang ?? 'el', !!opts.marketing, opts.unsubUrl);
     return emailLayout(footer ? `${body}${footer}` : body, info);
   }
   return textWithSignature(body, info.signature);
