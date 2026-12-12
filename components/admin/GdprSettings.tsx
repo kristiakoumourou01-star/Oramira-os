@@ -71,6 +71,7 @@ export function GdprSettings({ initial, canEdit, erasures, missing }: { initial:
           <label className="block"><Lbl>Marketing (ξεχωριστό tick) · Ελληνικά</Lbl><textarea className="input min-h-[64px]" disabled={!canEdit} value={v.marketingTextEl} onChange={(e) => patch({ marketingTextEl: e.target.value })} /></label>
           <label className="block"><Lbl>Marketing · English</Lbl><textarea className="input min-h-[64px]" disabled={!canEdit} value={v.marketingText} onChange={(e) => patch({ marketingText: e.target.value })} /></label>
         </div>
+        <label className="block"><Lbl>Σύνδεσμος Πολιτικής Απορρήτου</Lbl><input className="input" type="url" disabled={!canEdit} value={v.privacyUrl} placeholder="https://…" onChange={(e) => patch({ privacyUrl: e.target.value })} /><Help>Εμφανίζεται δίπλα στο κουτάκι συγκατάθεσης, ώστε ο πελάτης να διαβάσει πώς χρησιμοποιούνται τα στοιχεία του.</Help></label>
         <Toggle label="Υποχρεωτική συγκατάθεση" hint="Χωρίς το tick η φόρμα δεν στέλνεται. Ενεργοποιήστε το αφού η ιστοσελίδα δείχνει το κουτάκι." checked={v.requireConsent} onChange={(b) => patch({ requireConsent: b })} disabled={!canEdit} />
         <Toggle label="Το tick για marketing είναι ήδη τσεκαρισμένο" hint="Ο GDPR θέλει ενεργή επιλογή του πελάτη — καλύτερα να μένει κλειστό." checked={v.marketingOptIn} onChange={(b) => patch({ marketingOptIn: b })} disabled={!canEdit} />
       </div>

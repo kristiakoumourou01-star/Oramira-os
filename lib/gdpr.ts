@@ -30,6 +30,7 @@ export function consentWording(g: GdprSettings, lang: string | null | undefined)
     marketing: el ? g.marketingTextEl : g.marketingText,
     required: g.requireConsent,
     marketingDefault: g.marketingOptIn,
+    privacyUrl: g.privacyUrl || null,
   };
 }
 
@@ -220,4 +221,17 @@ export async function recentErasures(limit = 20): Promise<{ id: string; mode: st
   const { data: ppl } = ids.length ? await s.from('profiles').select('id,full_name').in('id', ids) : { data: [] };
   const nm = new Map(((ppl ?? []) as any[]).map((p) => [p.id, p.full_name]));
   return (data as any[]).map((d) => ({ id: d.id, mode: d.mode, reason: d.reason, erased_at: d.erased_at, by: d.erased_by ? nm.get(d.erased_by) ?? null : null }));
+}
+
+/* ---------------------------------------------------------- breach log -- */
+
+/** Μητρώο παραβιάσεων (νεότερα πρώτα). Άδειο αν δεν υπάρχει ακόμη ο πίνακας. */
+export async function loadBreaches(): Promise<import('@/lib/breaches-shared').Breach[]> {
+  const s = svc();
+  const { data, error } = await s.from('data_breaches').select('*').order('discovered_at', { ascending: false }).limit(200);
+  if (error || !data) return [];
+  const ids = Array.from(new Set((data as any[]).map((d) => d.created_by).filter(Boolean)));
+  const { data: ppl } = ids.length ? await s.from('profiles').select('id,full_name').in('id', ids) : { data: [] };
+  const nm = new Map(((ppl ?? []) as any[]).map((p) => [p.id, p.full_name]));
+  return (data as any[]).map((d) => ({ ...d, created_by_name: d.created_by ? nm.get(d.created_by) ?? null : null }));
 }

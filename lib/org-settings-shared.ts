@@ -192,6 +192,8 @@ export interface GdprSettings {
   retentionLeadsMonths: number; retentionDealsYears: number;
   /** Anonymize expired leads automatically every night. */
   autoRetention: boolean;
+  /** Link to the website's privacy policy, shown next to the consent box. */
+  privacyUrl: string;
 }
 
 /* ---- Layout ---- */
@@ -509,6 +511,7 @@ export const DEFAULT_GDPR: GdprSettings = {
   marketingOptIn: false,
   retentionLeadsMonths: 24, retentionDealsYears: 6,
   autoRetention: false,
+  privacyUrl: 'https://oramiraltd.com/privacy-policy/',
 };
 
 /** Validate the GDPR slice (used on read AND before save). */
@@ -526,6 +529,7 @@ export function mergeGdpr(g: any): GdprSettings {
     retentionLeadsMonths: num(v.retentionLeadsMonths, 6, 120, DEFAULT_GDPR.retentionLeadsMonths),
     retentionDealsYears: num(v.retentionDealsYears, 5, 20, DEFAULT_GDPR.retentionDealsYears),
     autoRetention: !!v.autoRetention,
+    privacyUrl: typeof v.privacyUrl === 'string' && /^https?:\/\/\S+$/i.test(v.privacyUrl.trim()) ? v.privacyUrl.trim().slice(0, 300) : v.privacyUrl === '' ? '' : DEFAULT_GDPR.privacyUrl,
   };
 }
 

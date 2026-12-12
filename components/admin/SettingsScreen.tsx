@@ -9,6 +9,8 @@ import {
 } from '@/components/admin/SettingsSections';
 import { InvoicesSettings } from '@/components/admin/InvoicesSettings';
 import { GdprSettings } from '@/components/admin/GdprSettings';
+import { DataBreaches } from '@/components/admin/DataBreaches';
+import type { Breach } from '@/lib/breaches-shared';
 import { PortalSettingsSection } from '@/components/admin/PortalSettingsSection';
 import type { CompanyInfo } from '@/components/admin/ReceiptPreview';
 import { GettingStarted, type StartStep } from '@/components/admin/GettingStarted';
@@ -54,6 +56,7 @@ export function SettingsScreen({
   seriesMissing = false,
   erasures = [],
   gdprMissing = false,
+  breaches = [],
   company,
   startSteps = [],
   team = [],
@@ -78,6 +81,7 @@ export function SettingsScreen({
   seriesMissing?: boolean;
   erasures?: { id: string; mode: string; reason: string | null; erased_at: string; by: string | null }[];
   gdprMissing?: boolean;
+  breaches?: Breach[];
   team?: TeamMember[];
   company?: CompanyInfo;
   startSteps?: StartStep[];
@@ -141,6 +145,7 @@ export function SettingsScreen({
               <SessionCard isAdmin={canEdit} />
               <SecuritySection initial={settings.security} canEdit={canEdit} currentIp={currentIp} />
               <GdprSettings initial={settings.gdpr} canEdit={canEdit} erasures={erasures} missing={gdprMissing} />
+              <DataBreaches initial={breaches} canEdit={canEdit} />
               <AmlSettingsForm initial={settings.aml} canEdit={canEdit} />
             </div>
           ) : section.key === 'payroll' && payrollRules ? (
@@ -181,6 +186,7 @@ export function SettingsScreen({
           ) : section.key === 'gdpr' ? (
             <div className="space-y-4">
               <GdprSettings initial={settings.gdpr} canEdit={canEdit} erasures={erasures} missing={gdprMissing} />
+              <DataBreaches initial={breaches} canEdit={canEdit} />
               <AmlSettingsForm initial={settings.aml} canEdit={canEdit} />
             </div>
           ) : section.key === 'layout' ? (
