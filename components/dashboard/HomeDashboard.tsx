@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { QuickAddMenu } from '@/components/dashboard/QuickAddMenu';
 import { Sparkles, AlertTriangle, Info, ArrowRight, Plus, LayoutGrid, CalendarDays, Download, CreditCard, UserPlus, KeyRound, FileSignature, Eye, CalendarClock, Video } from 'lucide-react';
 import type { HomeData } from '@/lib/dashboard-home-shared';
-import { DATE_TAG, currentLocale } from '@/lib/locale-shared';
+import { DATE_TAG, NUM_TAG, currentLocale } from '@/lib/locale-shared';
 
-const eur = (n: number) => `€${Math.round(n).toLocaleString('el-GR')}`;
+const eur = (n: number) => `€${Math.round(n).toLocaleString(NUM_TAG[currentLocale().num])}`;
 const eurShort = (n: number) => (n >= 1_000_000 ? `€${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `€${Math.round(n / 1000)}k` : `€${Math.round(n)}`);
 const card = 'rounded-2xl border border-stone-line bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]';
 const head = 'flex items-center justify-between gap-2 px-5 pt-4 pb-3';

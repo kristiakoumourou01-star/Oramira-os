@@ -49,7 +49,7 @@ export default async function InvoiceViewPage({ params }: { params: { id: string
 
       <div className="grid gap-5 xl:grid-cols-[1fr_280px]">
         {/* The document itself — what gets printed / saved as PDF */}
-        <article className="print-area panel mx-auto w-full max-w-[820px] bg-white p-8 text-charcoal sm:p-10 print:max-w-none print:p-0 print:shadow-none">
+        <article className="print-area force-light panel mx-auto w-full max-w-[820px] bg-white p-8 text-charcoal sm:p-10 print:max-w-none print:p-0 print:shadow-none">
           <header className="flex flex-wrap items-start justify-between gap-6 border-b border-stone-line pb-6">
             <div className="space-y-1 text-sm">
               {cfg.receiptShowLogo && logo

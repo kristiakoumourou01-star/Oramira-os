@@ -136,7 +136,7 @@ export default async function ContactDetailPage({ params, searchParams }: { para
             ? <img src={photoUrl} alt="" className="h-16 w-16 shrink-0 rounded-full object-cover" />
             : <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-forest/[0.09] text-[18px] font-semibold text-forest">{(contact.full_name ?? '?').split(' ').map((x: string) => x[0]).slice(0, 2).join('').toUpperCase()}</span>}
           <div className="min-w-0">
-            <h1 className="truncate font-display text-3xl text-charcoal" data-no-tr>{contact.full_name ?? 'Χωρίς όνομα'}</h1>
+            <h1 className="truncate font-display text-3xl text-charcoal">{contact.full_name ? <span data-no-tr>{contact.full_name}</span> : 'Χωρίς όνομα'}</h1>
             <p className="text-[14px] text-charcoal-600" data-no-tr>{contact.phone || contact.email || '—'}</p>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-charcoal-600">
               <span className="inline-flex items-center gap-1"><CalendarDays size={13} /> <span>Εγγραφή</span> <span>{c.registered_at ? new Date(c.registered_at).toLocaleDateString(DATE_TAG[currentLocale().lang], { day: '2-digit', month: '2-digit', year: 'numeric' }) : joined}</span></span>
@@ -486,8 +486,10 @@ export default async function ContactDetailPage({ params, searchParams }: { para
         {(holdings ?? []).length > 0 && (
           <div className="panel p-6">
             <h4 className="mb-3">Επενδύσεις</h4>
-            <table className="table-base w-full"><thead><tr><th>Έργο</th><th>Μονάδα</th><th>Κεφάλαιο</th><th>Ποσοστό</th></tr></thead>
-              <tbody>{(holdings ?? []).map((h: any) => <tr key={h.id}><td>{h.projects?.name ?? '—'}</td><td>{h.units?.unit_number ?? '—'}</td><td className="figure">{formatCurrency(Number(h.capital_invested ?? 0))}</td><td className="figure">{h.ownership_percentage ?? '—'}%</td></tr>)}</tbody></table>
+            <div className="overflow-x-auto">
+            <table className="o-table w-full"><thead><tr><th>Έργο</th><th>Μονάδα</th><th>Κεφάλαιο</th><th>Ποσοστό</th></tr></thead>
+              <tbody>{(holdings ?? []).map((h: any) => <tr key={h.id}><td data-no-tr>{h.projects?.name ?? '—'}</td><td data-no-tr>{h.units?.unit_number ?? '—'}</td><td className="figure">{formatCurrency(Number(h.capital_invested ?? 0))}</td><td className="figure">{h.ownership_percentage ?? '—'}%</td></tr>)}</tbody></table>
+            </div>
           </div>
         )}
       </div>

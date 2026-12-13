@@ -15,7 +15,7 @@ const TONE: Record<PerformanceLabel, { ring: string; text: string; chip: string;
   solid: { ring: 'border-forest/15 bg-forest/[0.03]', text: 'text-forest', chip: 'bg-forest/10 text-forest', dot: 'bg-forest/70' },
   'needs attention': { ring: 'border-champagne/50 bg-champagne-50/50', text: 'text-champagne-600', chip: 'bg-champagne-50 text-champagne-600', dot: 'bg-champagne-600' },
   'at risk': { ring: 'border-signal-danger/30 bg-signal-danger/[0.04]', text: 'text-signal-danger', chip: 'bg-signal-danger/10 text-signal-danger', dot: 'bg-signal-danger' },
-  'no data': { ring: 'border-stone-line bg-sand-50', text: 'text-charcoal-600/50', chip: 'bg-[#F0EADF] text-charcoal-600/60', dot: 'bg-charcoal-600/30' },
+  'no data': { ring: 'border-stone-line bg-sand-50', text: 'text-charcoal-600/50', chip: 'bg-stone-line/50 text-charcoal-600/60', dot: 'bg-charcoal-600/30' },
 };
 
 const LABEL_TEXT: Record<PerformanceLabel, string> = {

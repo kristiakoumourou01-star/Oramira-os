@@ -45,7 +45,7 @@ export function PriceHistory({ unitId, inline = false }: { unitId: string; inlin
     <span className="relative">
       <button type="button" title="Ιστορικό τιμής" onClick={() => { setOpen((o) => !o); if (rows === null) load(); }} className="text-charcoal-600/50 hover:text-forest"><History size={13} /></button>
       {open && (
-        <div className="absolute right-0 z-20 mt-1 w-80 rounded-md border border-stone-line bg-white p-3 text-left shadow-overlay">
+        <div className="absolute right-0 z-20 mt-1 w-[min(20rem,calc(100vw-2rem))] rounded-md border border-stone-line bg-white p-3 text-left shadow-overlay">
           <p className="eyebrow mb-2">Ιστορικό τιμής</p>
           {list}
         </div>

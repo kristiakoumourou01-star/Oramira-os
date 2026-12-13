@@ -216,7 +216,7 @@ export function LeadManager({ leads, agents, currentUserId, pipelines, fixedPipe
                   return (
                     <tr key={l.id} onClick={() => setOpenId(l.id)} className={`cursor-pointer ${sel.has(l.id) ? 'bg-forest/[0.05]' : ''}`}>
                       <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={sel.has(l.id)} onChange={() => toggle(l.id)} aria-label="Επιλογή" /></td>
-                      <td className="o-strong" data-no-tr><span className="block max-w-[190px] truncate" title={l.full_name ?? l.email ?? ''}>{l.full_name ?? l.email ?? 'Χωρίς όνομα'}</span>{l.is_returning && <span className="text-[11px] font-normal text-forest">επιστρέφων</span>}</td>
+                      <td className="o-strong"><span className="block max-w-[190px] truncate" title={l.full_name ?? l.email ?? ''} data-no-tr={l.full_name ?? l.email ? '' : undefined}>{l.full_name ?? l.email ?? 'Χωρίς όνομα'}</span>{l.is_returning && <span className="text-[11px] font-normal text-forest">επιστρέφων</span>}</td>
                       <td data-no-tr>{l.phone || '—'}</td>
                       <td>{l.source ? <StatusPill tone={SRC_BLUE.has(l.source.toLowerCase()) ? 'blue' : 'neutral'}>{l.source}</StatusPill> : '—'}</td>
                       <td>{money(l.budget_min, l.budget_max) || '—'}</td>

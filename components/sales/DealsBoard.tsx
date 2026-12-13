@@ -35,7 +35,7 @@ const STATE_STYLE: Record<ActivityState, { cls: string; title: string }> = {
   none: { cls: 'text-amber-500', title: 'Καμία προγραμματισμένη activity' },
   overdue: { cls: 'bg-signal-danger text-white', title: 'Καθυστερημένη activity' },
   today: { cls: 'bg-forest text-white', title: 'Activity σήμερα' },
-  planned: { cls: 'bg-stone-300 text-white', title: 'Προγραμματισμένη activity' },
+  planned: { cls: 'bg-charcoal-600/30 text-white', title: 'Προγραμματισμένη activity' },
 };
 const initials = (n: string | null | undefined) => (n ?? '?').split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
 const isClosed = (s: string) => s === 'won' || (CLOSED as readonly string[]).includes(s);
@@ -516,7 +516,7 @@ function QuickActivity({ deal, agents, currentUserId, onClose, onSaved }: { deal
               <select className="input" value={dur} onChange={(e) => setDur(Number(e.target.value))} aria-label="Διάρκεια">{[15, 30, 45, 60, 90, 120].map((m) => <option key={m} value={m}>{m}′</option>)}</select>
             </div>
             <label className="block"><span className="text-xs text-charcoal-600/70">Ανάθεση σε</span>
-              <select className="input" value={who} onChange={(e) => setWho(e.target.value)} data-no-tr>{agents.map((a) => <option key={a.id} value={a.id}>{a.full_name ?? '—'}{a.id === currentUserId ? ' (εγώ)' : ''}</option>)}</select>
+              <select className="input" value={who} onChange={(e) => setWho(e.target.value)}>{agents.map((a) => <option key={a.id} value={a.id} data-no-tr={a.id === currentUserId ? undefined : ''}>{a.full_name ?? '—'}{a.id === currentUserId ? ' (εγώ)' : ''}</option>)}</select>
             </label>
             <p className="text-xs text-charcoal-600/60">Κλείνεται στο ημερολόγιο του υπεύθυνου (και στο Google Calendar του, αν το έχει συνδέσει).</p>
             {err && <p className="text-sm text-signal-danger">{err}</p>}

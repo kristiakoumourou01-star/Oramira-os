@@ -37,7 +37,7 @@ export function PayslipDocument({ d }: { d: PayslipData }) {
     <dl className="grid grid-cols-[auto_1fr] content-start gap-x-6 gap-y-[1px] text-[10.5px]">{rows.map(([k, v]) => <Fragment key={k}><dt className="font-bold">{k}</dt><dd className="font-semibold tabular-nums">{v || ''}</dd></Fragment>)}</dl>
   );
   return (
-    <div className="mx-auto bg-white p-5 text-charcoal sm:p-7" lang="en" data-no-tr>
+    <div className="force-light mx-auto bg-white p-5 text-charcoal sm:p-7" lang="en" data-no-tr>
       <div className="border-2 border-charcoal/80 text-[10.5px]">
         <div className="grid grid-cols-2 gap-4 border-b border-charcoal/70 p-2.5">
           <p className="text-[11.5px] font-bold uppercase">{c.name}</p>

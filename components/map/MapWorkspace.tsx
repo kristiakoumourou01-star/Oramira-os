@@ -238,7 +238,7 @@ export function MapWorkspace({ projects, unplaced, units, leads, fields, agents,
                     <span className="eyebrow mb-1 block">Ταίριασμα αγοραστή</span>
                     <div className="flex gap-2">
                       <input className="input" list="map-leads" value={leadQ} onChange={(e) => { setLeadQ(e.target.value); setPicked(new Set()); setSent(null); }} placeholder="Γράψτε όνομα αγοραστή…" />
-                      {leadQ && <button type="button" onClick={() => { setLeadQ(''); setPicked(new Set()); }} className="text-charcoal-600/60 hover:text-charcoal"><X size={16} /></button>}
+                      {leadQ && <button aria-label="Καθαρισμός" type="button" onClick={() => { setLeadQ(''); setPicked(new Set()); }} className="text-charcoal-600/60 hover:text-charcoal"><X size={16} /></button>}
                     </div>
                     <datalist id="map-leads">{leads.map((l) => <option key={l.leadId} value={leadLabel(l)} />)}</datalist>
                   </label>
@@ -318,7 +318,7 @@ export function MapWorkspace({ projects, unplaced, units, leads, fields, agents,
       {sendOpen && (
         <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/40 p-4" onClick={() => setSendOpen(false)}>
           <div className="panel w-full max-w-md space-y-3 p-6" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between"><h4>Αποστολή επιλογής</h4><button type="button" onClick={() => setSendOpen(false)}><X size={18} /></button></div>
+            <div className="flex items-center justify-between"><h4>Αποστολή επιλογής</h4><button aria-label="Κλείσιμο" type="button" onClick={() => setSendOpen(false)}><X size={18} /></button></div>
             {!sent ? (
               <>
                 <p className="text-sm text-charcoal-600">{picked.size} μονάδες{lead ? ` για ${lead.name}` : ''}. Ο πελάτης παίρνει σύνδεσμο που ανοίγει χωρίς κωδικό, βλέπει φωτογραφίες, τιμές και χαρακτηριστικά, και μπορεί να πατήσει «Θέλω προβολή».</p>

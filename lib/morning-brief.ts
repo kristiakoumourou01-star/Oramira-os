@@ -20,6 +20,9 @@ export interface MorningBrief {
   maintenanceIssues: number;
   stats: BriefStat[];
   summary: string;
+  /** Κάθε φράση της περίληψης χωριστά (για μετάφραση στη σελίδα). */
+  summaryParts: string[];
+  priority: string;
 }
 
 type Client = SupabaseClient<Database>;
@@ -71,14 +74,15 @@ export async function buildMorningBrief(supabase: Client, profileId: string): Pr
     { key: 'maintenance', label: 'Open maintenance', count: maintenance, tone: 'info', href: '/property' },
   ] as BriefStat[]).filter((s) => s.count > 0);
 
-  const summary = composeSummary({ meetingsToday, overdueTasks, hotLeads, urgentFollowUps, approvals, contractExp, payrollDue, reservations, maintenance });
+  const { parts: summaryParts, priority } = summaryPieces({ meetingsToday, overdueTasks, hotLeads, urgentFollowUps, approvals, contractExp, payrollDue, reservations, maintenance });
+  const summary = `${summaryParts.join('; ')}. ${priority}`;
 
-  return { meetingsToday, overdueTasks, hotLeads, urgentFollowUps, pendingApprovals: approvals, contractExpiries: contractExp, payrollDue, reservationDeadlines: reservations, maintenanceIssues: maintenance, stats, summary };
+  return { meetingsToday, overdueTasks, hotLeads, urgentFollowUps, pendingApprovals: approvals, contractExpiries: contractExp, payrollDue, reservationDeadlines: reservations, maintenanceIssues: maintenance, stats, summary, summaryParts, priority };
 }
 
 function contractExpiries(n: number) { return n; }
 
-function composeSummary(d: { meetingsToday: number; overdueTasks: number; hotLeads: number; urgentFollowUps: number; approvals: number; contractExp: number; payrollDue: boolean; reservations: number; maintenance: number }): string {
+function summaryPieces(d: { meetingsToday: number; overdueTasks: number; hotLeads: number; urgentFollowUps: number; approvals: number; contractExp: number; payrollDue: boolean; reservations: number; maintenance: number }): { parts: string[]; priority: string } {
   const parts: string[] = [];
   parts.push(d.meetingsToday > 0 ? `You have ${d.meetingsToday} meeting${d.meetingsToday === 1 ? '' : 's'} today` : 'No meetings scheduled today');
   if (d.overdueTasks > 0) parts.push(`${d.overdueTasks} task${d.overdueTasks === 1 ? ' is' : 's are'} overdue`);
@@ -95,6 +99,5 @@ function composeSummary(d: { meetingsToday: number; overdueTasks: number; hotLea
     : d.reservations > 0 ? 'Protect the reservations lapsing soon.'
     : 'A clear day — a good chance to get ahead.';
 
-  const body = parts.length ? parts.join('; ') + '.' : 'Nothing pressing on the board.';
-  return `${body} ${priority}`;
+  return { parts: parts.length ? parts : ['Nothing pressing on the board'], priority };
 }

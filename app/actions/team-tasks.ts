@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { requirePermission } from '@/lib/auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { notifyUser } from '@/lib/notifications';
+import { DATE_TAG, currentLocale } from '@/lib/locale-shared';
 import { INTERNAL_ROLES } from '@/lib/permissions';
 
 type R<T = {}> = ({ ok: true } & T) | { ok: false; error: string };
@@ -50,7 +51,7 @@ export async function createTeamTask(input: TaskInput): Promise<R<{ count: numbe
   }));
   const { error } = await db.from('tasks').insert(rows);
   if (error) return { ok: false, error: /column/i.test(error.message) ? 'Λείπει το migration 0082 στη βάση.' : error.message };
-  const when = due ? ` · προθεσμία ${new Date(due).toLocaleString('el-GR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Nicosia' })}` : '';
+  const when = due ? ` · προθεσμία ${new Date(due).toLocaleString(DATE_TAG[currentLocale().lang], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Nicosia' })}` : '';
   for (const id of ids) if (id !== me.id) await notifyUser({ userId: id, title: 'Νέα εργασία', body: `${title}${when}`, link: '/tasks', event: 'task_assigned' }).catch(() => {});
   refresh();
   return { ok: true, count: ids.length };

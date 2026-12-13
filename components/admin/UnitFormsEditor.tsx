@@ -21,7 +21,7 @@ function Options({ items, onChange, disabled }: { items: string[]; onChange: (v:
       <div className="mb-1.5 flex flex-wrap gap-1">
         {items.map((o) => <span key={o} className="badge-neutral inline-flex items-center gap-1">{o}{!disabled && <button type="button" onClick={() => onChange(items.filter((x) => x !== o))} className="text-charcoal-600/50 hover:text-signal-danger">×</button>}</span>)}
       </div>
-      {!disabled && <div className="flex gap-1"><input className="input py-1 text-sm" value={d} placeholder="Νέα επιλογή" onChange={(e) => setD(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} /><button type="button" onClick={add} className="btn-secondary px-2 py-1 text-xs"><Plus size={12} /></button></div>}
+      {!disabled && <div className="flex gap-1"><input className="input py-1 text-sm" value={d} placeholder="Νέα επιλογή" onChange={(e) => setD(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} /><button aria-label="Προσθήκη" type="button" onClick={add} className="btn-secondary px-2 py-1 text-xs"><Plus size={12} /></button></div>}
     </div>
   );
 }
@@ -83,7 +83,7 @@ export function UnitFormsEditor({ initial, canEdit }: { initial: UnitFormsSettin
             <input className="input" disabled={!canEdit} value={t.en} placeholder="English" onChange={(e) => setType(i, { en: e.target.value })} />
             {canEdit ? (
               <div className="flex gap-1">
-                <button type="button" onClick={() => patch({ types: v.types.filter((_, idx) => idx !== i), fields: v.fields.map((f) => ({ ...f, types: f.types.filter((k) => k !== t.key) })) })} className="text-charcoal-600/50 hover:text-signal-danger"><Trash2 size={14} /></button>
+                <button aria-label="Διαγραφή" type="button" onClick={() => patch({ types: v.types.filter((_, idx) => idx !== i), fields: v.fields.map((f) => ({ ...f, types: f.types.filter((k) => k !== t.key) })) })} className="text-charcoal-600/50 hover:text-signal-danger"><Trash2 size={14} /></button>
               </div>
             ) : <span />}
           </div>
@@ -124,7 +124,7 @@ export function UnitFormsEditor({ initial, canEdit }: { initial: UnitFormsSettin
                 {f.required && <span className="hidden shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] text-amber-800 lg:inline">Υποχρεωτικό</span>}
                 {canEdit && (
                   <>
-                    <button type="button" onClick={() => { if (confirm(`Διαγραφή του πεδίου «${f.el}»; Οι τιμές που έχουν ήδη συμπληρωθεί κρατιούνται, αλλά δεν θα εμφανίζονται.`)) patch({ fields: v.fields.filter((_, idx) => idx !== i) }); }} className="text-charcoal-600/50 hover:text-signal-danger"><Trash2 size={14} /></button>
+                    <button aria-label="Διαγραφή" type="button" onClick={() => { if (confirm(`Διαγραφή του πεδίου «${f.el}»; Οι τιμές που έχουν ήδη συμπληρωθεί κρατιούνται, αλλά δεν θα εμφανίζονται.`)) patch({ fields: v.fields.filter((_, idx) => idx !== i) }); }} className="text-charcoal-600/50 hover:text-signal-danger"><Trash2 size={14} /></button>
                   </>
                 )}
               </div>

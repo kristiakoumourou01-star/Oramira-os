@@ -338,7 +338,7 @@ function MonthGrid({ anchor, items, onPick, onNew, onEvent }: { anchor: Date; it
             <div key={ymd(d)} className={`group/day min-h-[112px] border-b border-l border-stone-line/50 p-1.5 transition-colors hover:bg-forest/[0.03] ${outside ? 'bg-stone/30' : sameDay(d, now) ? 'bg-forest/[0.10] ring-2 ring-inset ring-forest/60' : ''}`}>
               <div className="mb-1 flex items-center justify-between">
                 <button onClick={() => onPick(d)} className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition ${sameDay(d, now) ? 'bg-forest text-white shadow-sm' : outside ? 'text-charcoal-600/35 hover:bg-stone' : 'text-charcoal hover:bg-forest/10'}`}>{d.getDate()}</button>
-                <button onClick={() => { const s = new Date(d); s.setHours(10, 0, 0, 0); onNew(s.toISOString()); }} className="flex h-6 w-6 items-center justify-center rounded-full text-charcoal-600/30 opacity-0 transition hover:bg-forest/10 hover:text-forest group-hover/day:opacity-100"><Plus size={13} /></button>
+                <button aria-label="Νέο γεγονός" onClick={() => { const s = new Date(d); s.setHours(10, 0, 0, 0); onNew(s.toISOString()); }} className="flex h-6 w-6 items-center justify-center rounded-full text-charcoal-600/30 opacity-0 transition hover:bg-forest/10 hover:text-forest group-hover/day:opacity-100"><Plus size={13} /></button>
               </div>
               <div className="space-y-0.5">
                 {dayItems.map((it) => {
@@ -409,7 +409,7 @@ function EventDetail({ item, onClose, onChanged }: { item: CalendarItem; onClose
             {!edit && <h3 className="mt-2 font-display text-xl text-charcoal" data-no-tr={item.source === 'google' ? '' : undefined}>{item.title}</h3>}
             {!edit && <p className="text-sm text-charcoal-600">{formatWeekdayLongDate(item.start)} · {formatTime(item.start)}</p>}
           </div>
-          <button onClick={onClose} className="text-charcoal-600/60 hover:text-charcoal"><X size={18} /></button>
+          <button aria-label="Κλείσιμο" onClick={onClose} className="text-charcoal-600/60 hover:text-charcoal"><X size={18} /></button>
         </div>
         {edit ? (
           <div className="mb-3 space-y-2.5">

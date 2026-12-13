@@ -63,7 +63,7 @@ export function ProjectAgencies({ projectId, agencies, listings, units, canEdit 
             <li key={a?.id ?? ls[0].id} className={`rounded-lg border p-3 text-sm ${ex ? 'border-forest/40 bg-forest/[0.04]' : 'border-stone-line'} ${expired ? 'opacity-50' : ''}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 font-medium text-charcoal" data-no-tr>{a?.name ?? '—'}{ex && <span className="badge-forest inline-flex items-center gap-1 text-[10px]"><ShieldCheck size={11} /> Αποκλειστικό</span>}</p>
+                  <p className="flex items-center gap-1.5 font-medium text-charcoal"><span data-no-tr>{a?.name ?? '—'}</span>{ex && <span className="badge-forest inline-flex items-center gap-1 text-[10px]"><ShieldCheck size={11} /> Αποκλειστικό</span>}</p>
                   <p className="text-xs text-charcoal-600/70" data-no-tr>{[a?.contact_name, a?.phone, a?.email].filter(Boolean).join(' · ')}</p>
                   <p className="mt-0.5 text-xs text-charcoal-600">{all ? 'Όλο το έργο' : `Μονάδες: ${ls.map((l) => unitName(l.unit_id)).join(', ')}`} · προμήθεια {(all ?? ls[0]).commission_pct ?? a?.default_commission_pct ?? '—'}%{ls[0].end_date ? ` · έως ${ls[0].end_date}` : ''}</p>
                 </div>
@@ -77,9 +77,9 @@ export function ProjectAgencies({ projectId, agencies, listings, units, canEdit 
       {form && (
         <div className="space-y-2 rounded-lg border border-stone-line p-3 text-sm">
           <div className="flex items-center justify-between"><p className="font-medium text-charcoal">Ανάθεση σε agency</p><button type="button" onClick={() => setForm(false)} aria-label="Κλείσιμο"><X size={15} /></button></div>
-          <select className="input" value={agencyId} onChange={(e) => setAgencyId(e.target.value)} data-no-tr>
+          <select className="input" value={agencyId} onChange={(e) => setAgencyId(e.target.value)}>
             <option value="">Διαλέξτε agency…</option>
-            {agencies.map((a) => <option key={a.id} value={a.id}>{a.name}{a.default_commission_pct != null ? ` · ${a.default_commission_pct}%` : ''}</option>)}
+            {agencies.map((a) => <option key={a.id} value={a.id} data-no-tr>{a.name}{a.default_commission_pct != null ? ` · ${a.default_commission_pct}%` : ''}</option>)}
             <option value="__new">+ Νέο agency</option>
           </select>
           {agencyId === '__new' && (

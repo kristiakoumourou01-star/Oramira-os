@@ -37,7 +37,7 @@ export function NewProjectForm({ stages }: { stages?: { key: string; label: stri
       <Modal open={open} onClose={() => setOpen(false)} title="Νέο έργο" size="lg">
         <form action={submit} className="flex min-h-0 flex-1 flex-col">
           <ModalBody className="grid gap-3 sm:grid-cols-2">
-            <label className="block sm:col-span-2"><span className={label}>Όνομα έργου</span><input name="name" required className="input" placeholder="π.χ. Oramira Hills" data-no-tr /></label>
+            <label className="block sm:col-span-2"><span className={label}>Όνομα έργου</span><input name="name" required className="input" placeholder="π.χ. Oramira Hills" /></label>
             <label className="block"><span className={label}>Τοποθεσία</span><input name="location" className="input" placeholder="π.χ. Πύργος, Λεμεσός" /></label>
             <div><span className={label}>Κατάσταση</span><PopSelect width="w-full" ariaLabel="Κατάσταση" value={status} onChange={setStatus} options={opts} /></div>
             <label className="block"><span className={label}>Αναμενόμενη παράδοση</span><input name="delivery" type="date" className="input" /></label>

@@ -102,13 +102,13 @@ export function HouseLifecycle({
                 <span className={`flex h-4 w-4 items-center justify-center rounded border ${it.done ? 'border-forest bg-forest text-white' : 'border-stone-line'}`}>{it.done && <Check size={11} />}</span>
                 <span className={it.done ? 'text-charcoal-600/50 line-through' : 'text-charcoal'}>{it.label}</span>
               </button>
-              <button onClick={() => removeItem(i)} disabled={isPending} className="text-charcoal-600/40 hover:text-signal-danger"><Trash2 size={13} /></button>
+              <button aria-label="Διαγραφή" onClick={() => removeItem(i)} disabled={isPending} className="text-charcoal-600/40 hover:text-signal-danger"><Trash2 size={13} /></button>
             </li>
           ))}
         </ul>
         <div className="flex gap-2">
           <input value={newItem} onChange={(e) => setNewItem(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addItem(); } }} placeholder="Add checklist item…" className="input flex-1 text-sm" />
-          <button onClick={addItem} disabled={isPending || !newItem.trim()} className="btn-secondary text-sm"><Plus size={14} strokeWidth={1.75} /></button>
+          <button aria-label="Προσθήκη" onClick={addItem} disabled={isPending || !newItem.trim()} className="btn-secondary text-sm"><Plus size={14} strokeWidth={1.75} /></button>
         </div>
       </div>
     </div>

@@ -342,7 +342,7 @@ function EmailTest() {
       <select className="input h-8 w-[190px] py-1 text-sm" value={which} onChange={(e) => setWhich(e.target.value)} aria-label="Ποιο email"><option value="first_contact">Καλωσόρισμα</option><option value="nurture_market">3η μέρα</option><option value="nurture_objections">7η μέρα</option><option value="">Όλα (11)</option></select>
       <button type="button" disabled={pending} className="btn-secondary h-8 py-1 text-sm" onClick={() => start(async () => {
         const r = await testLeadEmails(to, lang, which || undefined);
-        setMsg(r.ok ? { ok: true, text: `Στάλθηκαν ${r.sent} email δοκιμής${r.failed ? ` · ${r.failed} απέτυχαν` : ''}.` } : { ok: false, text: r.error });
+        setMsg(r.ok ? { ok: true, text: r.failed ? `Στάλθηκαν ${r.sent} email δοκιμής · ${r.failed} απέτυχαν.` : `Στάλθηκαν ${r.sent} email δοκιμής.` } : { ok: false, text: r.error });
       })}>{pending ? 'Αποστολή…' : 'Αποστολή δοκιμής'}</button>
       {msg && <span className={msg.ok ? 'text-forest' : 'text-signal-danger'}>{msg.text}</span>}
     </div>

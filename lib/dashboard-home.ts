@@ -1,4 +1,6 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchAll } from '@/lib/fetch-all';
+import { NUM_TAG, currentLocale } from '@/lib/locale-shared';
 import { SOURCE_EL } from '@/lib/contacts-hub-shared';
 
 /**
@@ -19,7 +21,7 @@ const STAGE_EL: Record<string, string> = {
   negotiating: 'Διαπραγμάτευση', reserved: 'Κράτηση', won: 'Κέρδος', lost: 'Χάθηκε', nurture: 'Nurture', no_response: 'Χωρίς απάντηση',
 };
 const MONTHS = ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μάι', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ'];
-const eur = (n: number) => `€${Math.round(n).toLocaleString('el-GR')}`;
+const eur = (n: number) => `€${Math.round(n).toLocaleString(NUM_TAG[currentLocale().num])}`;
 
 export async function loadHome(): Promise<HomeData> {
   const db = (await createSupabaseServerClient()) as any;
@@ -30,19 +32,22 @@ export async function loadHome(): Promise<HomeData> {
   const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
   const dayEnd = new Date(dayStart.getTime() + DAY);
   const q = async (p: Promise<any>) => { try { const r = await p; return (r?.data ?? []) as any[]; } catch { return []; } };
+  // Όλες οι γραμμές (σελίδες των 1000): για σύνολα/μετρήσεις που αλλιώς κόβονταν στις 1000.
+  const cnt = async (p: Promise<any>) => { try { const r = await p; return Number(r?.count ?? 0); } catch { return 0; } };
+  const qa = async (mk: () => any) => { try { return (await fetchAll(mk)).data as any[]; } catch { return []; } };
 
   const [payments, leads, units, reservations, schedules, contracts, viewings, tickets, leaveReq, projects, staff, calEv] = await Promise.all([
-    q(db.from('payments').select('id, amount_paid, paid_at, payment_schedule_id, contract_id, contracts(buyer_contact_id, contacts:buyer_contact_id(full_name))').gte('paid_at', lastYearStart).order('paid_at', { ascending: false }).limit(5000)),
-    q(db.from('leads').select('id, status, source, value, budget_max, budget_min, created_at, last_contacted_at, stage_entered_at, won_at, assigned_to, contact_id, contacts(full_name, nationality)').is('deleted_at', null).limit(5000)),
-    q(db.from('units').select('id, status, project_id, price, unit_number')),
+    qa(() => db.from('payments').select('id, amount_paid, paid_at, payment_schedule_id, contract_id, contracts(buyer_contact_id, contacts:buyer_contact_id(full_name))').gte('paid_at', lastYearStart).order('paid_at', { ascending: false })),
+    qa(() => db.from('leads').select('id, status, source, value, budget_max, budget_min, created_at, last_contacted_at, stage_entered_at, won_at, assigned_to, contact_id, contacts(full_name, nationality)').is('deleted_at', null)),
+    qa(() => db.from('units').select('id, status, project_id, price, unit_number')),
     q(db.from('reservations').select('id, status, reserved_at, expires_at, deposit_amount, deposit_paid, unit_id, units(unit_number), contacts:buyer_contact_id(full_name)').order('reserved_at', { ascending: false }).limit(500)),
-    q(db.from('payment_schedules').select('id, due_date, amount, description, contract_id, contracts(unit_id, units(unit_number), contacts:buyer_contact_id(full_name)), payments(amount_paid)').lte('due_date', in30).order('due_date').limit(500)),
-    q(db.from('contracts').select('id, status, signed_at, created_at, total_price, contacts:buyer_contact_id(full_name)').limit(1000)),
+    qa(() => db.from('payment_schedules').select('id, due_date, amount, description, contract_id, contracts(unit_id, units(unit_number), contacts:buyer_contact_id(full_name)), payments(amount_paid)').lte('due_date', in30).order('due_date')),
+    qa(() => db.from('contracts').select('id, status, signed_at, created_at, total_price, contacts:buyer_contact_id(full_name)')),
     q(db.from('viewings').select('id, scheduled_at, status, lead_id, meeting_link, contacts(full_name), projects(name)').gte('scheduled_at', new Date(now - 30 * DAY).toISOString()).limit(500)),
-    q(db.from('maintenance_tickets').select('id, status').in('status', ['open', 'acknowledged', 'in_progress', 'awaiting_parts', 'reopened'])),
-    q(db.from('leave_requests').select('id').eq('status', 'pending')),
+    cnt(db.from('maintenance_tickets').select('id', { count: 'exact', head: true }).in('status', ['open', 'acknowledged', 'in_progress', 'awaiting_parts', 'reopened'])),
+    cnt(db.from('leave_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending')),
     q(db.from('projects').select('id, name').order('name')),
-    q(db.from('profiles').select('id, full_name')),
+    qa(() => db.from('profiles').select('id, full_name')),
     q(db.from('calendar_events').select('id, title, start_at, meeting_link, status').gte('start_at', dayStart.toISOString()).lt('start_at', dayEnd.toISOString()).neq('status', 'cancelled')),
   ]);
 
@@ -109,8 +114,8 @@ export async function loadHome(): Promise<HomeData> {
   push(uncontacted.length, `${uncontacted.length} leads χωρίς πρώτη επικοινωνία πάνω από 48 ώρες`, '/sales/follow-ups');
   push(quiet.length, `${quiet.length} leads χωρίς επαφή πάνω από 14 μέρες`, '/sales/deals?view=list');
   push(unsigned.length, `${unsigned.length} συμβόλαια περιμένουν υπογραφή`, '/sales/deals');
-  push(tickets.length, `${tickets.length} ανοιχτά αιτήματα ιδιοκτητών`, '/property', 'info');
-  push(leaveReq.length, `${leaveReq.length} αιτήματα άδειας για έγκριση`, '/hr?tab=leave', 'info');
+  push(tickets, `${tickets} ανοιχτά αιτήματα ιδιοκτητών`, '/property', 'info');
+  push(leaveReq, `${leaveReq} αιτήματα άδειας για έγκριση`, '/hr?tab=leave', 'info');
   push(st('available'), `${st('available')} διαθέσιμες μονάδες προς πώληση`, '/projects', 'info');
   push(new30.length, `${new30.length} νέα leads τις τελευταίες 30 μέρες`, '/sales/new', 'info');
 
