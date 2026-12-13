@@ -6,6 +6,7 @@ import {
 import { blockTitle, catalogFor, visibleHome, type MobileAppKind, type MobileAppSettings, type MobileBlock } from '@/lib/mobile-app-shared';
 import { ADMIN_BLOCK_MODULE, type AdminAppData, type AppTab, type CustomerAppData } from '@/lib/mobile-app-data-shared';
 import { formatCurrency } from '@/lib/format';
+import { safeHref } from '@/lib/safe-href-shared';
 
 /**
  * Η αρχική οθόνη των εφαρμογών κινητού — ένα κομμάτι για δύο χρήσεις:
@@ -54,7 +55,8 @@ function Promo({ b, kind, fallback }: { b: MobileBlock; kind: MobileAppKind; fal
       </div>
     </div>
   );
-  return b.link ? <a href={b.link} className="block">{body}</a> : body;
+  const href = safeHref(b.link);
+  return href ? <a href={href} className="block">{body}</a> : body;
 }
 
 function CustomerBlock({ b, cfg, d }: { b: MobileBlock; cfg: MobileAppSettings; d: CustomerAppData }) {
@@ -71,7 +73,8 @@ function CustomerBlock({ b, cfg, d }: { b: MobileBlock; cfg: MobileAppSettings; 
           </div>
         </div>
       );
-      return b.link ? <a href={b.link} className="block">{inner}</a> : inner;
+      const href = safeHref(b.link);
+      return href ? <a href={href} className="block">{inner}</a> : inner;
     }
     case 'banner': return <Promo b={b} kind="customer" fallback="Νέο έργο — δείτε τις πρώτες μονάδες" />;
     case 'notice': return (
@@ -289,7 +292,7 @@ export function AppHome({ kind, cfg, customer, admin, tabs, active = 'home', wel
               {cfg.supportEmail && <a href={`mailto:${cfg.supportEmail}`} data-no-tr>{cfg.supportEmail}</a>}
             </p>
           )}
-          {socials.length > 0 && <p className="flex flex-wrap justify-center gap-x-3">{socials.map((u) => <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="underline" data-no-tr>{u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>)}</p>}
+          {socials.length > 0 && <p className="flex flex-wrap justify-center gap-x-3">{socials.map((u) => <a key={u} href={safeHref(u) ?? '#'} target="_blank" rel="noopener noreferrer" className="underline" data-no-tr>{u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>)}</p>}
           <p data-no-tr>{company}</p>
         </footer>
       </div>

@@ -1,6 +1,15 @@
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { requireProfile } from '@/lib/auth';
+import { isInternalRole } from '@/lib/permissions';
+
+/** Μόνο συνδεδεμένα μέλη της ομάδας (όχι πελάτες/εργολάβοι). */
+async function requireStaff() {
+  const me = await requireProfile();
+  if (!isInternalRole(me.role)) throw new Error('not allowed');
+  return me;
+}
 import { logActivity } from '@/lib/activity';
 import { pushEventToGoogle } from '@/lib/calendar-sync';
 import { revalidatePath } from 'next/cache';
@@ -10,6 +19,8 @@ import { revalidatePath } from 'next/cache';
  *  task lives in `calendar_events` and tracks it via `status`. Route to the
  *  right column so completing always updates the correct source. */
 export async function toggleTaskDone(taskId: string, done: boolean, table: 'tasks' | 'follow_up_tasks' | 'calendar_events' = 'tasks') {
+  await requireStaff();
+  if (!['tasks', 'follow_up_tasks', 'calendar_events'].includes(table)) return;
   const supabase = await createSupabaseServerClient();
   if (table === 'calendar_events') {
     await supabase.from('calendar_events').update({ status: done ? 'completed' : 'scheduled' }).eq('id', taskId);
@@ -28,6 +39,7 @@ export async function createTask(params: {
   relatedEntityType?: string;
   relatedEntityId?: string;
 }) {
+  await requireStaff();
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from('tasks')

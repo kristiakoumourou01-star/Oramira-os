@@ -1223,6 +1223,7 @@ export const EN_EL: Record<string, string> = {
 "Contribution margin per development — contracted revenue less open contractor liabilities, relative to revenue.": "Περιθώριο ανά έργο: έσοδα με συμβόλαιο μείον ανοιχτές υποχρεώσεις σε εργολάβους, ως ποσοστό των εσόδων.",
 "Position as at {}": "Θέση στις {}",
   "Privacy Policy": "Πολιτική Απορρήτου",
+  "The link must start with https://": "Ο σύνδεσμος πρέπει να ξεκινά με https://",
 };
 
 export const EN_RU: Record<string, string> = {
@@ -2449,4 +2450,5 @@ export const EN_RU: Record<string, string> = {
 "Contribution margin per development — contracted revenue less open contractor liabilities, relative to revenue.": "Маржа по проекту: доход по договорам минус обязательства перед подрядчиками, в % от дохода.",
 "Position as at {}": "Позиция на {}",
   "Privacy Policy": "Политика конфиденциальности",
+  "The link must start with https://": "Ссылка должна начинаться с https://",
 };

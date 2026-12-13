@@ -1,5 +1,6 @@
 'use client';
 
+import { safeHref } from '@/lib/safe-href-shared';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { FileText, Plus, Trash2, ExternalLink, Loader2 } from 'lucide-react';
@@ -52,7 +53,7 @@ export function DocumentVault({ parcelId, docs }: { parcelId: string; docs: Parc
               <ul className="space-y-1">
                 {docs.filter((d) => d.category === c.v).map((d) => (
                   <li key={d.id} className="group flex items-center justify-between gap-2 rounded-lg border border-stone-line px-2.5 py-1.5 text-sm">
-                    <span className="min-w-0 flex items-center gap-1.5 truncate text-charcoal">{d.url ? <a href={d.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 truncate hover:text-forest">{d.name} <ExternalLink size={11} /></a> : d.name}</span>
+                    <span className="min-w-0 flex items-center gap-1.5 truncate text-charcoal">{safeHref(d.url) ? <a href={safeHref(d.url)!} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 truncate hover:text-forest">{d.name} <ExternalLink size={11} /></a> : d.name}</span>
                     <button onClick={() => remove(d.id)} className="shrink-0 text-charcoal-600/30 opacity-0 transition-opacity hover:text-signal-danger group-hover:opacity-100"><Trash2 size={13} /></button>
                   </li>
                 ))}

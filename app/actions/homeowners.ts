@@ -1,6 +1,6 @@
 'use server';
 
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseServerClient, createSupabaseServiceRoleClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/auth';
 import { logActivity } from '@/lib/activity';
 import { notifyUser } from '@/lib/notifications';
@@ -51,7 +51,8 @@ export async function activateHomeowner(unitId: string) {
     .eq('contact_id', contactId)
     .maybeSingle();
   if (profile) {
-    await supabase.from('profiles').update({ role: 'homeowner' }).eq('id', profile.id);
+    // Μόνο αγοραστής γίνεται ιδιοκτήτης — ποτέ υποβιβασμός λογαριασμού ομάδας.
+    await createSupabaseServiceRoleClient().from('profiles').update({ role: 'homeowner' }).eq('id', profile.id).eq('role', 'buyer');
     await notifyUser({
       userId: profile.id,
       title: 'Welcome to your home',

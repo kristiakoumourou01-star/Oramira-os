@@ -692,8 +692,10 @@ async function runDeadLeadReactivation(svc: Svc): Promise<RunResult> {
   const cutoff = new Date(Date.now() - 30 * DAY).toISOString();
   const { data: leads } = await svc
     .from('leads')
-    .select('id, contact_id, assigned_to, last_contacted_at, created_at, contacts(full_name, email, phone, buyer_type, preferred_language, tags), projects:preferred_project_id(name)')
-    .not('status', 'in', '("won","lost","reactivation","reserved")');
+    .select('id, contact_id, assigned_to, last_contacted_at, created_at, contacts(full_name, email, phone, buyer_type, preferred_language, tags, marketing_opt_in), projects:preferred_project_id(name)')
+    // Μόνο leads σε πρώιμο στάδιο — ποτέ deals σε προσφορά/διαπραγμάτευση/προβολή — και όχι διαγραμμένα.
+    .in('status', ['new', 'contacted', 'no_response'])
+    .is('deleted_at', null);
 
   let processed = 0;
   for (const l of leads ?? []) {
@@ -701,6 +703,8 @@ async function runDeadLeadReactivation(svc: Svc): Promise<RunResult> {
     if (!last || last > cutoff) continue; // still warm
     const c = (l as any).contacts;
     if (((c?.tags ?? []) as string[]).includes(NO_AUTO_TAG)) continue;
+    // Η επαναφορά είναι μήνυμα marketing: μόνο σε όσους έχουν δώσει συγκατάθεση (GDPR).
+    if (!c?.marketing_opt_in) continue;
     const audience = templateAudience(c?.buyer_type, c?.preferred_language);
     const vars = { name: c?.full_name ?? 'there', project: (l as any).projects?.name ?? 'Oramira', agent: 'the Oramira team' };
     await sendTemplate({ contactId: l.contact_id, leadId: l.id, channel: 'whatsapp', templateKey: 'reactivation', to: c?.phone ?? null, vars, audience });

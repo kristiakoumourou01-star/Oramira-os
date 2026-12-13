@@ -1,5 +1,6 @@
 'use server';
 
+import { safeHref } from '@/lib/safe-href-shared';
 import { revalidatePath } from 'next/cache';
 import { requirePermission } from '@/lib/auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -101,6 +102,7 @@ export async function saveOfferInputs(id: string, inputs: Record<string, number>
 export async function addParcelDocument(params: { parcelId: string; category: string; name: string; url?: string; note?: string }) {
   const profile = await requirePermission('acquisitions', 'edit');
   if (!params.name?.trim()) return { ok: false, error: 'A document name is required.' };
+  if (params.url?.trim() && !safeHref(params.url)) return { ok: false, error: 'The link must start with https://' };
   const supabase = await createSupabaseServerClient();
   await supabase.from('parcel_documents').insert({ parcel_id: params.parcelId, category: params.category, name: params.name.trim(), url: params.url?.trim() || null, note: params.note?.trim() || null, uploaded_by: profile.id });
   await logActivity({ entityType: 'land_parcel', entityId: params.parcelId, action: 'document_added', metadata: { category: params.category, name: params.name } });

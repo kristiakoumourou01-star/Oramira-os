@@ -245,9 +245,16 @@ async function resolveChoice(choice: string): Promise<{ role: AppRole; customRol
 }
 
 export async function setUserActive(profileId: string, isActive: boolean) {
-  await requireRole(['admin']);
-  const supabase = await createSupabaseServerClient();
-  await supabase.from('profiles').update({ is_active: isActive }).eq('id', profileId);
+  const me = await requireRole(['admin']);
+  // Δεν απενεργοποιείτε τον εαυτό σας (θα κλειδωνόσασταν έξω).
+  if (!isActive && profileId === me.id) return;
+  const service = createSupabaseServiceRoleClient();
+  await service.from('profiles').update({ is_active: isActive }).eq('id', profileId);
+  // Ο απενεργοποιημένος χάνει αμέσως κάθε πρόσβαση: μπλοκάρεται ο λογαριασμός
+  // σύνδεσης, ώστε να μη δουλεύει ούτε συνδεδεμένη συνεδρία ούτε νέα σύνδεση.
+  try {
+    await service.auth.admin.updateUserById(profileId, { ban_duration: isActive ? 'none' : '876000h' } as any);
+  } catch { /* το is_active μένει ως δεύτερη δικλείδα */ }
   await logActivity({ entityType: 'profile', entityId: profileId, action: isActive ? 'activated' : 'deactivated' });
   revalidatePath('/settings/users');
 }

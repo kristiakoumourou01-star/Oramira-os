@@ -190,8 +190,12 @@ export function computePayroll(baseGross: number, extras: PayrollExtras = {}, ru
   const periods = extras.hasThirteenth ? 13 : 12;
   const annualGross = baseGross * periods;
   // ΚΑ + Ταμείο Προνοίας + ασφάλιστρα εκπίπτουν μέχρι το 1/5 του εισοδήματος· το ΓεΣΥ εκπίπτει ολόκληρο.
-  const contribRelief = Math.min(annualGross * pct(rules.siEmployee) + providentEmployee * 12, annualGross * pct(rules.reliefCapFraction));
-  const annualRelief = contribRelief + annualGross * pct(rules.gesyEmployee) + n(extras.annualReliefs);
+  // Οι εισφορές που εκπίπτουν είναι όσες πραγματικά παρακρατούνται: ΚΑ μέχρι το
+  // ανώτατο όριο, ΓεΣΥ μέχρι το ετήσιο όριο (όχι στο σύνολο του μισθού).
+  const annualSi = Math.min(baseGross, rules.siMonthlyCap) * periods * pct(rules.siEmployee);
+  const annualGesy = Math.min(annualGross, rules.gesyAnnualCap) * pct(rules.gesyEmployee);
+  const contribRelief = Math.min(annualSi + providentEmployee * periods, annualGross * pct(rules.reliefCapFraction));
+  const annualRelief = contribRelief + annualGesy + n(extras.annualReliefs);
   const annualTaxable = Math.max(0, annualGross - annualRelief);
   const payeBase = annualTax(annualTaxable, rules) / periods;
   const computedPaye = payeBase + (bonus + commission + thirteenthAdjustment + otherEarnings + basicArrears + annualHoliday + fuelAllowance + overtimePay + bikCar) * marginalRate(annualTaxable, rules) + (thirteenthSalary > 0 ? payeBase * (thirteenthSalary / Math.max(baseGross, 1)) : 0);
@@ -202,7 +206,8 @@ export function computePayroll(baseGross: number, extras: PayrollExtras = {}, ru
   const training = cut(Math.min(insurableRaw, rules.siMonthlyCap) * pct(rules.training));
   // Κεντρικό Ταμείο Αδειών: 8% στις ασφαλιστέες αποδοχές, εκτός αν η εταιρεία έχει εξαίρεση.
   const holidayFund = rules.holidayFundExempt ? 0 : cut(Math.min(insurableRaw, rules.siMonthlyCap) * pct(rules.holidayFund));
-  const thirteenthProvision = extras.hasThirteenth ? baseGross / 12 : 0;
+  // Πρόβλεψη 13ου κάθε μήνα — όχι τον μήνα που πληρώνεται ο ίδιος ο 13ος (αλλιώς μετριέται δύο φορές).
+  const thirteenthProvision = extras.hasThirteenth && thirteenthSalary <= 0 ? baseGross / 12 : 0;
 
   const statutoryDeductions = socialInsuranceEmployee + gesyEmployee + paye;
   const totalDeductions = statutoryDeductions + providentEmployee + medicalEmployee + otherDeductions + loan + rent;
@@ -278,7 +283,12 @@ export interface EmployeePayroll {
 /** Gross up a net-agreed monthly salary (binary search over the take-home of the basic). */
 export function grossFromNet(targetNet: number, extras: PayrollExtras = {}, rules: PayrollRules = DEFAULT_PAYROLL_RULES): number {
   if (targetNet <= 0) return 0;
-  const base = { ...extras, bonus: 0, commission: 0, advances: 0, otherDeductions: 0, allowances: 0, thirteenthSalary: 0 };
+  // Ο συμφωνημένος καθαρός αφορά μόνο τον βασικό: επιδόματα, έκτακτα και εθελοντικές
+  // αποκοπές (δάνειο, ενοίκιο…) προστίθενται / αφαιρούνται μετά, όχι μέσα στον υπολογισμό.
+  const base: PayrollExtras = {
+    hasThirteenth: extras.hasThirteenth, providentEmployeePct: extras.providentEmployeePct, providentEmployerPct: extras.providentEmployerPct,
+    annualReliefs: extras.annualReliefs,
+  };
   let lo = targetNet;
   let hi = targetNet * 2.2;
   for (let i = 0; i < 40; i++) {
