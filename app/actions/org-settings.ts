@@ -166,12 +166,19 @@ export async function undoOrgSlice(slice: string): Promise<SaveResult> {
 }
 
 /** Πεδία πελατών → «Ενεργοποίηση για όλους»: συγκατάθεση email/SMS/push σε κάθε υπάρχουσα επαφή. */
-export async function optInAllContacts(): Promise<{ ok: true; updated: number } | { ok: false; error: string }> {
+export async function optInAllContacts(evidence: string): Promise<{ ok: true; updated: number } | { ok: false; error: string }> {
   const profile = await requireRole(['admin']);
+  // GDPR: συγκατάθεση μόνο με απόδειξη (π.χ. όρος συμβολαίου, παλιά φόρμα) — καταγράφεται.
+  const proof = (evidence ?? '').trim().slice(0, 300);
+  if (proof.length < 5) return { ok: false, error: 'Γράψτε πού έδωσαν οι πελάτες τη συγκατάθεσή τους (π.χ. «Όρος 12 του συμβολαίου»).' };
   const supabase = await createSupabaseServerClient();
+  const now = new Date().toISOString();
   const { data, error } = await (supabase as any).from('contacts')
-    .update({ marketing_opt_in: true, marketing_opt_in_at: new Date().toISOString() })
-    .or('marketing_opt_in.is.null,marketing_opt_in.eq.false').is('anonymized_at', null).select('id');
+    .update({ marketing_opt_in: true, marketing_opt_in_at: now, consent_at: now, consent_source: 'Μαζική καταχώριση (admin)', consent_text: proof })
+    .or('marketing_opt_in.is.null,marketing_opt_in.eq.false').is('anonymized_at', null)
+    // Όποιος έχει κάνει απεγγραφή δεν ξαναπαίρνει συγκατάθεση με μαζική ενέργεια.
+    .not('tags', 'cs', '{"Χωρίς αυτόματα"}')
+    .select('id');
   if (error) return { ok: false, error: error.message };
   await logActivity({ entityType: 'org_settings', entityId: 'org', action: 'marketing_opt_in_all', metadata: { by: profile.id, count: data?.length ?? 0 } });
   return { ok: true, updated: data?.length ?? 0 };

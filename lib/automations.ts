@@ -69,6 +69,8 @@ async function notifyOnce(svc: Svc, userId: string, link: string, title: string,
     .select('id')
     .eq('user_id', userId)
     .eq('link', link)
+    // Ίδιος σύνδεσμος αλλά άλλο είδος ειδοποίησης (π.χ. «Νέο lead» και «Αναπάντητο») δεν μπλοκάρει.
+    .eq('title', title)
     .gte('created_at', since)
     .limit(1)
     .maybeSingle();
@@ -333,7 +335,8 @@ async function runCrm(svc: Svc): Promise<RunResult> {
   const { data: leads } = await svc
     .from('leads')
     .select('id, status, assigned_to, budget_max, last_contacted_at, created_at')
-    .not('status', 'in', '("won","lost")');
+    .not('status', 'in', '("won","lost")')
+    .is('deleted_at', null);
 
   let inactive = 0;
   let aging = 0;
@@ -341,7 +344,7 @@ async function runCrm(svc: Svc): Promise<RunResult> {
   const staff = await staffUserIds(svc);
 
   for (const l of leads ?? []) {
-    const link = `/crm/${l.id}`;
+    const link = `/crm/leads/${l.id}`;
     const lastTouch = l.last_contacted_at ? new Date(l.last_contacted_at).getTime() : new Date(l.created_at).getTime();
     const daysSinceTouch = (now - lastTouch) / DAY;
     const daysSinceCreated = (now - new Date(l.created_at).getTime()) / DAY;
@@ -515,7 +518,8 @@ async function runSalesCadence(svc: Svc): Promise<RunResult> {
         if (!to) continue;
         const key = step.templateKey === 'stage' ? stageEmail(l.status, slotOf(step)) : step.templateKey;
         if (!key) continue;
-        await sendTemplate({ contactId: l.contact_id, leadId: l.id, channel: step.action, templateKey: key, to, vars, audience });
+        // Τα nurture/«ανά στάδιο» email είναι προωθητικά: φεύγουν με σύνδεσμο απεγγραφής.
+        await sendTemplate({ contactId: l.contact_id, leadId: l.id, channel: step.action, templateKey: key, to, vars, audience, marketing: /^(nurture|stage)/.test(key) });
         processed += 1;
       }
     }
@@ -707,8 +711,8 @@ async function runDeadLeadReactivation(svc: Svc): Promise<RunResult> {
     if (!c?.marketing_opt_in) continue;
     const audience = templateAudience(c?.buyer_type, c?.preferred_language);
     const vars = { name: c?.full_name ?? 'there', project: (l as any).projects?.name ?? 'Oramira', agent: 'the Oramira team' };
-    await sendTemplate({ contactId: l.contact_id, leadId: l.id, channel: 'whatsapp', templateKey: 'reactivation', to: c?.phone ?? null, vars, audience });
-    await sendTemplate({ contactId: l.contact_id, leadId: l.id, channel: 'email', templateKey: 'reactivation', to: c?.email ?? null, vars, audience });
+    await sendTemplate({ contactId: l.contact_id, leadId: l.id, channel: 'whatsapp', templateKey: 'reactivation', to: c?.phone ?? null, vars, audience, marketing: true });
+    await sendTemplate({ contactId: l.contact_id, leadId: l.id, channel: 'email', templateKey: 'reactivation', to: c?.email ?? null, vars, audience, marketing: true });
     await svc.from('leads').update({ status: 'reactivation' }).eq('id', l.id);
     if (l.assigned_to) await notifyOnce(svc, l.assigned_to, `/crm/leads/${l.id}`, '♻️ Lead moved to reactivation', `${vars.name} went cold (30+ days) — a reactivation campaign was sent.`);
     processed += 1;

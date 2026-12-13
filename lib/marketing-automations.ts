@@ -57,7 +57,7 @@ async function candidates(svc: any, t: AutoTrigger, lower: Date, now: Date): Pro
   switch (t.event) {
     case 'new_lead':
     case 'lead_unanswered': {
-      let q = svc.from('leads').select('id, contact_id, source, created_at, first_response_at, assigned_to, preferred_project_id').gte('created_at', from.toISOString()).lte('created_at', to.toISOString()).limit(2000);
+      let q = svc.from('leads').select('id, contact_id, source, created_at, first_response_at, assigned_to, preferred_project_id').gte('created_at', from.toISOString()).lte('created_at', to.toISOString()).is('deleted_at', null).limit(2000);
       if (t.event === 'new_lead' && t.params.source) q = q.eq('source', t.params.source);
       if (t.event === 'lead_unanswered') q = q.is('first_response_at', null);
       const { data } = await q;
@@ -65,7 +65,7 @@ async function candidates(svc: any, t: AutoTrigger, lower: Date, now: Date): Pro
       break;
     }
     case 'lead_stage': {
-      const { data } = await svc.from('leads').select('id, contact_id, stage, status, stage_entered_at, assigned_to, preferred_project_id').gte('stage_entered_at', from.toISOString()).lte('stage_entered_at', to.toISOString()).limit(2000);
+      const { data } = await svc.from('leads').select('id, contact_id, stage, status, stage_entered_at, assigned_to, preferred_project_id').gte('stage_entered_at', from.toISOString()).lte('stage_entered_at', to.toISOString()).is('deleted_at', null).limit(2000);
       for (const l of (data ?? []) as any[]) {
         if ((l.stage ?? l.status) !== t.params.stage) continue;
         raw.push({ key: `stage:${l.id}:${t.params.stage}:${l.stage_entered_at}`, contactId: l.contact_id, at: new Date(l.stage_entered_at), project: l.preferred_project_id, agent: l.assigned_to });
@@ -75,7 +75,7 @@ async function candidates(svc: any, t: AutoTrigger, lower: Date, now: Date): Pro
     case 'lead_won':
     case 'lead_lost': {
       const status = t.event === 'lead_won' ? 'won' : 'lost';
-      const { data } = await svc.from('leads').select('id, contact_id, status, stage_entered_at, updated_at, assigned_to, preferred_project_id').eq('status', status).gte('updated_at', from.toISOString()).limit(2000);
+      const { data } = await svc.from('leads').select('id, contact_id, status, stage_entered_at, updated_at, assigned_to, preferred_project_id').eq('status', status).gte('updated_at', from.toISOString()).is('deleted_at', null).limit(2000);
       for (const l of (data ?? []) as any[]) {
         const at = new Date(l.stage_entered_at ?? l.updated_at);
         if (!inWin(at)) continue;
@@ -179,6 +179,8 @@ async function sendToContact(svc: any, a: { id: string; channel: CampaignChannel
   const lang = langOf(c.preferred_language);
   const text = renderAutomation(pickText(a.body, a.body_en, lang), v);
   const subj = pickText(a.subject, a.subject_en, lang) || a.name;
+  // Μήνυμα marketing: χρειάζεται και γενική συγκατάθεση marketing (GDPR), όχι μόνο το κανάλι.
+  if (c.marketing_opt_in === false) return { status: 'skipped', reason: 'no_consent' };
   if (a.channel === 'push') {
     if (c.receive_push === false) return { status: 'skipped', reason: 'no_consent' };
     const { data: prof } = await svc.from('profiles').select('id').eq('contact_id', c.id).maybeSingle();
@@ -203,7 +205,7 @@ async function runEventAutomation(svc: any, a: any, now: Date): Promise<number> 
   const cands = await candidates(svc, t, lower, now);
   if (!cands.length) return 0;
   const ids = Array.from(new Set(cands.map((c) => c.contactId)));
-  const { data: people } = await svc.from('contacts').select('id, full_name, email, phone, status, anonymized_at, groups, tags, receive_email, receive_sms, receive_push, preferred_language').in('id', ids);
+  const { data: people } = await svc.from('contacts').select('id, full_name, email, phone, status, anonymized_at, groups, tags, receive_email, receive_sms, receive_push, marketing_opt_in, preferred_language').in('id', ids);
   const byId = new Map(((people ?? []) as any[]).map((p) => [p.id, p]));
   let sent = 0;
   for (const c of cands) {

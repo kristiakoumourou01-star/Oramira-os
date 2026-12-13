@@ -32,7 +32,10 @@ export async function eraseContact(contactId: string, reason: string): Promise<G
 export async function setMarketingConsent(contactId: string, on: boolean): Promise<GdprResult> {
   await requirePermission('leads', 'edit');
   const svc = createSupabaseServiceRoleClient() as any;
-  const { error } = await svc.from('contacts').update({ marketing_opt_in: on, marketing_opt_in_at: on ? new Date().toISOString() : null }).eq('id', contactId);
+  // Η ανάκληση σταματά κάθε προωθητικό κανάλι (email, SMS, push), όχι μόνο τις καμπάνιες.
+  const patch: Record<string, unknown> = { marketing_opt_in: on, marketing_opt_in_at: on ? new Date().toISOString() : null };
+  if (!on) Object.assign(patch, { receive_email: false, receive_sms: false, receive_push: false });
+  const { error } = await svc.from('contacts').update(patch).eq('id', contactId);
   if (error) return { ok: false, error: /column/i.test(error.message) ? 'Χρειάζεται πρώτα η αλλαγή στη βάση (migration 0057).' : error.message };
   if (!on) await svc.from('newsletter_subscribers').update({ unsubscribed_at: new Date().toISOString() }).eq('contact_id', contactId).is('unsubscribed_at', null);
   await logActivity({ entityType: 'contact', entityId: contactId, action: on ? 'marketing_opt_in' : 'marketing_opt_out', metadata: { by: 'staff' } });

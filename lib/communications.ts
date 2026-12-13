@@ -27,6 +27,8 @@ interface SendArgs {
   templateKey?: string | null;
   aiGenerated?: boolean;
   firstResponse?: boolean; // a manual agent contact — stamps speed-to-lead
+  /** Αυτόματο μήνυμα (καλωσόρισμα, σειρά, υπενθύμιση): δεν μετρά ως «επικοινωνία από άνθρωπο». */
+  automated?: boolean;
   /** Όνομα αποστολέα· αν λείπει, η προεπιλογή από Ρυθμίσεις → Επικοινωνία. */
   fromName?: string | null;
   /** Γλώσσα του πελάτη (για το υποσέλιδο). */
@@ -103,7 +105,9 @@ export async function sendMessage(args: SendArgs): Promise<{ status: string; pro
   });
 
   // Outbound contact refreshes the lead's last_contacted_at (feeds priority).
-  if (args.leadId && status !== 'failed') {
+  // Τα αυτόματα μηνύματα δεν το αγγίζουν: αλλιώς το lead φαίνεται «απαντημένο» και
+  // δεν ενεργοποιούνται ποτέ το speed-to-lead και η ειδοποίηση «Αναπάντητο».
+  if (args.leadId && status !== 'failed' && !args.automated) {
     await supabase.from('leads').update({ last_contacted_at: new Date().toISOString() }).eq('id', args.leadId);
     // A manual agent contact stamps speed-to-lead (only the first one).
     if (args.firstResponse) {
@@ -125,6 +129,8 @@ export async function sendTemplate(args: {
   vars: Record<string, string | null | undefined>;
   /** Γλώσσα του πελάτη (en, el, ru, de…) — χωρίς μετάφραση πέφτει στα αγγλικά. */
   audience?: string;
+  /** Προωθητικό μήνυμα: το email παίρνει σύνδεσμο απεγγραφής. */
+  marketing?: boolean;
 }): Promise<{ status: string } | null> {
   const supabase = createSupabaseServiceRoleClient();
   const aud = (args.audience || 'en').toLowerCase();
@@ -150,6 +156,8 @@ export async function sendTemplate(args: {
     subject: tpl.subject ? renderTemplate(tpl.subject, args.vars) : null,
     body: renderTemplate(tpl.body, args.vars),
     templateKey: args.templateKey,
+    automated: true,
+    marketing: args.marketing,
   });
 }
 
