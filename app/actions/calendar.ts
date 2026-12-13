@@ -2,7 +2,8 @@
 
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { requireProfile } from '@/lib/auth';
-import { pushEventToGoogle, deleteGoogleEvent, updateGoogleEvent } from '@/lib/calendar-sync';
+import { pushEventToGoogle, deleteGoogleEvent, updateGoogleEvent, changeGoogleOccurrence, capGoogleSeries, googleRRule } from '@/lib/calendar-sync';
+import { nicosiaDate, nicosiaLocalDateTime } from '@/lib/nicosia-time-shared';
 import { sendAppointmentMessage } from '@/lib/appointment-messages';
 import { logActivity } from '@/lib/activity';
 import { revalidatePath } from 'next/cache';
@@ -104,12 +105,11 @@ export async function createCalendarEvent(params: {
   // a Google/timeline failure should not stop the UI from refreshing.
   try {
     // Mirror to Google Calendar — Meet link, attendee invites, reminder, recurrence.
-    const freq = params.recurringRule ? params.recurringRule.toUpperCase() : null; // daily|weekly|monthly → DAILY|…
     const sync = await pushEventToGoogle(profile.id, {
       summary: params.title, description: params.notes ?? undefined, location: params.location ?? undefined,
       start: params.startISO, durationMin: dur, withMeet: params.withMeet,
       attendees: (params.attendees ?? []).map((a) => a.email).filter(Boolean), reminderMinutes: params.reminderMinutes,
-      recurrence: freq ? [`RRULE:FREQ=${freq}`] : undefined,
+      recurrence: params.recurringRule ? [googleRRule(params.recurringRule)] : undefined,
     });
     if (sync) {
       await supabase.from('calendar_events').update({ google_event_id: sync.googleEventId, calendar_synced_at: new Date().toISOString(), meeting_link: sync.meetLink }).eq('id', event.id);
@@ -170,31 +170,48 @@ export async function updateRecurringEvent(masterId: string, scope: RecurScope, 
     return;
   }
 
-  const occDate = occurrenceISO.slice(0, 10);
+  const occDate = nicosiaDate(occurrenceISO);
   const newStart = patch.startISO ?? occurrenceISO;
+  const merged = {
+    title: patch.title ?? master.title, start_at: newStart, duration_min: patch.durationMin ?? master.duration_min,
+    priority: patch.priority ?? master.priority, color: patch.color ?? master.color, notes: patch.notes ?? master.notes,
+    location: patch.location ?? master.location, type: master.type, status: 'scheduled',
+  };
 
   if (scope === 'this') {
     // Skip this occurrence in the master, create a detached single with the edits.
     const excluded = Array.isArray(master.excluded_dates) ? (master.excluded_dates as string[]) : [];
     await supabase.from('calendar_events').update({ excluded_dates: [...excluded, occDate] as any }).eq('id', masterId);
-    await supabase.from('calendar_events').insert({
-      profile_id: profile.id, parent_event_id: masterId, recurring_rule: null,
-      title: patch.title ?? master.title, start_at: newStart, duration_min: patch.durationMin ?? master.duration_min,
-      priority: patch.priority ?? master.priority, color: patch.color ?? master.color, notes: patch.notes ?? master.notes,
-      location: patch.location ?? master.location, type: master.type, status: 'scheduled',
-    });
+    // Google: move/rename that one instance; the detached row keeps the instance id.
+    const gid = master.google_event_id
+      ? await changeGoogleOccurrence(profile.id, master.google_event_id, occurrenceISO, { summary: merged.title, start: newStart, durationMin: merged.duration_min ?? 45, location: merged.location ?? null })
+      : null;
+    await supabase.from('calendar_events').insert({ profile_id: profile.id, parent_event_id: masterId, recurring_rule: null, ...merged, ...(gid ? { google_event_id: gid } : {}) });
+    revalidatePath('/dashboard'); revalidatePath('/calendar');
     return;
   }
 
   // 'future' — cap the current series before this occurrence, start a new series here.
-  await supabase.from('calendar_events').update({ recurs_until: new Date(new Date(occurrenceISO).getTime() - 60000).toISOString() }).eq('id', masterId);
-  await supabase.from('calendar_events').insert({
-    profile_id: profile.id, parent_event_id: masterId, recurring_rule: master.recurring_rule,
-    title: patch.title ?? master.title, start_at: newStart, duration_min: patch.durationMin ?? master.duration_min,
-    priority: patch.priority ?? master.priority, color: patch.color ?? master.color, notes: patch.notes ?? master.notes,
-    location: patch.location ?? master.location, type: master.type, status: 'scheduled',
-  });
-  revalidatePath('/dashboard');
+  const cap = new Date(new Date(occurrenceISO).getTime() - 60000).toISOString();
+  await supabase.from('calendar_events').update({ recurs_until: cap }).eq('id', masterId);
+  const keptExcluded = (Array.isArray(master.excluded_dates) ? (master.excluded_dates as string[]) : []).filter((d) => d >= occDate);
+  const { data: next } = await supabase.from('calendar_events').insert({
+    profile_id: profile.id, parent_event_id: masterId, recurring_rule: master.recurring_rule, recurs_until: master.recurs_until ?? null,
+    excluded_dates: keptExcluded as any, ...merged,
+  }).select('id').single();
+  if (master.google_event_id && master.recurring_rule) {
+    // Google: end the old series (UNTIL) and create the new one from here, with the same skipped dates.
+    await capGoogleSeries(profile.id, master.google_event_id, master.recurring_rule, cap);
+    const time = nicosiaLocalDateTime(newStart).slice(10).replace(/:/g, ''); // "T100000"
+    const exdates = keptExcluded.map((d) => `EXDATE;TZID=Europe/Nicosia:${d.replace(/-/g, '')}${time}`);
+    const pushed = await pushEventToGoogle(profile.id, {
+      summary: merged.title, description: merged.notes ?? undefined, location: merged.location ?? undefined, start: newStart, durationMin: merged.duration_min ?? 45,
+      attendees: (Array.isArray(master.attendees) ? (master.attendees as any[]) : []).map((a) => a?.email).filter(Boolean),
+      recurrence: [googleRRule(master.recurring_rule, master.recurs_until ?? null), ...exdates],
+    });
+    if (pushed && next?.id) await supabase.from('calendar_events').update({ google_event_id: pushed.googleEventId, calendar_synced_at: new Date().toISOString(), ...(pushed.meetLink ? { meeting_link: pushed.meetLink } : {}) }).eq('id', next.id);
+  }
+  revalidatePath('/dashboard'); revalidatePath('/calendar');
 }
 
 /** Cancel a recurring event with scope. Series → cancels + removes Google event. */
@@ -202,14 +219,20 @@ export async function cancelRecurringEvent(masterId: string, scope: RecurScope, 
   const profile = await requireProfile();
   const supabase = await createSupabaseServerClient();
   if (scope === 'series') { await setEventStatus(masterId, 'cancelled'); return; }
-  const { data: master } = await supabase.from('calendar_events').select('excluded_dates').eq('id', masterId).maybeSingle();
+  const { data: master } = await supabase.from('calendar_events').select('excluded_dates, start_at, recurring_rule, google_event_id').eq('id', masterId).maybeSingle();
+  if (!master) return;
   if (scope === 'this') {
-    const excluded = Array.isArray(master?.excluded_dates) ? (master!.excluded_dates as string[]) : [];
-    await supabase.from('calendar_events').update({ excluded_dates: [...excluded, occurrenceISO.slice(0, 10)] as any }).eq('id', masterId);
+    const excluded = Array.isArray(master.excluded_dates) ? (master.excluded_dates as string[]) : [];
+    await supabase.from('calendar_events').update({ excluded_dates: [...excluded, nicosiaDate(occurrenceISO)] as any }).eq('id', masterId);
+    if (master.google_event_id) await changeGoogleOccurrence(profile.id, master.google_event_id, occurrenceISO, null);
   } else {
-    await supabase.from('calendar_events').update({ recurs_until: new Date(new Date(occurrenceISO).getTime() - 60000).toISOString() }).eq('id', masterId);
+    // From the first occurrence on = the whole series.
+    if (new Date(occurrenceISO).getTime() <= new Date(master.start_at).getTime()) { await setEventStatus(masterId, 'cancelled'); return; }
+    const cap = new Date(new Date(occurrenceISO).getTime() - 60000).toISOString();
+    await supabase.from('calendar_events').update({ recurs_until: cap }).eq('id', masterId);
+    if (master.google_event_id && master.recurring_rule) await capGoogleSeries(profile.id, master.google_event_id, master.recurring_rule, cap);
   }
-  revalidatePath('/dashboard');
+  revalidatePath('/dashboard'); revalidatePath('/calendar');
 }
 
 /** Set a planner event's status. Cancelled also deletes the Google event. */

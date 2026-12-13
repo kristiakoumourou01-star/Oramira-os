@@ -20,6 +20,8 @@ import { AvatarStack } from '@/components/dashboard/AvatarStack';
 import { GoogleCalendarConnect } from '@/components/dashboard/GoogleCalendarConnect';
 import { computeLeaveSummary } from '@/lib/leave';
 import { getGoogleEventsForUser, isCalendarConnected } from '@/lib/calendar-sync';
+import { getMirroredGoogleIds, isMirroredGoogle } from '@/lib/calendar-feed';
+import { expandOccurrences, nicosiaDate, nicosiaToday } from '@/lib/nicosia-time-shared';
 import { getEnrichedLeads } from '@/lib/leads';
 import { getUiPrefs } from '@/lib/user-prefs';
 import { getOrgSettings } from '@/lib/org-settings';
@@ -43,11 +45,11 @@ const PanelTitle = ({ icon: Icon, children, action }: { icon: any; children: Rea
 export default async function DashboardPage() {
   const profile = await requireProfile();
   const supabase = await createSupabaseServerClient();
-  const year = new Date().getFullYear();
+  const year = Number(nicosiaToday().slice(0, 4));
   const winStart = new Date(Date.now() - 7 * DAY).toISOString();
   const winEnd = new Date(Date.now() + 30 * DAY).toISOString();
 
-  const [{ data: me }, { data: balances }, { data: requests }, { data: payslips }, { data: contracts }, { data: followUps }, { data: tasks }, { data: commissions }, { data: viewings }, { data: notifications }, { data: approvals }, calConn, googleEvents, leadsEnriched, projectsRes, calEventsRes, teamRes] =
+  const [{ data: me }, { data: balances }, { data: requests }, { data: payslips }, { data: contracts }, { data: followUps }, { data: tasks }, { data: commissions }, { data: viewings }, { data: notifications }, { data: approvals }, calConn, googleEvents, leadsEnriched, projectsRes, calEventsRes, teamRes, mirroredIds] =
     await Promise.all([
       supabase.from('profiles').select('full_name, role, job_title, department, employment_start_date, work_schedule, annual_leave_days, sick_leave_days').eq('id', profile.id).maybeSingle(),
       supabase.from('leave_balances').select('leave_type, total_days, used_days').eq('profile_id', profile.id).eq('year', year),
@@ -66,6 +68,7 @@ export default async function DashboardPage() {
       supabase.from('projects').select('id, name').order('name'),
       supabase.from('calendar_events').select('id, title, type, start_at, duration_min, priority, color, status, meeting_link, related_lead_id, attendees, recurring_rule, recurs_until, excluded_dates').eq('profile_id', profile.id).neq('status', 'cancelled').lte('start_at', winEnd),
       supabase.from('profiles').select('id, full_name, avatar_url, contacts(email)').in('role', INTERNAL_ROLES).order('full_name'),
+      getMirroredGoogleIds(profile.id, winStart, winEnd),
     ]);
   const routePlan = await buildRoutePlan(supabase, profile.id);
   // Which boxes, in which order and width (Settings → Dashboard, per role).
@@ -103,18 +106,8 @@ export default async function DashboardPage() {
       meetingLink: c.meeting_link, href: c.related_lead_id ? `/crm/leads/${c.related_lead_id}` : null,
       attendees: Array.isArray(c.attendees) ? c.attendees : [],
     });
-    const base = new Date(c.start_at).getTime();
-    if (!recurring) return base >= winStartMs && base <= winEndMs ? [mk(base, true)] : [];
-    const rule = String(c.recurring_rule).toLowerCase();
-    const until = c.recurs_until ? new Date(c.recurs_until).getTime() : Infinity;
-    const excluded = new Set(Array.isArray(c.excluded_dates) ? (c.excluded_dates as string[]) : []);
-    const step = (d: Date) => { if (rule.includes('month')) d.setMonth(d.getMonth() + 1); else if (rule.includes('week')) d.setDate(d.getDate() + 7); else d.setDate(d.getDate() + 1); };
-    const out: CalendarEvent[] = []; const cur = new Date(base); let i = 0;
-    while (cur.getTime() <= Math.min(winEndMs, until) && i < 200) {
-      if (cur.getTime() >= winStartMs && !excluded.has(cur.toISOString().slice(0, 10))) out.push(mk(cur.getTime(), false));
-      step(cur); i += 1;
-    }
-    return out;
+    // Occurrences in Cyprus local time (same wall-clock across DST; skipped dates are Nicosia dates).
+    return expandOccurrences(c, winStartMs, winEndMs, 200).map((ms) => mk(ms, !recurring));
   };
 
   // ── Build calendar events from internal records + Google ──
@@ -122,13 +115,14 @@ export default async function DashboardPage() {
     ...(viewings ?? []).map((v: any) => ({ id: `v_${v.id}`, title: `Viewing · ${v.contacts?.full_name ?? 'Lead'}`, start: v.scheduled_at, type: 'viewing' as const, href: v.lead_id ? `/crm/leads/${v.lead_id}` : null, meetingLink: v.meeting_link, durationMin: 60 })),
     ...(followUps ?? []).map((f: any) => ({ id: `f_${f.id}`, title: f.note ?? 'Follow-up', start: f.due_at, type: 'followup' as const, href: f.lead_id ? `/crm/leads/${f.lead_id}` : null, meetingLink: f.meeting_link, durationMin: 30 })),
     ...(tasks ?? []).filter((t: any) => t.due_at).map((t: any) => ({ id: `t_${t.id}`, title: t.title, start: t.due_at, type: 'task' as const, meetingLink: t.meeting_link, durationMin: 30 })),
-    ...(googleEvents ?? []).map((g) => ({ id: g.id, title: g.title, start: g.start, type: (g.meetingLink ? 'meeting' : 'external') as 'meeting' | 'external', href: g.link, meetingLink: g.meetingLink, durationMin: 45 })),
+    // Google: only what isn't already one of ours (events / viewings / activities / tasks we pushed there).
+    ...(googleEvents ?? []).filter((g) => !isMirroredGoogle(g, mirroredIds)).map((g) => ({ id: g.id, title: g.title, start: g.start, type: (g.meetingLink ? 'meeting' : 'external') as 'meeting' | 'external', href: g.link, meetingLink: g.meetingLink, durationMin: 45 })),
     ...(calEventsRes?.data ?? []).flatMap(expandCal),
   ];
 
   // Today agenda
-  const todayStr = new Date().toDateString();
-  const agenda = events.filter((e) => new Date(e.start).toDateString() === todayStr).sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+  const todayStr = nicosiaToday();
+  const agenda = events.filter((e) => nicosiaDate(e.start) === todayStr).sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
 
   // Unified My Tasks feed: `tasks` + `follow_up_tasks` + planner tasks stored in
   // calendar_events (type='task'). All three route completion to their own

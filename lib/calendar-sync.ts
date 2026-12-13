@@ -1,5 +1,5 @@
 import { createSupabaseServiceRoleClient } from '@/lib/supabase/server';
-import { listEvents, refreshAccessToken, googleConfigured, insertEvent, updateEvent, deleteEvent, freeBusy, type BusyBlock } from '@/lib/google-calendar';
+import { listEvents, listInstances, refreshAccessToken, googleConfigured, insertEvent, updateEvent, deleteEvent, freeBusy, type BusyBlock } from '@/lib/google-calendar';
 import { getApprovedLeaveBlocks } from '@/lib/leave-availability';
 
 /** Resolve a usable access token for a user, refreshing if expired. Returns the
@@ -55,6 +55,44 @@ export async function updateGoogleEvent(profileId: string, googleEventId: string
     if (!t) return false;
     const end = new Date(new Date(patch.start).getTime() + (patch.durationMin ?? DEFAULT_DURATION_MIN) * 60000).toISOString();
     return updateEvent(t.token, t.calendarId, googleEventId, { summary: patch.summary, start: new Date(patch.start).toISOString(), end, location: patch.location, attendees: patch.attendees });
+  } catch { return false; }
+}
+
+/** Google RRULE for our recurring_rule (daily / weekly / monthly), optionally ending at `untilISO`. */
+export function googleRRule(rule: string, untilISO?: string | null): string {
+  const r = rule.toLowerCase();
+  const freq = r.includes('month') ? 'MONTHLY' : r.includes('week') ? 'WEEKLY' : 'DAILY';
+  const until = untilISO ? `;UNTIL=${new Date(untilISO).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}` : '';
+  return `RRULE:FREQ=${freq}${until}`;
+}
+
+/**
+ * One occurrence of a mirrored recurring Google event ("this only" edits):
+ * with a patch it moves/renames that instance, with null it deletes it.
+ * Returns the instance's Google id (to store on the detached CRM row) or null.
+ */
+export async function changeGoogleOccurrence(profileId: string, seriesId: string, occurrenceISO: string, patch: { summary?: string; start: string; durationMin?: number; location?: string | null } | null): Promise<string | null> {
+  try {
+    const t = await activeToken(profileId);
+    if (!t) return null;
+    const occ = new Date(occurrenceISO).getTime();
+    if (Number.isNaN(occ)) return null;
+    const list = await listInstances(t.token, t.calendarId, seriesId, new Date(occ - 12 * 3600000).toISOString(), new Date(occ + 12 * 3600000).toISOString());
+    const inst = list.find((e) => new Date(e.originalStartTime?.dateTime ?? e.start?.dateTime ?? 0).getTime() === occ);
+    if (!inst?.id) return null;
+    if (!patch) return (await deleteEvent(t.token, t.calendarId, inst.id)) ? inst.id : null;
+    const end = new Date(new Date(patch.start).getTime() + (patch.durationMin ?? DEFAULT_DURATION_MIN) * 60000).toISOString();
+    const ok = await updateEvent(t.token, t.calendarId, inst.id, { summary: patch.summary, start: new Date(patch.start).toISOString(), end, location: patch.location });
+    return ok ? inst.id : null;
+  } catch { return null; }
+}
+
+/** End a mirrored Google series at `untilISO` ("this and following" edits / cancels). */
+export async function capGoogleSeries(profileId: string, seriesId: string, rule: string, untilISO: string): Promise<boolean> {
+  try {
+    const t = await activeToken(profileId);
+    if (!t) return false;
+    return updateEvent(t.token, t.calendarId, seriesId, { recurrence: [googleRRule(rule, untilISO)] });
   } catch { return false; }
 }
 

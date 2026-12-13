@@ -2,6 +2,57 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getGoogleEventsForUser, type ExternalEvent } from '@/lib/calendar-sync';
 import type { CalendarSource, CalendarItem } from '@/lib/calendar-feed-shared';
 import { activityLabel } from '@/lib/activity-types';
+import { expandOccurrences } from '@/lib/nicosia-time-shared';
+
+const DAY_MS = 86400000;
+
+/**
+ * Google ids of everything we already pushed to the user's Google Calendar
+ * (planner events incl. recurring series, viewings, activities, tasks). A Google
+ * event whose id — or, for an occurrence, whose series id — is in this set is
+ * our own and must not be shown a second time.
+ */
+export async function getMirroredGoogleIds(profileId: string, fromISO: string, toISO: string, client?: any): Promise<Set<string>> {
+  const out = new Set<string>();
+  try {
+    const supabase = client ?? (await createSupabaseServerClient());
+    // Padded a day each side: an event moved a little in Google still matches.
+    const from = new Date(new Date(fromISO).getTime() - DAY_MS).toISOString();
+    const to = new Date(new Date(toISO).getTime() + DAY_MS).toISOString();
+    const res = await Promise.all([
+      supabase.from('calendar_events').select('google_event_id').eq('profile_id', profileId).not('google_event_id', 'is', null).gte('start_at', from).lte('start_at', to),
+      supabase.from('calendar_events').select('google_event_id').eq('profile_id', profileId).not('google_event_id', 'is', null).not('recurring_rule', 'is', null).lte('start_at', to),
+      supabase.from('viewings').select('google_event_id').eq('agent_id', profileId).not('google_event_id', 'is', null).gte('scheduled_at', from).lte('scheduled_at', to),
+      supabase.from('follow_up_tasks').select('google_event_id').eq('assigned_to', profileId).not('google_event_id', 'is', null).gte('due_at', from).lte('due_at', to),
+      supabase.from('tasks').select('google_event_id').eq('assigned_to', profileId).not('google_event_id', 'is', null).gte('due_at', from).lte('due_at', to),
+    ]);
+    for (const r of res) for (const row of (r?.data ?? []) as any[]) if (row.google_event_id) out.add(row.google_event_id);
+  } catch { /* degrade: worst case a duplicate shows */ }
+  return out;
+}
+
+/** Is this Google event one of ours (by its own id or its recurring series id)? */
+export function isMirroredGoogle(g: { id: string; seriesId?: string | null }, known: Set<string>): boolean {
+  const raw = g.id.replace(/^g_/, '');
+  return known.has(raw) || (!!g.seriesId && known.has(g.seriesId));
+}
+
+/** Recurring planner series overlapping the window, fanned out into their occurrences (Nicosia time). */
+async function recurringItems(supabase: any, ids: string[], fromISO: string, toISO: string): Promise<(CalendarItem & { owner: string; googleId: string | null })[]> {
+  try {
+    const { data } = await supabase.from('calendar_events')
+      .select('id, title, type, start_at, duration_min, status, color, location, meeting_link, google_event_id, related_lead_id, profile_id, recurring_rule, recurs_until, excluded_dates')
+      .in('profile_id', ids).neq('status', 'cancelled').not('recurring_rule', 'is', null).lte('start_at', toISO);
+    const fromMs = new Date(fromISO).getTime(), toMs = new Date(toISO).getTime();
+    return ((data ?? []) as any[]).flatMap((e) => expandOccurrences(e, fromMs, toMs).map((ms) => ({
+      // Occurrences are view-only here (the series is edited from the Dashboard planner, with its scope choice).
+      id: `${e.id}_${ms}`, source: 'internal' as const, type: e.type || 'meeting', title: e.title, start: new Date(ms).toISOString(),
+      durationMin: e.duration_min ?? 45, status: e.status ?? null, color: e.color ?? null, location: e.location ?? null,
+      meetingLink: e.meeting_link ?? null, leadId: e.related_lead_id ?? null, editable: false,
+      owner: e.profile_id, googleId: e.google_event_id ?? null,
+    })));
+  } catch { return []; }
+}
 
 /** Activities (Sales → Activities) του υπεύθυνου ως «κλεισμένες» ώρες στο ημερολόγιο. */
 async function activityItems(supabase: any, ids: string[], fromISO: string, toISO: string): Promise<(CalendarItem & { owner: string; googleId: string | null })[]> {
@@ -59,6 +110,7 @@ export async function getCalendarFeed(profileId: string, fromISO: string, toISO:
       .select('id, title, type, start_at, duration_min, status, color, location, meeting_link, google_event_id, related_lead_id, attendees')
       .eq('profile_id', profileId)
       .neq('status', 'cancelled')
+      .is('recurring_rule', null)
       .gte('start_at', fromISO)
       .lte('start_at', toISO);
     for (const e of data ?? []) {
@@ -91,6 +143,12 @@ export async function getCalendarFeed(profileId: string, fromISO: string, toISO:
       });
     }
   } catch { /* degrade */ }
+
+  // Recurring series: every occurrence in the window.
+  for (const { owner: _o, googleId, ...it } of await recurringItems(supabase, [profileId], fromISO, toISO)) {
+    if (googleId) mirroredGoogleIds.add(googleId);
+    items.push(it);
+  }
 
   // Viewings (their own table).
   try {
@@ -135,9 +193,9 @@ export async function getCalendarFeed(profileId: string, fromISO: string, toISO:
   }
 
   // Google Calendar — ό,τι δεν είναι ήδη δικό μας γεγονός. Αλλάζει και σβήνει από εδώ (περνάει αμέσως στο Google).
+  for (const id of await getMirroredGoogleIds(profileId, fromISO, toISO, supabase)) mirroredGoogleIds.add(id);
   for (const g of gevents) {
-    const rawId = g.id.replace(/^g_/, '');
-    if (g.cancelled || mirroredGoogleIds.has(rawId) || (g.seriesId && mirroredGoogleIds.has(g.seriesId))) continue;
+    if (g.cancelled || isMirroredGoogle(g, mirroredGoogleIds)) continue;
     items.push({
       id: g.id,
       source: 'google',
@@ -177,6 +235,7 @@ export async function getTeamCalendarFeed(memberIds: string[], fromISO: string, 
         .select('id, title, type, start_at, duration_min, status, color, location, meeting_link, related_lead_id, profile_id')
         .in('profile_id', memberIds)
         .neq('status', 'cancelled')
+        .is('recurring_rule', null)
         .gte('start_at', fromISO)
         .lte('start_at', toISO),
       supabase
@@ -202,6 +261,7 @@ export async function getTeamCalendarFeed(memberIds: string[], fromISO: string, 
       });
     }
     for (const { owner, googleId: _g, ...it } of await activityItems(supabase, memberIds, fromISO, toISO)) (out[owner] ??= []).push(it);
+    for (const { owner, googleId: _g, ...it } of await recurringItems(supabase, memberIds, fromISO, toISO)) (out[owner] ??= []).push(it);
     for (const id of memberIds) out[id].sort((a, b) => a.start.localeCompare(b.start));
     return out;
   } catch {

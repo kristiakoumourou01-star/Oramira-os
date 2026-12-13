@@ -19,6 +19,18 @@ const num = (v: unknown, max = 1e7) => { const n = Number(v); return Number.isFi
 const str = (v: unknown, n = 120) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 const paths = () => { revalidatePath('/hr'); revalidatePath('/account'); };
 
+/**
+ * Who may change an employee's pay: nobody their own (except the account owner),
+ * and only the owner (admin) an admin's. Returns a Greek error or null.
+ */
+async function payTargetError(db: any, me: { id: string; role: string }, profileId: string): Promise<string | null> {
+  if (me.role === 'admin') return null;
+  if (profileId === me.id) return 'Δεν μπορείτε να αλλάξετε τη δική σας μισθοδοσία.';
+  const { data: t } = await db.from('profiles').select('role').eq('id', profileId).maybeSingle();
+  if (t?.role === 'admin') return 'Μόνο ο κάτοχος του λογαριασμού αλλάζει τη μισθοδοσία του.';
+  return null;
+}
+
 function cleanPayroll(d: EmployeePayroll): EmployeePayroll {
   return {
     employeeNo: str(d.employeeNo, 40), idCard: str(d.idCard, 40), siNo: str(d.siNo, 40), taxId: str(d.taxId, 40), address: str(d.address, 300), iban: str(d.iban, 40),
@@ -35,6 +47,8 @@ export async function savePayrollDetails(profileId: string, p: { agreedSalary: n
   const me = await requirePermission('hr', 'edit');
   if (!UUID.test(profileId)) return { ok: false, error: 'Άκυρος υπάλληλος.' };
   const db = (await createSupabaseServerClient()) as any;
+  const denied = await payTargetError(db, me, profileId);
+  if (denied) return { ok: false, error: denied };
   // Αλλαγή μισθού → καταγραφή στο ιστορικό (αύξηση / μείωση με ημερομηνία ισχύος).
   const { data: cur } = await db.from('profiles').select('agreed_salary, salary_basis, employment_start_date').eq('id', profileId).maybeSingle();
   const newSalary = num(p.agreedSalary), newBasis = p.salaryBasis === 'net' ? 'net' : 'gross';
@@ -200,7 +214,10 @@ export async function approvePayslips(p: { ids?: string[]; period?: string }): P
   const { data: slips, error } = await q;
   if (error) return { ok: false, error: error.message };
   let n = 0;
+  let blocked = 0;
   for (const s of (slips ?? []) as any[]) {
+    // Κανείς δεν εγκρίνει το δικό του εκκαθαριστικό (εκτός από τον κάτοχο) ούτε —αν δεν είναι κάτοχος— του κατόχου.
+    if (await payTargetError(db, me, s.profile_id)) { blocked += 1; continue; }
     const { error: e2 } = await db.from('payslips').update({ status: 'approved', approved_by: me.id, approved_at: new Date().toISOString() }).eq('id', s.id).eq('status', 'draft');
     if (e2) continue;
     n += 1;
@@ -210,6 +227,7 @@ export async function approvePayslips(p: { ids?: string[]; period?: string }): P
     await notifyUser({ userId: s.profile_id, title: 'Νέο εκκαθαριστικό', body: `Το εκκαθαριστικό σας για ${s.period.slice(5, 7)}/${s.period.slice(0, 4)} είναι διαθέσιμο.`, link: '/account?tab=payslips', event: 'payslip_ready' }).catch(() => {});
   }
   paths();
+  if (!n && blocked) return { ok: false, error: 'Δεν μπορείτε να εγκρίνετε το δικό σας εκκαθαριστικό ή του κατόχου του λογαριασμού.' };
   return { ok: true, approved: n };
 }
 
@@ -237,9 +255,12 @@ export async function deleteDraftPayslip(id: string): Promise<R> {
 
 /** Επαναφορά εγκεκριμένου σε πρόχειρο (για διόρθωση) — ο υπάλληλος δεν το βλέπει μέχρι νέα έγκριση. */
 export async function reopenPayslip(id: string): Promise<R> {
-  await requirePermission('hr', 'edit');
+  const me = await requirePermission('hr', 'edit');
   if (!UUID.test(id)) return { ok: false, error: 'Άκυρο.' };
   const db = (await createSupabaseServerClient()) as any;
+  const { data: own } = await db.from('payslips').select('profile_id').eq('id', id).maybeSingle();
+  const denied = own ? await payTargetError(db, me, own.profile_id) : null;
+  if (denied) return { ok: false, error: denied };
   const { error } = await db.from('payslips').update({ status: 'draft', approved_by: null, approved_at: null, paid_at: null }).eq('id', id).eq('status', 'approved');
   if (error) return { ok: false, error: error.message };
   await db.from('commissions').update({ status: 'pending', paid_at: null }).eq('payslip_id', id).eq('status', 'paid');
@@ -266,12 +287,14 @@ export async function payslipPdfUrl(id: string): Promise<string | null> {
 
 /** Επεξεργασία πρόχειρου εκκαθαριστικού: χειροκίνητα ποσά, ώρες / μέρες, ημερομηνία πληρωμής. */
 export async function updatePayslip(id: string, p: { inputs: SlipInputs; paymentDate?: string | null }): Promise<R> {
-  await requirePermission('hr', 'edit');
+  const me = await requirePermission('hr', 'edit');
   if (!UUID.test(id)) return { ok: false, error: 'Άκυρο.' };
   const db = (await createSupabaseServerClient()) as any;
   const { data: slip } = await db.from('payslips').select('id, profile_id, period, status').eq('id', id).maybeSingle();
   if (!slip) return { ok: false, error: 'Δεν βρέθηκε.' };
   if (slip.status !== 'draft') return { ok: false, error: 'Μόνο πρόχειρα αλλάζουν — κάντε πρώτα «Επαναφορά σε πρόχειρο».' };
+  const denied = await payTargetError(db, me, slip.profile_id);
+  if (denied) return { ok: false, error: denied };
   const [{ data: emp }, { data: pay }, { data: h }] = await Promise.all([
     db.from('profiles').select('agreed_salary, salary_basis').eq('id', slip.profile_id).maybeSingle(),
     db.from('employee_payroll').select('data').eq('profile_id', slip.profile_id).maybeSingle(),
@@ -293,10 +316,12 @@ export async function updatePayslip(id: string, p: { inputs: SlipInputs; payment
 
 /** Παροχές υπαλλήλου (ιατρική ασφάλεια, αυτοκίνητο κ.λπ.). */
 export async function saveEmployeeBenefits(profileId: string, benefits: Record<string, boolean>): Promise<R> {
-  await requirePermission('hr', 'edit');
+  const me = await requirePermission('hr', 'edit');
   if (!UUID.test(profileId)) return { ok: false, error: 'Άκυρος υπάλληλος.' };
   const clean = Object.fromEntries(Object.entries(benefits ?? {}).filter(([k]) => /^[a-z_]{2,40}$/.test(k)).map(([k, v]) => [k, !!v]));
   const db = (await createSupabaseServerClient()) as any;
+  const denied = await payTargetError(db, me, profileId);
+  if (denied) return { ok: false, error: denied };
   const { error } = await db.from('profiles').update({ benefits: clean }).eq('id', profileId);
   if (error) return { ok: false, error: error.message };
   revalidatePath(`/hr/employees/${profileId}`);
