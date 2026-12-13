@@ -31,7 +31,7 @@ export function LeadAreasEditor({ leadId, initial, canEdit }: { leadId: string; 
         {areas.map((a) => (
           <span key={a} className="badge-neutral inline-flex items-center gap-1">
             {a}
-            {canEdit && <button type="button" disabled={pending} onClick={() => save(areas.filter((x) => x !== a))} className="text-charcoal-600/50 hover:text-signal-danger"><X size={11} /></button>}
+            {canEdit && <button aria-label="Αφαίρεση" type="button" disabled={pending} onClick={() => save(areas.filter((x) => x !== a))} className="text-charcoal-600/50 hover:text-signal-danger"><X size={11} /></button>}
           </span>
         ))}
       </div>

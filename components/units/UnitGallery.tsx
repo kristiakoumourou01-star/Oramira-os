@@ -95,7 +95,7 @@ export function UnitGallery({ items, unitId, projectId, canEdit, missing, waterm
             {plans.map((m) => (
               <span key={m.id} className="inline-flex items-center gap-1 rounded-md border border-stone-line px-2 py-1 text-sm">
                 <a href={m.url ?? '#'} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-forest hover:underline"><FileText size={13} /> {m.caption ?? 'Κάτοψη'}</a>
-                {canEdit && <button type="button" onClick={() => del(m.id)} className="text-charcoal-600/50 hover:text-signal-danger"><X size={12} /></button>}
+                {canEdit && <button aria-label="Αφαίρεση" type="button" onClick={() => del(m.id)} className="text-charcoal-600/50 hover:text-signal-danger"><X size={12} /></button>}
               </span>
             ))}
           </div>
@@ -140,11 +140,11 @@ export function UnitGallery({ items, unitId, projectId, canEdit, missing, waterm
               <a href={current.url ?? '#'} target="_blank" rel="noreferrer" className="block rounded bg-white p-6 text-center text-forest underline">Άνοιγμα συνδέσμου</a>
             )}
             {current.caption && <p className="mt-2 text-center text-sm text-white/80">{current.caption}</p>}
-            <button type="button" onClick={() => setOpen(null)} className="absolute -top-10 right-0 text-white"><X size={24} /></button>
+            <button aria-label="Κλείσιμο" type="button" onClick={() => setOpen(null)} className="absolute -top-10 right-0 text-white"><X size={24} /></button>
             {visual.length > 1 && (
               <>
-                <button type="button" onClick={() => setOpen((open! - 1 + visual.length) % visual.length)} className="absolute left-0 top-1/2 -translate-x-12 text-white"><ChevronLeft size={32} /></button>
-                <button type="button" onClick={() => setOpen((open! + 1) % visual.length)} className="absolute right-0 top-1/2 translate-x-12 text-white"><ChevronRight size={32} /></button>
+                <button aria-label="Προηγούμενο" type="button" onClick={() => setOpen((open! - 1 + visual.length) % visual.length)} className="absolute left-0 top-1/2 -translate-x-12 text-white"><ChevronLeft size={32} /></button>
+                <button aria-label="Επόμενο" type="button" onClick={() => setOpen((open! + 1) % visual.length)} className="absolute right-0 top-1/2 translate-x-12 text-white"><ChevronRight size={32} /></button>
               </>
             )}
           </div>

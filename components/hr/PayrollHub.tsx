@@ -308,7 +308,7 @@ function DetailsDialog({ e, onClose, onDone }: { e: PayrollEmployee; onClose: ()
             </div>
             <p className="text-[12px] text-charcoal-600">Μειώνουν τον φόρο κάθε μήνα (παιδιά: €1.000 / €1.250 / €1.500 ανά γονέα· ενοίκιο/τόκοι έως €2.000· πράσινες έως €1.000 — όρια από τις Ρυθμίσεις).</p>
           </div>
-          <p className="text-[12px] text-charcoal-600"><span>Ώρες: 40 την εβδομάδα (τυπικό) — ωρομίσθιο</span> <span className="font-semibold tabular-nums">€{(Math.round(n(salary) * 12 / 52 / 40 * 100) / 100).toFixed(2)}</span>. Το επίδομα τηλεφώνου δεν έχει Κοινωνικές Ασφαλίσεις / ΓεΣΥ· τα καύσιμα φορολογούνται κανονικά. Με 13ο μισθό ο φόρος μοιράζεται σε 13 δόσεις και ο εργοδότης κρατά πρόβλεψη 13ου κάθε μήνα.</p>
+          <p className="text-[12px] text-charcoal-600"><span>Ώρες: 40 την εβδομάδα (τυπικό) — ωρομίσθιο</span> <span className="font-semibold tabular-nums">€{(Math.round(n(salary) * 12 / 52 / 40 * 100) / 100).toFixed(2)}</span>. <span>Το επίδομα τηλεφώνου δεν έχει Κοινωνικές Ασφαλίσεις / ΓεΣΥ· τα καύσιμα φορολογούνται κανονικά.</span> <span>Με 13ο μισθό ο φόρος μοιράζεται σε 13 δόσεις και ο εργοδότης κρατά πρόβλεψη 13ου κάθε μήνα.</span></p>
           {err && <p className="text-sm text-signal-danger">{err}</p>}
         </div>
         <div className="flex justify-end gap-2 border-t border-stone-line px-6 py-4"><button type="button" className="btn-ghost" onClick={onClose}>Ακύρωση</button><button type="button" className="btn-primary" disabled={pending} onClick={save}>{pending ? 'Αποθήκευση…' : 'Αποθήκευση'}</button></div>

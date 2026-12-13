@@ -252,8 +252,8 @@ export function PlannerBoard({ events: propEvents, leads = [], projects = [], te
             {completed && <span className="rounded-full bg-forest/[0.06] px-1.5 text-[9px] font-semibold text-charcoal-600">✓</span>}
             {!live && !completed && highPriority && <span className={`rounded px-1 text-[9px] font-semibold ${e.priority === 'critical' ? 'bg-signal-danger text-white' : 'bg-signal-danger/15 text-signal-danger'}`}>{e.priority === 'critical' ? '!!' : '!'}</span>}
             {e.recurring && <Repeat size={10} className="text-charcoal-600/40" />}
-            {e.meetingLink && <a href={e.meetingLink} target="_blank" rel="noopener noreferrer" onPointerDown={(ev) => ev.stopPropagation()} onClick={(ev) => ev.stopPropagation()} className="text-forest"><Video size={11} /></a>}
-            {e.eventId && <button onPointerDown={(ev) => ev.stopPropagation()} onClick={(ev) => { ev.stopPropagation(); setMenu({ eventId: e.eventId!, x: ev.clientX, y: ev.clientY, e }); }} className="text-charcoal-600/40 opacity-0 transition-opacity hover:text-charcoal group-hover:opacity-100"><MoreVertical size={12} /></button>}
+            {e.meetingLink && <a aria-label="Άνοιγμα συνάντησης" href={e.meetingLink} target="_blank" rel="noopener noreferrer" onPointerDown={(ev) => ev.stopPropagation()} onClick={(ev) => ev.stopPropagation()} className="text-forest"><Video size={11} /></a>}
+            {e.eventId && <button aria-label="Περισσότερες ενέργειες" onPointerDown={(ev) => ev.stopPropagation()} onClick={(ev) => { ev.stopPropagation(); setMenu({ eventId: e.eventId!, x: ev.clientX, y: ev.clientY, e }); }} className="text-charcoal-600/40 opacity-0 transition-opacity hover:text-charcoal group-hover:opacity-100"><MoreVertical size={12} /></button>}
           </span>
         </div>
         <div className="mt-auto flex items-center justify-between gap-1 pt-0.5">
@@ -280,7 +280,7 @@ export function PlannerBoard({ events: propEvents, leads = [], projects = [], te
     const isToday = sameDay(date, today);
     const dayLaid = layoutFor(date);
     return (
-      <div key={date.toISOString()} className={`relative flex-1 border-l border-[#F0EADF] first:border-l-0 ${isToday ? 'bg-forest/[0.03]' : ''}`}>
+      <div key={date.toISOString()} className={`relative flex-1 border-l border-stone-line/60 first:border-l-0 ${isToday ? 'bg-forest/[0.03]' : ''}`}>
         {HOURS.map((h, i) => (
           <button key={h} onClick={() => { const d = new Date(date); d.setHours(h, 0, 0, 0); setPreset({ type: 'meeting', startISO: d.toISOString() }); }} className="group/slot absolute left-0 right-0 flex items-center justify-center border-t border-[#F6F2E9] transition-colors hover:bg-forest/[0.04]" style={{ top: i * HOUR_PX, height: HOUR_PX }} aria-label={`Add at ${h}:00`}>
             <span className="flex items-center gap-1 rounded-full bg-forest px-2 py-0.5 text-[10px] font-medium text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover/slot:opacity-100"><Plus size={10} /> {String(h).padStart(2, '0')}:00</span>
@@ -334,7 +334,7 @@ export function PlannerBoard({ events: propEvents, leads = [], projects = [], te
             <p className="mt-0.5 text-xs text-charcoal-600/60">Click a time slot, or start from a recommendation below.</p>
             <div className="pointer-events-auto mt-3 flex gap-2">
               <button onClick={() => setPreset({ type: 'meeting', startISO: suggestedSlotISO })} className="rounded-lg bg-forest px-3 py-1.5 text-xs font-medium text-white transition-all duration-150 hover:bg-forest-deep active:scale-[0.98]">Add meeting</button>
-              <button onClick={() => setPreset({ type: 'task', startISO: suggestedSlotISO })} className="rounded-lg border border-[#E8E0D2] bg-white px-3 py-1.5 text-xs font-medium text-charcoal transition-all duration-150 hover:bg-forest/[0.06] active:scale-[0.98]">Add task</button>
+              <button onClick={() => setPreset({ type: 'task', startISO: suggestedSlotISO })} className="rounded-lg border border-stone-line bg-white px-3 py-1.5 text-xs font-medium text-charcoal transition-all duration-150 hover:bg-forest/[0.06] active:scale-[0.98]">Add task</button>
             </div>
 
             {/* System recommendations — overdue ghost blocks + suggested slot */}
@@ -390,7 +390,7 @@ export function PlannerBoard({ events: propEvents, leads = [], projects = [], te
       {/* LEFT — full-day planner (primary surface, ~65%) */}
       <Card className="min-w-0 lg:col-span-8 ws-card-primary">
         {routePlan && routePlan.stops.length > 0 && (
-          <div className="mb-3 flex w-fit gap-0.5 rounded-lg bg-[#F0EADF] p-0.5">
+          <div className="mb-3 flex w-fit gap-0.5 rounded-lg bg-stone-line/50 p-0.5">
             {([['timeline', 'Timeline'], ['route', `Route · ${routePlan.stops.length}`]] as const).map(([t, label]) => (
               <button key={t} onClick={() => setPlannerTab(t as 'timeline' | 'route')} className={`rounded-md px-3 py-1 text-xs font-medium transition-all ${plannerTab === t ? 'bg-white text-forest shadow-sm' : 'text-charcoal-600/70 hover:text-charcoal'}`}>{label}</button>
             ))}
@@ -404,14 +404,14 @@ export function PlannerBoard({ events: propEvents, leads = [], projects = [], te
         </div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
-            <button onClick={() => setSelected(addDays(selected, -VIEW_STEP))} className="rounded-lg border border-[#E8E0D2] p-1 text-charcoal-600 hover:bg-forest/[0.06]"><ChevronLeft size={15} /></button>
-            <button onClick={() => { setSelected(today); setMonth(new Date(today.getFullYear(), today.getMonth(), 1)); }} className="rounded-lg border border-[#E8E0D2] px-2 py-1 text-xs text-charcoal-600 hover:bg-forest/[0.06]">Today</button>
-            <button onClick={() => setSelected(addDays(selected, VIEW_STEP))} className="rounded-lg border border-[#E8E0D2] p-1 text-charcoal-600 hover:bg-forest/[0.06]"><ChevronRight size={15} /></button>
+            <button aria-label="Προηγούμενο" onClick={() => setSelected(addDays(selected, -VIEW_STEP))} className="rounded-lg border border-stone-line p-1 text-charcoal-600 hover:bg-forest/[0.06]"><ChevronLeft size={15} /></button>
+            <button onClick={() => { setSelected(today); setMonth(new Date(today.getFullYear(), today.getMonth(), 1)); }} className="rounded-lg border border-stone-line px-2 py-1 text-xs text-charcoal-600 hover:bg-forest/[0.06]">Today</button>
+            <button aria-label="Επόμενο" onClick={() => setSelected(addDays(selected, VIEW_STEP))} className="rounded-lg border border-stone-line p-1 text-charcoal-600 hover:bg-forest/[0.06]"><ChevronRight size={15} /></button>
             <span className="ml-1 text-sm font-semibold text-charcoal">{view === 'day' ? formatWeekdayDate(selected) : `${formatDayMonth(columns[0])} – ${formatDayMonth(columns[columns.length - 1])}`}</span>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={() => setTeamOpen((o) => !o)} className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${teamOpen || overlayIds.length ? 'border-forest/40 bg-forest/5 text-forest' : 'border-[#E8E0D2] text-charcoal-600 hover:bg-forest/[0.06]'}`}><Users size={13} /> Team{overlayIds.length ? ` (${overlayIds.length})` : ''}</button>
-            <div className="flex gap-0.5 rounded-lg border border-[#E8E0D2] p-0.5">
+            <button onClick={() => setTeamOpen((o) => !o)} className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors ${teamOpen || overlayIds.length ? 'border-forest/40 bg-forest/5 text-forest' : 'border-stone-line text-charcoal-600 hover:bg-forest/[0.06]'}`}><Users size={13} /> Team{overlayIds.length ? ` (${overlayIds.length})` : ''}</button>
+            <div className="flex gap-0.5 rounded-lg border border-stone-line p-0.5">
               {([['day', 'Day'], ['3day', '3-Day'], ['week', 'Week']] as const).map(([v, label]) => (
                 <button key={v} onClick={() => setView(v)} className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${view === v ? 'bg-forest text-white' : 'text-charcoal-600 hover:bg-forest/[0.06]'}`}>{label}</button>
               ))}
@@ -421,13 +421,13 @@ export function PlannerBoard({ events: propEvents, leads = [], projects = [], te
 
         {/* team availability selector */}
         {teamOpen && (
-          <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#E8E0D2] bg-forest/[0.06] p-2">
+          <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-stone-line bg-forest/[0.06] p-2">
             <span className="text-[11px] text-charcoal-600/60">Compare schedules:</span>
             {team.length === 0 && <span className="text-xs text-charcoal-600/50">No team members.</span>}
             {team.map((m) => {
               const on = overlayIds.includes(m.id);
               return (
-                <button key={m.id} onClick={() => setOverlayIds((s) => (on ? s.filter((x) => x !== m.id) : [...s, m.id]))} className={`flex items-center gap-1 rounded-full py-0.5 pl-0.5 pr-2 text-xs transition-colors ${on ? 'bg-forest text-white' : 'border border-[#E8E0D2] bg-white text-charcoal hover:bg-forest/[0.1]'}`}>
+                <button key={m.id} onClick={() => setOverlayIds((s) => (on ? s.filter((x) => x !== m.id) : [...s, m.id]))} className={`flex items-center gap-1 rounded-full py-0.5 pl-0.5 pr-2 text-xs transition-colors ${on ? 'bg-forest text-white' : 'border border-stone-line bg-white text-charcoal hover:bg-forest/[0.1]'}`}>
                   <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-medium ${on ? 'bg-white/25 text-white' : 'bg-forest text-champagne'}`}>{m.name.slice(0, 1).toUpperCase()}</span>
                   {m.name}
                 </button>
@@ -441,7 +441,7 @@ export function PlannerBoard({ events: propEvents, leads = [], projects = [], te
           <div className="mb-1 flex">
             <div className="shrink-0" style={{ width: GUTTER_PX }} />
             {columns.map((d) => (
-              <div key={d.toISOString()} className="flex-1 border-l border-[#F0EADF] py-1 text-center first:border-l-0">
+              <div key={d.toISOString()} className="flex-1 border-l border-stone-line/60 py-1 text-center first:border-l-0">
                 <p className="text-[10px] uppercase tracking-wide text-[#A59C8E]">{formatWeekday(d)}</p>
                 <p className={`figure text-sm font-medium ${sameDay(d, today) ? 'text-champagne-600' : 'text-charcoal'}`}>{formatDayNum(d)}</p>
               </div>
@@ -482,7 +482,7 @@ export function PlannerBoard({ events: propEvents, leads = [], projects = [], te
         <div className="mt-2 [&_button]:w-full [&_button]:justify-center [&_button]:gap-1.5 [&_button]:rounded-xl [&_button]:bg-forest/[0.06] [&_button]:px-3 [&_button]:py-2 [&_button]:text-[12px] [&_button]:font-medium [&_button]:text-forest [&_button:hover]:bg-forest/10">
           <LeaveRequestForm />
         </div>
-        <div className="mt-3 flex flex-wrap gap-2 border-t border-[#F0EADF] pt-3 text-[10px] text-[#A59C8E]">
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-stone-line/60 pt-3 text-[10px] text-[#A59C8E]">
           {(Object.keys(DOT) as EventType[]).map((k) => <span key={k} className="flex items-center gap-1 capitalize"><span className={`h-1.5 w-1.5 rounded-full ${DOT[k]}`} />{k}</span>)}
         </div>
       </Card>
@@ -495,13 +495,13 @@ export function PlannerBoard({ events: propEvents, leads = [], projects = [], te
       {menu && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
-          <div className="fixed z-50 w-44 overflow-hidden rounded-xl border border-[#E8E0D2] bg-white py-1 shadow-[0_12px_40px_rgb(var(--c-forest)/0.16)]" style={{ left: Math.min(menu.x, (typeof window !== 'undefined' ? window.innerWidth : 9999) - 190), top: menu.y }}>
+          <div className="fixed z-50 w-44 overflow-hidden rounded-xl border border-stone-line bg-white py-1 shadow-[0_12px_40px_rgb(var(--c-forest)/0.16)]" style={{ left: Math.min(menu.x, (typeof window !== 'undefined' ? window.innerWidth : 9999) - 190), top: menu.y }}>
             <MenuItem icon={Pencil} label={menu.e.recurring ? 'Edit…' : 'Edit'} onClick={() => {
               if (menu.e.recurring) { setScopeDialog({ action: 'edit', eventId: menu.eventId, occurrenceISO: menu.e.occurrenceISO ?? menu.e.start, e: menu.e }); setMenu(null); return; }
               setPreset({ editId: menu.eventId, type: (menu.e.type === 'external' ? 'meeting' : menu.e.type), title: menu.e.title, startISO: menu.e.start, durationMin: menu.e.durationMin, priority: (menu.e.priority as any) ?? 'normal', color: menu.e.color }); setMenu(null);
             }} />
             <MenuItem icon={Copy} label="Duplicate" onClick={() => { setPreset({ type: (menu.e.type === 'external' ? 'meeting' : menu.e.type), title: menu.e.title, startISO: menu.e.start, durationMin: menu.e.durationMin, priority: (menu.e.priority as any) ?? 'normal', color: menu.e.color }); setMenu(null); }} />
-            <div className="my-1 border-t border-[#F0EADF]" />
+            <div className="my-1 border-t border-stone-line/60" />
             <MenuItem icon={PlayCircle} label="Mark in progress" onClick={() => runStatus(setEventStatus(menu.eventId, 'in_progress'))} />
             <MenuItem icon={CheckCircle2} label="Mark completed" onClick={() => runStatus(setEventStatus(menu.eventId, 'completed'))} />
             <MenuItem icon={XCircle} label={menu.e.recurring ? 'Cancel…' : 'Cancel'} onClick={() => {
@@ -529,7 +529,7 @@ export function PlannerBoard({ events: propEvents, leads = [], projects = [], te
                     setPreset({ editId: eventId, recurScope: scope as RecurScope, occurrenceISO, type: (e.type === 'external' ? 'meeting' : e.type), title: e.title, startISO: occurrenceISO, durationMin: e.durationMin, priority: (e.priority as any) ?? 'normal', color: e.color });
                     setScopeDialog(null);
                   }}
-                  className="w-full rounded-lg border border-[#E8E0D2] px-3 py-2 text-left text-sm text-charcoal transition-colors hover:border-forest/40 hover:bg-forest/5"
+                  className="w-full rounded-lg border border-stone-line px-3 py-2 text-left text-sm text-charcoal transition-colors hover:border-forest/40 hover:bg-forest/5"
                 >
                   {label}
                 </button>

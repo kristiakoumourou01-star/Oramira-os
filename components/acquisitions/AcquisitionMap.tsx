@@ -56,7 +56,7 @@ export function AcquisitionMap({ parcels }: { parcels: ParcelItem[] }) {
   return (
     <div className="ws-card !p-0 overflow-hidden">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#F0EADF] px-4 py-2.5">
+      <div className="flex flex-wrap items-center gap-2 border-b border-stone-line/60 px-4 py-2.5">
         <span className="text-[13px] font-semibold text-charcoal">Acquisition map</span>
         <span className="text-[11px] text-charcoal-600/50">{mapped.length} mapped{unmapped.length ? ` · ${unmapped.length} unmapped` : ''}</span>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
@@ -72,9 +72,9 @@ export function AcquisitionMap({ parcels }: { parcels: ParcelItem[] }) {
         </div>
       </div>
 
-      <div className="relative flex">
+      <div className="relative flex flex-col md:flex-row">
         {/* Map */}
-        <div className="relative flex-1 bg-[linear-gradient(180deg,#F3F6F1,#EAF0E6)]">
+        <div className="relative min-w-0 flex-1 bg-gradient-to-b from-forest/[0.03] to-forest/[0.08]">
           <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} className="h-[460px] w-full">
             {/* faint grid */}
             {Array.from({ length: 9 }).map((_, i) => <line key={`v${i}`} x1={(i * W) / 8} y1={0} x2={(i * W) / 8} y2={H} stroke="#1F4D3A" strokeOpacity={0.04} />)}
@@ -103,9 +103,9 @@ export function AcquisitionMap({ parcels }: { parcels: ParcelItem[] }) {
 
           {/* zoom controls */}
           <div className="absolute bottom-3 right-3 flex flex-col gap-1">
-            <button onClick={() => setZoom((z) => Math.min(4, z + 0.4))} className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-charcoal-600 shadow-sm hover:text-forest"><ZoomIn size={15} /></button>
-            <button onClick={() => setZoom((z) => Math.max(1, z - 0.4))} className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-charcoal-600 shadow-sm hover:text-forest"><ZoomOut size={15} /></button>
-            <button onClick={reset} className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-charcoal-600 shadow-sm hover:text-forest"><Maximize2 size={14} /></button>
+            <button type="button" aria-label="Μεγέθυνση" onClick={() => setZoom((z) => Math.min(4, z + 0.4))} className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-charcoal-600 shadow-sm hover:text-forest"><ZoomIn size={15} /></button>
+            <button type="button" aria-label="Σμίκρυνση" onClick={() => setZoom((z) => Math.max(1, z - 0.4))} className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-charcoal-600 shadow-sm hover:text-forest"><ZoomOut size={15} /></button>
+            <button type="button" aria-label="Επαναφορά προβολής" onClick={reset} className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-charcoal-600 shadow-sm hover:text-forest"><Maximize2 size={14} /></button>
           </div>
           <button onClick={() => setShowAssembly((v) => !v)} className={`absolute left-3 top-3 flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] shadow-sm ${showAssembly ? 'bg-forest text-white' : 'bg-white text-charcoal-600'}`}><Layers size={12} /> Assembly</button>
 
@@ -120,10 +120,10 @@ export function AcquisitionMap({ parcels }: { parcels: ParcelItem[] }) {
 
         {/* Right parcel panel */}
         {selected && (
-          <div className="w-72 shrink-0 border-l border-[#F0EADF] p-4">
+          <div className="w-full shrink-0 border-t border-stone-line/60 p-4 md:w-72 md:border-l md:border-t-0">
             <div className="mb-2 flex items-start justify-between">
               <div className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: STAGE_COLOR[selected.stage] }} /><span className="text-[11px] font-medium" style={{ color: STAGE_COLOR[selected.stage] }}>{STAGE_LABEL[selected.stage]}</span></div>
-              <button onClick={() => setSelected(null)} className="text-charcoal-600/50 hover:text-charcoal"><X size={15} /></button>
+              <button type="button" aria-label="Κλείσιμο" onClick={() => setSelected(null)} className="text-charcoal-600/50 hover:text-charcoal"><X size={15} /></button>
             </div>
             <Link href={`/acquisitions/${selected.id}`} className="text-base font-semibold text-charcoal hover:text-forest">{selected.reference}</Link>
             <p className="text-xs text-charcoal-600/60">{selected.ownerName ?? 'Owner unknown'}{selected.location ? ` · ${selected.location}` : ''}</p>

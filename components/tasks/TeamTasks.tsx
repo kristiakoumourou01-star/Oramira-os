@@ -256,7 +256,7 @@ function TaskPanel({ row, me, isLead, onClose, onEdit, onChanged, onDone }: { ro
           return (
             <div key={m.taskId} className="flex items-center gap-3 px-3 py-2.5">
               <button type="button" disabled={!can || pending} onClick={() => toggle(m.taskId, m.done)} aria-label={m.done ? 'Άνοιγμα ξανά' : 'Ολοκλήρωση'} className="text-forest disabled:opacity-40">{m.done ? <CheckCircle size={20} /> : <Circle size={20} className="text-charcoal-600/50 hover:text-forest" />}</button>
-              <span className="min-w-0 flex-1"><span className="block font-medium text-charcoal" data-no-tr>{m.name}{m.userId === me ? ' (εγώ)' : ''}</span>{m.outcome && <span className="block truncate text-[12px] text-charcoal-600" data-no-tr>{m.outcome}</span>}</span>
+              <span className="min-w-0 flex-1"><span className="block font-medium text-charcoal"><span data-no-tr>{m.name}</span>{m.userId === me && <span> (εγώ)</span>}</span>{m.outcome && <span className="block truncate text-[12px] text-charcoal-600" data-no-tr>{m.outcome}</span>}</span>
               <StatusPill tone={m.done ? 'green' : 'blue'} dot>{m.done ? 'Ολοκληρώθηκε' : 'Ανοιχτή'}</StatusPill>
             </div>
           );

@@ -8,12 +8,12 @@ export function PageSkeleton() {
     <div className="animate-pulse space-y-5">
       {/* header */}
       <div className="space-y-2">
-        <div className="h-3 w-24 rounded bg-[#E3DAC9]/70" />
-        <div className="h-7 w-52 rounded-lg bg-[#E3DAC9]/80" />
+        <div className="h-3 w-24 rounded bg-stone-line/70" />
+        <div className="h-7 w-52 rounded-lg bg-stone-line/80" />
       </div>
       {/* tab bar */}
       <div className="flex gap-2 border-b border-stone-line pb-1">
-        {[64, 80, 72, 88, 60].map((w, i) => <div key={i} className="h-5 rounded bg-[#E9E1D2]/80" style={{ width: w }} />)}
+        {[64, 80, 72, 88, 60].map((w, i) => <div key={i} className="h-5 rounded bg-stone-line/60" style={{ width: w }} />)}
       </div>
       {/* KPI row */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

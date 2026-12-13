@@ -1,6 +1,6 @@
 'use client';
 
-import { useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, X } from 'lucide-react';
 import { decideLeave } from '@/app/actions/hr';
@@ -20,9 +20,10 @@ export interface PendingLeave {
 export function LeaveApprovals({ requests }: { requests: PendingLeave[] }) {
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
+  const [err, setErr] = useState<string | null>(null);
 
   function decide(id: string, decision: 'approved' | 'rejected') {
-    startTransition(async () => { await decideLeave(id, decision); router.refresh(); });
+    startTransition(async () => { const r = await decideLeave(id, decision); setErr(r.ok ? null : r.error); router.refresh(); });
   }
 
   if (requests.length === 0) {
@@ -30,6 +31,8 @@ export function LeaveApprovals({ requests }: { requests: PendingLeave[] }) {
   }
 
   return (
+    <>
+    {err && <p className="mb-2 text-sm text-signal-danger">{err}</p>}
     <ul className="divide-y divide-stone-line">
       {requests.map((r) => (
         <li key={r.id} className="flex items-center justify-between gap-3 py-3">
@@ -47,5 +50,6 @@ export function LeaveApprovals({ requests }: { requests: PendingLeave[] }) {
         </li>
       ))}
     </ul>
+    </>
   );
 }

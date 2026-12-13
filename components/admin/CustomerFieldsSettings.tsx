@@ -24,6 +24,7 @@ export function CustomerFieldsSettings({ initial, tags, canEdit }: { initial: Fi
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   const [confirmAll, setConfirmAll] = useState(false);
+  const [evidence, setEvidence] = useState('');
   const [allMsg, setAllMsg] = useState<string | null>(null);
   const dis = !canEdit;
   const [custom, setCustom] = useState<CustomField[]>(tags.fields);
@@ -136,8 +137,9 @@ export function CustomerFieldsSettings({ initial, tags, canEdit }: { initial: Fi
           {!confirmAll
             ? <button type="button" disabled={dis} onClick={() => { setConfirmAll(true); setAllMsg(null); }} className="btn-secondary text-sm">Ενεργοποίηση για όλους</button>
             : <span className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="text-signal-danger">Σίγουρα; Αλλάζει όλους τους πελάτες χωρίς συγκατάθεση.</span>
-                <button type="button" disabled={pending} onClick={() => start(async () => { const r = await optInAllContacts(); setConfirmAll(false); setAllMsg(r.ok ? `Ενεργοποιήθηκε σε ${r.updated} πελάτες.` : r.error); })} className="btn-primary text-sm">Ναι, για όλους</button>
+                <span className="text-signal-danger">Μόνο αν οι πελάτες έχουν ήδη συμφωνήσει. Γράψτε πού:</span>
+                <input className="input w-64 max-w-full" value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="π.χ. Όρος 12 του συμβολαίου" />
+                <button type="button" disabled={pending || evidence.trim().length < 5} onClick={() => start(async () => { const r = await optInAllContacts(evidence); setConfirmAll(false); setAllMsg(r.ok ? `Ενεργοποιήθηκε σε ${r.updated} πελάτες.` : r.error); })} className="btn-primary text-sm">Ναι, για όλους</button>
                 <button type="button" onClick={() => setConfirmAll(false)} className="btn-ghost text-sm">Άκυρο</button>
               </span>}
         </div>

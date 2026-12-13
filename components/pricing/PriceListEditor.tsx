@@ -163,7 +163,7 @@ export function PriceListEditor({ projectId, projectName, units, versions, canEd
                     <td className="px-2 py-1.5 text-charcoal-600">{u.type ?? '—'}</td>
                     <td className="figure px-2 py-1.5 text-right">{u.bedrooms ?? '—'}</td>
                     <td className="figure px-2 py-1.5 text-right">{u.sqm ? formatNumber(u.sqm) : '—'}</td>
-                    <td className="px-2 py-1.5"><span className="rounded px-1.5 py-0.5 text-[11px]" style={{ background: st.bg, color: st.fg }}>{st.label}</span></td>
+                    <td className="px-2 py-1.5"><span className={`rounded border px-1.5 py-0.5 text-[11px] ${st.cls}`}>{st.label}</span></td>
                     <td className="px-2 py-1.5 text-right">
                       {canEdit ? (
                         <span className="inline-flex items-center gap-1">

@@ -2,18 +2,12 @@ import Link from 'next/link';
 import { Plus, FileText, Info } from 'lucide-react';
 import { requirePermission } from '@/lib/auth';
 import { effectiveCan } from '@/lib/permissions';
-import { listDocuments, KIND_LABEL, KIND_PLURAL, STATUS_LABEL, money, type DocKind, type InvoiceDoc } from '@/lib/invoices';
-import { formatDate } from '@/lib/format';
+import { listDocuments, KIND_PLURAL, STATUS_LABEL, money, type DocKind, type InvoiceDoc } from '@/lib/invoices';
 import { WorkspaceHeader } from '@/components/ui/WorkspaceHeader';
 import { HubLinks } from '@/components/ui/HubTabs';
-import { StatusPill, type Tone } from '@/components/ui/StatusPill';
+import { InvoicesTable } from '@/components/financials/InvoicesTable';
 
 export const dynamic = 'force-dynamic';
-
-const STATUS_TONE: Record<string, Tone> = {
-  issued: 'blue', partially_paid: 'amber', paid: 'green',
-  partially_credited: 'neutral', credited: 'neutral',
-};
 
 /** Οικονομικά → Τιμολόγια: every invoice, receipt and credit note, with what is still open. */
 export default async function InvoicesPage({ searchParams }: { searchParams: { kind?: string; status?: string; q?: string; from?: string; to?: string } }) {
@@ -25,11 +19,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: { k
   const { rows: all, missing } = await listDocuments({ q: searchParams.q, from: searchParams.from, to: searchParams.to });
   const rows = all.filter((d) => (!kind || d.kind === kind) && (!searchParams.status || (d.kind === 'invoice' && d.status === searchParams.status)));
 
-  const openOf = (inv: InvoiceDoc) => {
-    const rel = all.filter((d) => d.related_id === inv.id);
-    const less = rel.reduce((s, d) => s + Number(d.total), 0);
-    return Math.max(0, Math.round((Number(inv.total) - less) * 100) / 100);
-  };
+  // Σύνολο σχετικών παραστατικών (αποδείξεις / πιστωτικά) ανά τιμολόγιο — μία φορά, όχι ανά γραμμή.
+  const relatedTotal = new Map<string, number>();
+  for (const d of all) if (d.related_id) relatedTotal.set(d.related_id, (relatedTotal.get(d.related_id) ?? 0) + Number(d.total));
+  const openOf = (inv: InvoiceDoc) => Math.max(0, Math.round((Number(inv.total) - (relatedTotal.get(inv.id) ?? 0)) * 100) / 100);
   const invoices = all.filter((d) => d.kind === 'invoice');
   const today = new Date().toISOString().slice(0, 10);
   const open = invoices.reduce((s, d) => s + openOf(d), 0);
@@ -108,32 +101,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: { k
             <p className="text-sm text-charcoal-600/70">{missing ? 'Δεν υπάρχουν ακόμη παραστατικά.' : 'Δεν βρέθηκαν παραστατικά με αυτά τα φίλτρα.'}</p>
           </div>
         ) : (
-          <table className="o-table">
-            <thead>
-              <tr><th>Αριθμός</th><th>Είδος</th><th>Ημερομηνία</th><th>Πελάτης</th><th className="text-right">Καθαρό</th><th className="text-right">ΦΠΑ</th><th className="text-right">Σύνολο</th><th className="text-right">Υπόλοιπο</th><th>Κατάσταση</th></tr>
-            </thead>
-            <tbody>
-              {rows.map((d) => {
-                const isInv = d.kind === 'invoice';
-                const bal = isInv ? openOf(d) : null;
-                const late = isInv && d.due_date && d.due_date < today && (bal ?? 0) > 0;
-                const sign = d.kind === 'credit_note' ? '−' : '';
-                return (
-                  <tr key={d.id}>
-                    <td><Link href={`/financials/invoices/${d.id}`} className="font-mono font-medium text-forest hover:underline">{d.number}</Link></td>
-                    <td>{KIND_LABEL[d.kind]}</td>
-                    <td>{formatDate(d.issue_date)}</td>
-                    <td className="o-strong" data-no-tr>{d.customer_name}</td>
-                    <td className="figure text-right text-charcoal-600">{sign}{money(d.net_total)}</td>
-                    <td className="figure text-right text-charcoal-600">{sign}{money(d.vat_total)}</td>
-                    <td className="figure text-right">{sign}{money(d.total)}</td>
-                    <td className={`figure text-right ${late ? 'text-signal-danger' : 'text-charcoal-600'}`}>{bal == null ? '' : money(bal)}</td>
-                    <td>{isInv ? <StatusPill tone={late ? 'red' : STATUS_TONE[d.status] ?? 'neutral'} dot>{late ? 'Ληξιπρόθεσμο' : STATUS_LABEL[d.status]}</StatusPill> : null}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <InvoicesTable rows={rows} balances={Object.fromEntries(invoices.map((d) => [d.id, openOf(d)]))} today={today} />
         )}
       </div>
     </div>

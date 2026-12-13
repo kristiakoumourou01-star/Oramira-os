@@ -169,7 +169,7 @@ export function DevelopmentMap({ blocks, media, unitDetails, ownerUnitId, unitBa
                 <h4 className="text-xl">{detail.unit_number}</h4>
                 <p className="text-xs text-charcoal-600/60">{detail.floor_label}</p>
               </div>
-              <button onClick={() => setSelectedUnit(null)} className="text-charcoal-600/50 hover:text-charcoal"><X size={16} /></button>
+              <button aria-label="Κλείσιμο" onClick={() => setSelectedUnit(null)} className="text-charcoal-600/50 hover:text-charcoal"><X size={16} /></button>
             </div>
             <span className={`mb-3 inline-block rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[detail.status].fill}`}>{STATUS_STYLES[detail.status].label}</span>
 

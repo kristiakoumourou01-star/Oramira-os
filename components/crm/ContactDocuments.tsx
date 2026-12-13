@@ -55,7 +55,7 @@ export function ContactDocuments({ contactId, own, related, canEdit }: { contact
         </span>
         <ExternalLink size={12} className="shrink-0 text-charcoal-600/40" />
       </button>
-      {mine && canEdit && <button type="button" disabled={pending} onClick={() => del(d)} className="text-charcoal-600/50 hover:text-signal-danger"><Trash2 size={14} /></button>}
+      {mine && canEdit && <button aria-label="Διαγραφή" type="button" disabled={pending} onClick={() => del(d)} className="text-charcoal-600/50 hover:text-signal-danger"><Trash2 size={14} /></button>}
     </li>
   );
 

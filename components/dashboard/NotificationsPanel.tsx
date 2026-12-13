@@ -53,7 +53,7 @@ export function NotificationsPanel({ notifications }: { notifications: Notificat
           <p className="mt-1 text-xs text-charcoal-600/60">Alerts about leads, approvals, payments and maintenance will appear here as the system flags them.</p>
         </div>
       ) : (
-        <ul className="-mr-1 max-h-64 divide-y divide-[#F0EADF] overflow-y-auto pr-1">
+        <ul className="-mr-1 max-h-64 divide-y divide-stone-line/60 overflow-y-auto pr-1">
           {visible.map((n) => {
             const row = (
               <div className={`py-2 ${n.read_at ? 'opacity-60' : ''}`}>

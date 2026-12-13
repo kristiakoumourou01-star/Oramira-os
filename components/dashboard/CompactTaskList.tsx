@@ -78,7 +78,7 @@ export function CompactTaskList({ tasks }: { tasks: CompactTask[] }) {
           <p className="mt-1 text-xs text-charcoal-600/60">{filter === 'all' ? 'The system auto-creates tasks for hot leads, unpaid deposits, and expiring contracts — new items will land here.' : 'Use the planner above to schedule your next block, or check the Command Center for what matters most.'}</p>
         </div>
       ) : (
-        <ul className="-mr-1 max-h-72 divide-y divide-[#F0EADF] overflow-y-auto pr-1">
+        <ul className="-mr-1 max-h-72 divide-y divide-stone-line/60 overflow-y-auto pr-1">
           {visible.map((t) => {
             // The whole row reads at a glance and opens in one click — the title
             // links straight to the record, no expand step.
@@ -86,7 +86,7 @@ export function CompactTaskList({ tasks }: { tasks: CompactTask[] }) {
             const titleProps = t.href ? { href: t.href } : {};
             return (
               <li key={t.id} className="group flex items-center gap-2 rounded-lg px-1 py-1.5 transition-colors hover:bg-[#FBF9F4]">
-                <button onClick={() => toggle(t)} className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${t.is_done ? 'border-forest bg-forest text-white' : 'border-[#E8E0D2] text-transparent hover:border-forest'}`} aria-label="toggle complete"><Check size={10} strokeWidth={3} /></button>
+                <button onClick={() => toggle(t)} className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${t.is_done ? 'border-forest bg-forest text-white' : 'border-stone-line text-transparent hover:border-forest'}`} aria-label="toggle complete"><Check size={10} strokeWidth={3} /></button>
 
                 <div className="min-w-0 flex-1">
                   <TitleTag {...titleProps} className={`flex items-center gap-1 text-sm ${t.is_done ? 'text-charcoal-600/50 line-through' : t.href ? 'text-charcoal hover:text-champagne-600' : 'text-charcoal'}`}>

@@ -51,7 +51,7 @@ export function EditUnitButton({ unit, buildings, compact = false }: { unit: Edi
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <label className="col-span-2 block sm:col-span-1"><span className="text-xs text-charcoal-600/70">Αριθμός μονάδας</span><input name="unitNumber" defaultValue={unit.unit_number} className="input" data-no-tr /></label>
               <label className="col-span-2 block"><span className="text-xs text-charcoal-600/70">Κτίριο</span>
-                <select name="buildingId" defaultValue={unit.building_id ?? ''} className="input" data-no-tr><option value="">Χωρίς κτίριο</option>{buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+                <select name="buildingId" defaultValue={unit.building_id ?? ''} className="input"><option value="">Χωρίς κτίριο</option>{buildings.map((b) => <option key={b.id} value={b.id} data-no-tr>{b.name}</option>)}</select></label>
               <label className="block"><span className="text-xs text-charcoal-600/70">Όροφος</span><input name="floor" type="number" defaultValue={unit.floor ?? ''} className="input" /></label>
               <label className="block"><span className="text-xs text-charcoal-600/70">m²</span><input name="sqm" inputMode="decimal" value={sqm} onChange={(e) => fromSqm(e.target.value)} className="input" /></label>
               <label className="block"><span className="text-xs text-charcoal-600/70">€ / m² (χωρίς ΦΠΑ)</span><input inputMode="decimal" value={ppm} onChange={(e) => fromPpm(e.target.value)} placeholder="π.χ. 3.700" className="input" /></label>

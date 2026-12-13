@@ -25,11 +25,11 @@ export function PhotoLightbox({ photos, index, onClose }: { photos: { url: strin
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {p?.url && <img src={p.url} alt={p.caption ?? ''} className="mx-auto max-h-[85vh] rounded object-contain" />}
         {p?.caption && <p className="mt-2 text-center text-sm text-white/80">{p.caption}</p>}
-        <button type="button" onClick={onClose} className="absolute -top-10 right-0 text-white"><X size={24} /></button>
+        <button aria-label="Κλείσιμο" type="button" onClick={onClose} className="absolute -top-10 right-0 text-white"><X size={24} /></button>
         {photos.length > 1 && (
           <>
-            <button type="button" onClick={() => setI((i - 1 + photos.length) % photos.length)} className="absolute left-0 top-1/2 text-white sm:-translate-x-12"><ChevronLeft size={32} /></button>
-            <button type="button" onClick={() => setI((i + 1) % photos.length)} className="absolute right-0 top-1/2 text-white sm:translate-x-12"><ChevronRight size={32} /></button>
+            <button aria-label="Προηγούμενο" type="button" onClick={() => setI((i - 1 + photos.length) % photos.length)} className="absolute left-0 top-1/2 text-white sm:-translate-x-12"><ChevronLeft size={32} /></button>
+            <button aria-label="Επόμενο" type="button" onClick={() => setI((i + 1) % photos.length)} className="absolute right-0 top-1/2 text-white sm:translate-x-12"><ChevronRight size={32} /></button>
           </>
         )}
       </div>
@@ -142,7 +142,7 @@ export function ConstructionUpdates({ projectId, buildings, units, items, canEdi
                   <div className="relative aspect-[4/3] overflow-hidden rounded border border-stone-line">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={f.preview} alt="" className="h-full w-full object-cover" />
-                    <button type="button" onClick={() => { URL.revokeObjectURL(f.preview); setFiles((x) => x.filter((_, j) => j !== k)); }} className="absolute right-1 top-1 rounded bg-white/90 p-0.5 text-signal-danger"><X size={12} /></button>
+                    <button aria-label="Αφαίρεση" type="button" onClick={() => { URL.revokeObjectURL(f.preview); setFiles((x) => x.filter((_, j) => j !== k)); }} className="absolute right-1 top-1 rounded bg-white/90 p-0.5 text-signal-danger"><X size={12} /></button>
                   </div>
                   <input className="input py-1 text-[11px]" placeholder="Λεζάντα" value={f.caption} onChange={(e) => setFiles((x) => x.map((y, j) => (j === k ? { ...y, caption: e.target.value } : y)))} />
                 </div>

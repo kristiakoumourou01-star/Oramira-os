@@ -16,6 +16,7 @@ import type { PriorityModule, PriorityItem, RiskItem, Bottleneck, CommandCenter 
 
 export type { PriorityModule, PriorityItem, RiskItem, Bottleneck, CommandCenter } from '@/lib/command-center-shared';
 import { formatCurrency } from '@/lib/format';
+import { fetchAll } from '@/lib/fetch-all';
 
 type Client = SupabaseClient<Database>;
 const DAY = 24 * 60 * 60 * 1000;
@@ -27,15 +28,15 @@ export async function buildCommandCenter(supabase: Client): Promise<CommandCente
 
   const [leads, { data: tasks }, { data: approvals }, { data: tickets }, { data: schedules }, { data: payments }, { data: reservations }, { data: empContracts }, { data: buyerContracts }, { data: profiles }, forecast, learning] = await Promise.all([
     getEnrichedLeads(),
-    supabase.from('tasks').select('id, title, due_at, assigned_to, related_entity_type, related_entity_id').eq('is_done', false),
+    fetchAll(() => supabase.from('tasks').select('id, title, due_at, assigned_to, related_entity_type, related_entity_id').eq('is_done', false)),
     supabase.from('leave_requests').select('id, leave_type, created_at, profiles!leave_requests_profile_id_fkey(full_name)').eq('status', 'pending'),
     supabase.from('maintenance_tickets').select('id, title, priority, status, created_at').in('status', ['open', 'acknowledged', 'in_progress', 'awaiting_parts', 'reopened']),
-    supabase.from('payment_schedules').select('id, amount, due_date').not('due_date', 'is', null),
-    supabase.from('payments').select('payment_schedule_id, amount_paid'),
+    fetchAll(() => supabase.from('payment_schedules').select('id, amount, due_date').not('due_date', 'is', null)),
+    fetchAll(() => supabase.from('payments').select('payment_schedule_id, amount_paid')),
     supabase.from('reservations').select('id, deposit_paid, expires_at, contacts:buyer_contact_id(full_name)').eq('status', 'active').not('expires_at', 'is', null),
     supabase.from('employee_contracts').select('id, title, expiry_date, profiles(full_name)').eq('status', 'active').not('expiry_date', 'is', null),
     supabase.from('contracts').select('id, status').in('status', ['draft', 'sent']),
-    supabase.from('profiles').select('id, full_name'),
+    fetchAll(() => supabase.from('profiles').select('id, full_name')),
     buildFinancialForecast(supabase),
     computeLearningInsights(supabase),
   ]);

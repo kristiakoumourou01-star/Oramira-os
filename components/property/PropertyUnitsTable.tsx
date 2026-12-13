@@ -74,7 +74,7 @@ export function PropertyUnitsTable({ units, contacts }: { units: PropertyUnit[];
           <div className="w-full max-w-md rounded-md bg-white p-6 shadow-overlay">
             <div className="mb-1 flex items-center justify-between">
               <h3 className="text-xl">Unit {active.unit_number}</h3>
-              <button onClick={() => setActive(null)} className="text-charcoal-600 hover:text-charcoal"><X size={18} strokeWidth={1.75} /></button>
+              <button aria-label="Κλείσιμο" onClick={() => setActive(null)} className="text-charcoal-600 hover:text-charcoal"><X size={18} strokeWidth={1.75} /></button>
             </div>
             <p className="mb-4 text-sm text-charcoal-600/70">{active.project_name} · {active.owner_name ? `Owner: ${active.owner_name}` : 'No owner assigned'}</p>
             <form action={save} className="space-y-3">

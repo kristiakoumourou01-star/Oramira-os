@@ -4,6 +4,7 @@ import { formatCurrency } from '@/lib/format';
 import { mergeRules } from '@/lib/payroll';
 import { INTERNAL_ROLES } from '@/lib/permissions';
 import { isPayrollEmployee } from '@/lib/staff-shared';
+import { proRataLeave } from '@/lib/cy-holidays-shared';
 
 /**
  * HR Intelligence — deterministic anomaly & risk detection over the HR data
@@ -120,9 +121,8 @@ export async function computeHrAlerts(supabase: Client): Promise<HrAlert[]> {
       if (missing.length) alerts.push({ id: `id_${e.id}`, severity: 'medium', category: 'Compliance', employee: who, message: `Λείπουν για τη μισθοδοσία: ${missing.join(', ')}.` });
       // Ετήσια άδεια τουλάχιστον 20 (πενθήμερο) / 24 (εξαήμερο) μέρες, αναλογικά.
       const statutory = (e.work_schedule === '6_day' || pd.workDays === 6) ? rules.leaveDays6 : rules.leaveDays5;
-      const startYear = start ? new Date(start).getFullYear() : year - 1;
-      const share = startYear < year ? 1 : Math.max(0, (12 - new Date(start!).getMonth()) / 12);
-      const due = Math.floor(statutory * share);
+      // Ίδιος κανόνας με την αυτόματη καταχώριση (αναλογικά, στη μισή μέρα· πρόσληψη σε επόμενη χρονιά = 0).
+      const due = proRataLeave(statutory, e.employment_start_date ?? null, year);
       const given = leaveOf.get(e.id);
       if (given != null && given < due) alerts.push({ id: `al_${e.id}`, severity: 'medium', category: 'Compliance', employee: who, message: `Ετήσια άδεια ${given} μέρες — ο νόμος δίνει τουλάχιστον ${due}.` });
     }

@@ -60,9 +60,9 @@ export function CalendarStrip({ events }: { events: CalendarEvent[] }) {
         <div className="mb-3 flex items-center justify-between">
           <span className="text-sm font-medium text-charcoal">{formatMonthYear(weekStart)}</span>
           <div className="flex items-center gap-1">
-            <button onClick={() => setAnchor(addDays(weekStart, -7))} className="rounded-lg border border-stone-line p-1 text-charcoal-600 hover:bg-sand-100"><ChevronLeft size={15} /></button>
+            <button aria-label="Προηγούμενο" onClick={() => setAnchor(addDays(weekStart, -7))} className="rounded-lg border border-stone-line p-1 text-charcoal-600 hover:bg-sand-100"><ChevronLeft size={15} /></button>
             <button onClick={() => { setAnchor(new Date()); setSelected(new Date()); }} className="rounded-lg border border-stone-line px-2 py-1 text-xs text-charcoal-600 hover:bg-sand-100">Today</button>
-            <button onClick={() => setAnchor(addDays(weekStart, 7))} className="rounded-lg border border-stone-line p-1 text-charcoal-600 hover:bg-sand-100"><ChevronRight size={15} /></button>
+            <button aria-label="Επόμενο" onClick={() => setAnchor(addDays(weekStart, 7))} className="rounded-lg border border-stone-line p-1 text-charcoal-600 hover:bg-sand-100"><ChevronRight size={15} /></button>
           </div>
         </div>
         <div className="grid grid-cols-7 gap-1.5">

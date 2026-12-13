@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchAll } from '@/lib/fetch-all';
 
 /**
  * Management financial snapshot — decision metrics, not accounting. Runs under
@@ -59,19 +60,21 @@ export async function getFinanceSnapshot(): Promise<FinanceSnapshot> {
     { data: leads },
   ] = await Promise.all([
     supabase.from('projects').select('id, name'),
-    supabase.from('units').select('*'),
-    supabase.from('contracts').select('id, unit_id, total_price, status'),
-    supabase.from('payments').select('contract_id, amount_paid'),
-    supabase.from('reservations').select('buyer_contact_id, reserved_at, status, deposit_amount, deposit_paid'),
-    supabase.from('contractor_invoices').select('project_id, amount, status'),
-    supabase.from('maintenance_tickets').select('status, warranty_id'),
-    supabase.from('leads').select('contact_id, status, created_at'),
+    fetchAll(() => supabase.from('units').select('*')),
+    fetchAll(() => supabase.from('contracts').select('id, unit_id, total_price, status')),
+    fetchAll(() => supabase.from('payments').select('contract_id, amount_paid')),
+    fetchAll(() => supabase.from('reservations').select('buyer_contact_id, reserved_at, status, deposit_amount, deposit_paid')),
+    fetchAll(() => supabase.from('contractor_invoices').select('project_id, amount, status')),
+    fetchAll(() => supabase.from('maintenance_tickets').select('status, warranty_id')),
+    fetchAll(() => supabase.from('leads').select('contact_id, status, created_at')),
   ]);
 
   const unitToProject = new Map<string, string>();
   for (const u of units ?? []) unitToProject.set(u.id, u.project_id);
 
-  const paidOnContracts = (payments ?? []).reduce((s, p) => s + Number(p.amount_paid), 0);
+  // Μόνο πληρωμές υπογεγραμμένων συμβολαίων (όχι ακυρωμένων / πρόχειρων).
+  const signedIds = new Set((contracts ?? []).filter((c) => c.status === 'signed').map((c) => c.id));
+  const paidOnContracts = (payments ?? []).filter((p) => signedIds.has(p.contract_id)).reduce((s, p) => s + Number(p.amount_paid), 0);
   // Προκαταβολές κρατήσεων που έχουν πληρωθεί αλλά δεν έγιναν ακόμη συμβόλαιο: είναι ήδη εισπράξεις.
   const depositsHeld = (reservations ?? []).filter((r: any) => r.status === 'active' && r.deposit_paid).reduce((s, r: any) => s + Number(r.deposit_amount ?? 0), 0);
   const cashCollected = paidOnContracts + depositsHeld;

@@ -34,7 +34,7 @@ export default async function PayslipPage({ params }: { params: { id: string } }
           <PrintButton />
         </div>
       </div>
-      <div className="mx-auto max-w-5xl overflow-x-auto rounded-md border border-stone-line bg-white shadow-soft print:border-0 print:shadow-none">
+      <div className="force-light mx-auto max-w-5xl overflow-x-auto rounded-md border border-stone-line bg-white shadow-soft print:border-0 print:shadow-none">
         <div className="min-w-[760px]"><PayslipDocument d={d} /></div>
       </div>
     </div>

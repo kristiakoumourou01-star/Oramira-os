@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchAll } from '@/lib/fetch-all';
 import type { CustomerType, CustomerRow, CustomerLedger } from '@/lib/customers-shared';
 export type { CustomerType, CustomerRow, CustomerLedger } from '@/lib/customers-shared';
 
@@ -23,12 +24,12 @@ export async function getCustomers(): Promise<CustomerLedger> {
     const supabase = await createSupabaseServerClient();
 
     const [{ data: contacts }, { data: contracts }, { data: payments }, { data: reservations }] = await Promise.all([
-      supabase
+      fetchAll(() => supabase
         .from('contacts')
-        .select('id, full_name, email, phone, buyer_type, preferred_language, first_touch_source, is_buyer, is_investor, is_homeowner, created_at'),
-      supabase.from('contracts').select('id, buyer_contact_id, unit_id, total_price, status'),
-      supabase.from('payments').select('contract_id, amount_paid'),
-      supabase.from('reservations').select('buyer_contact_id, status'),
+        .select('id, full_name, email, phone, buyer_type, preferred_language, first_touch_source, is_buyer, is_investor, is_homeowner, created_at')),
+      fetchAll(() => supabase.from('contracts').select('id, buyer_contact_id, unit_id, total_price, status')),
+      fetchAll(() => supabase.from('payments').select('contract_id, amount_paid')),
+      fetchAll(() => supabase.from('reservations').select('buyer_contact_id, status')),
     ]);
 
     if (!contacts) return empty;
@@ -36,7 +37,7 @@ export async function getCustomers(): Promise<CustomerLedger> {
     // Tags and groups (migration 0055) — separate best-effort read so a missing
     // column never empties the customer list.
     const meta = new Map<string, { tags: string[]; groups: string[] }>();
-    const { data: metaRows } = await supabase.from('contacts').select('id, tags, groups' as any);
+    const { data: metaRows } = await fetchAll(() => supabase.from('contacts').select('id, tags, groups' as any));
     for (const m of (metaRows ?? []) as any[]) meta.set(m.id, { tags: Array.isArray(m.tags) ? m.tags : [], groups: Array.isArray(m.groups) ? m.groups : [] });
 
     // contract_id → contact, for attributing payments.

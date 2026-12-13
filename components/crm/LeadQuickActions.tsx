@@ -106,7 +106,7 @@ export function LeadQuickActions({ lead, size = 'sm' }: { lead: QuickActionLead;
         <div className="absolute right-0 top-9 z-20 w-64 rounded-md border border-stone-line bg-white p-3 shadow-overlay">
           <div className="mb-2 flex items-center justify-between">
             <p className="eyebrow">{open === 'note' ? 'Add note' : 'Set next action'}</p>
-            <button onClick={() => setOpen(null)} className="text-charcoal-600/60 hover:text-charcoal"><X size={14} strokeWidth={1.75} /></button>
+            <button aria-label="Κλείσιμο" onClick={() => setOpen(null)} className="text-charcoal-600/60 hover:text-charcoal"><X size={14} strokeWidth={1.75} /></button>
           </div>
           {open === 'note' ? (
             <>

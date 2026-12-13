@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fetchAll } from '@/lib/fetch-all';
 import { CHANNEL_NAME } from '@/lib/campaigns-shared';
 import { LEAD_SOURCES, buckets, inRange, shiftYear, type Breakdown, type BuiltReport, type CellFmt, type DateRange, type Metric, type ReportFilters, type ReportRow, type Trend } from '@/lib/reports-shared';
 
@@ -22,6 +23,8 @@ const SOLD = ['sold', 'handed_over'];
 const CLOSED_TICKET = ['resolved', 'closed', 'cancelled'];
 
 async function rows(p: PromiseLike<any>): Promise<any[]> { try { const r = await p; return (r?.data ?? []) as any[]; } catch { return []; } }
+/** Όλες οι γραμμές (σελίδες των 1000) — για σύνολα που αλλιώς κόβονταν στις 1000. */
+async function all(mk: () => any): Promise<any[]> { try { return (await fetchAll(mk)).data as any[]; } catch { return []; } }
 const sum = <T,>(a: T[], f: (x: T) => number) => a.reduce((s, x) => s + (Number(f(x)) || 0), 0);
 const ratio = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 : null);
 const won = (l: any) => l.status === 'won' || !!l.won_at;
@@ -68,8 +71,8 @@ export async function buildReReport(key: string, f: ReportFilters): Promise<Buil
 export async function reportPickers(): Promise<{ projects: [string, string][]; agents: [string, string][] }> {
   const db: Db = await createSupabaseServerClient();
   const [p, a] = await Promise.all([
-    rows(db.from('projects').select('id, name').order('name')),
-    rows(db.from('profiles').select('id, full_name, role').in('role', ['admin', 'sales', 'management']).order('full_name')),
+    all(() => db.from('projects').select('id, name').order('name')),
+    all(() => db.from('profiles').select('id, full_name, role').in('role', ['admin', 'sales', 'management']).order('full_name')),
   ]);
   return { projects: p.map((x) => [x.id, x.name ?? '—']), agents: a.map((x) => [x.id, x.full_name ?? '—']) };
 }
@@ -78,19 +81,19 @@ export async function reportPickers(): Promise<{ projects: [string, string][]; a
 export async function staffList(): Promise<{ id: string; name: string }[]> {
   const db: Db = await createSupabaseServerClient();
   const { INTERNAL_ROLES } = await import('@/lib/permissions');
-  return (await rows(db.from('profiles').select('id, full_name').in('role', INTERNAL_ROLES as unknown as string[]).order('full_name'))).map((p) => ({ id: p.id, name: p.full_name ?? '—' }));
+  return (await all(() => db.from('profiles').select('id, full_name').in('role', INTERNAL_ROLES as unknown as string[]).order('full_name'))).map((p) => ({ id: p.id, name: p.full_name ?? '—' }));
 }
 
 /* ── Πωλήσεις & έσοδα ────────────────────────────────────────────────── */
 async function sales(db: Db, f: ReportFilters): Promise<BuiltReport> {
   const k = kit(f);
   const [projects, units, res, con, pay, ppl] = await Promise.all([
-    rows(db.from('projects').select('id, name')),
-    rows(db.from('units').select('id, project_id, unit_number, price')),
-    rows(db.from('reservations').select('id, unit_id, reserved_at, deposit_amount, deposit_paid, status, created_by, contacts:buyer_contact_id(full_name)').limit(10000)),
-    rows(db.from('contracts').select('id, unit_id, status, signed_at, created_at, total_price, contacts:buyer_contact_id(full_name)').limit(10000)),
-    rows(db.from('payments').select('contract_id, amount_paid, paid_at, method').limit(30000)),
-    rows(db.from('profiles').select('id, full_name')),
+    all(() => db.from('projects').select('id, name')),
+    all(() => db.from('units').select('id, project_id, unit_number, price')),
+    all(() => db.from('reservations').select('id, unit_id, reserved_at, deposit_amount, deposit_paid, status, created_by, contacts:buyer_contact_id(full_name)')),
+    all(() => db.from('contracts').select('id, unit_id, status, signed_at, created_at, total_price, contacts:buyer_contact_id(full_name)')),
+    all(() => db.from('payments').select('contract_id, amount_paid, paid_at, method')),
+    all(() => db.from('profiles').select('id, full_name')),
   ]);
   const unit = new Map(units.map((u) => [u.id, u]));
   const pname = new Map(projects.map((p) => [p.id, p.name as string]));
@@ -143,10 +146,10 @@ async function sales(db: Db, f: ReportFilters): Promise<BuiltReport> {
 async function leads(db: Db, f: ReportFilters): Promise<BuiltReport> {
   const k = kit(f);
   const [L, costs, projects, ppl] = await Promise.all([
-    rows(db.from('leads').select('id, source, status, stage, won_at, created_at, first_response_at, preferred_project_id, assigned_to, value, budget_max, contacts(full_name)').is('deleted_at', null).limit(30000)),
-    rows(db.from('lead_source_costs').select('month, source, amount')),
-    rows(db.from('projects').select('id, name')),
-    rows(db.from('profiles').select('id, full_name')),
+    all(() => db.from('leads').select('id, source, status, stage, won_at, created_at, first_response_at, preferred_project_id, assigned_to, value, budget_max, contacts(full_name)').is('deleted_at', null)),
+    all(() => db.from('lead_source_costs').select('month, source, amount')),
+    all(() => db.from('projects').select('id, name')),
+    all(() => db.from('profiles').select('id, full_name')),
   ]);
   const pname = new Map(projects.map((p) => [p.id, p.name as string]));
   const who = new Map(ppl.map((p) => [p.id, p.full_name as string]));
@@ -195,11 +198,11 @@ async function leads(db: Db, f: ReportFilters): Promise<BuiltReport> {
 async function agents(db: Db, f: ReportFilters): Promise<BuiltReport> {
   const k = kit(f);
   const [ppl, L, V, Rv, Cm] = await Promise.all([
-    rows(db.from('profiles').select('id, full_name, role').in('role', ['admin', 'sales', 'management']).order('full_name')),
-    rows(db.from('leads').select('assigned_to, created_at, first_response_at, status, won_at, preferred_project_id').is('deleted_at', null).limit(30000)),
-    rows(db.from('viewings').select('agent_id, scheduled_at, status, project_id').limit(20000)),
-    rows(db.from('reservations').select('created_by, reserved_at, units(project_id)').limit(10000)),
-    rows(db.from('commissions').select('profile_id, amount, created_at').limit(10000)),
+    all(() => db.from('profiles').select('id, full_name, role').in('role', ['admin', 'sales', 'management']).order('full_name')),
+    all(() => db.from('leads').select('assigned_to, created_at, first_response_at, status, won_at, preferred_project_id').is('deleted_at', null)),
+    all(() => db.from('viewings').select('agent_id, scheduled_at, status, project_id')),
+    all(() => db.from('reservations').select('created_by, reserved_at, units(project_id)')),
+    all(() => db.from('commissions').select('profile_id, amount, created_at')),
   ]);
   const proj = (p: string | null | undefined) => !f.project || p === f.project;
   const ag = (id: string | null | undefined) => !f.agent || id === f.agent;
@@ -246,9 +249,9 @@ async function agents(db: Db, f: ReportFilters): Promise<BuiltReport> {
 async function inventory(db: Db, f: ReportFilters): Promise<BuiltReport> {
   const k = kit(f);
   const [projects, units, con] = await Promise.all([
-    rows(db.from('projects').select('id, name').order('name')),
-    rows(db.from('units').select('id, project_id, unit_number, type, bedrooms, sqm, internal_sqm, price, status').order('unit_number').limit(10000)),
-    rows(db.from('contracts').select('unit_id, status, signed_at, created_at, total_price').eq('status', 'signed').limit(10000)),
+    all(() => db.from('projects').select('id, name').order('name')),
+    all(() => db.from('units').select('id, project_id, unit_number, type, bedrooms, sqm, internal_sqm, price, status').order('unit_number')),
+    all(() => db.from('contracts').select('unit_id, status, signed_at, created_at, total_price').eq('status', 'signed')),
   ]);
   const U = units.filter((u) => !f.project || u.project_id === f.project);
   const uById = new Map(U.map((u) => [u.id, u]));
@@ -293,8 +296,8 @@ async function inventory(db: Db, f: ReportFilters): Promise<BuiltReport> {
 async function collections(db: Db, f: ReportFilters): Promise<BuiltReport> {
   const k = kit(f);
   const [sch, pay] = await Promise.all([
-    rows(db.from('payment_schedules').select('id, contract_id, installment_number, description, due_date, amount, contracts(status, units(unit_number, project_id, projects(name)), contacts:buyer_contact_id(full_name))').order('due_date').limit(30000)),
-    rows(db.from('payments').select('id, payment_schedule_id, contract_id, amount_paid, paid_at, method, contracts(units(unit_number, project_id, projects(name)), contacts:buyer_contact_id(full_name))').limit(30000)),
+    all(() => db.from('payment_schedules').select('id, contract_id, installment_number, description, due_date, amount, contracts(status, units(unit_number, project_id, projects(name)), contacts:buyer_contact_id(full_name))').order('due_date')),
+    all(() => db.from('payments').select('id, payment_schedule_id, contract_id, amount_paid, paid_at, method, contracts(units(unit_number, project_id, projects(name)), contacts:buyer_contact_id(full_name))')),
   ]);
   const okP = (p: string | null | undefined) => !f.project || p === f.project;
   const paidBy = new Map<string, number>();
@@ -341,10 +344,10 @@ async function collections(db: Db, f: ReportFilters): Promise<BuiltReport> {
 async function property(db: Db, f: ReportFilters): Promise<BuiltReport> {
   const k = kit(f);
   const [projects, units, T, CH] = await Promise.all([
-    rows(db.from('projects').select('id, name')),
-    rows(db.from('units').select('id, project_id, unit_number, annual_maintenance_fee, status').limit(10000)),
-    rows(db.from('maintenance_tickets').select('project_id, title, category, priority, status, created_at, resolved_at, units(unit_number)').limit(20000)),
-    rows(db.from('unit_charges').select('unit_id, kind, description, amount, status, due_date, paid_at, created_at, period_year, contacts:contact_id(full_name)').limit(20000)),
+    all(() => db.from('projects').select('id, name')),
+    all(() => db.from('units').select('id, project_id, unit_number, annual_maintenance_fee, status')),
+    all(() => db.from('maintenance_tickets').select('project_id, title, category, priority, status, created_at, resolved_at, units(unit_number)')),
+    all(() => db.from('unit_charges').select('unit_id, kind, description, amount, status, due_date, paid_at, created_at, period_year, contacts:contact_id(full_name)')),
   ]);
   const pname = new Map(projects.map((p) => [p.id, p.name as string]));
   const unit = new Map(units.map((u) => [u.id, u]));
@@ -392,7 +395,7 @@ async function property(db: Db, f: ReportFilters): Promise<BuiltReport> {
 /* ── Καμπάνιες marketing ─────────────────────────────────────────────── */
 async function campaigns(db: Db, f: ReportFilters): Promise<BuiltReport> {
   const k = kit(f);
-  const C = (await rows(db.from('marketing_campaigns').select('name, channel, status, recipients, sent, failed, skipped, opened, created_at, sent_at').neq('status', 'draft').limit(5000))).filter((c) => !f.channel || c.channel === f.channel);
+  const C = (await all(() => db.from('marketing_campaigns').select('name, channel, status, recipients, sent, failed, skipped, opened, created_at, sent_at').neq('status', 'draft'))).filter((c) => !f.channel || c.channel === f.channel);
   const d = (c: any) => c.sent_at ?? c.created_at;
   const cIn = (r: DateRange) => C.filter((c) => inRange(d(c), r));
   const ch = (c: any) => CHANNEL_NAME[c.channel as keyof typeof CHANNEL_NAME] ?? c.channel;
@@ -426,10 +429,10 @@ async function campaigns(db: Db, f: ReportFilters): Promise<BuiltReport> {
 async function tasks(db: Db, f: ReportFilters): Promise<BuiltReport> {
   const k = kit(f);
   const [ppl, lists, items, T] = await Promise.all([
-    rows(db.from('profiles').select('id, full_name')),
-    rows(db.from('call_lists').select('id, title, assigned_to, due_at, status, created_at').neq('status', 'cancelled').limit(5000)),
-    rows(db.from('call_list_items').select('list_id, done, outcome, done_at, done_by').limit(60000)),
-    rows(db.from('tasks').select('assigned_to, is_done, due_at, created_at, completed_at').limit(30000)),
+    all(() => db.from('profiles').select('id, full_name')),
+    all(() => db.from('call_lists').select('id, title, assigned_to, due_at, status, created_at').neq('status', 'cancelled')),
+    all(() => db.from('call_list_items').select('list_id, done, outcome, done_at, done_by')),
+    all(() => db.from('tasks').select('assigned_to, is_done, due_at, created_at, completed_at')),
   ]);
   const who = new Map(ppl.map((p) => [p.id, p.full_name as string]));
   const ag = (id: string | null | undefined) => !f.agent || id === f.agent;
