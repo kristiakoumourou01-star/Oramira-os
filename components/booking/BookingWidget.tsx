@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { CalendarClock, Check, ChevronLeft, MapPin, Clock, Zap, Home, Video } from 'lucide-react';
-import type { DaySlots } from '@/lib/availability';
+import { BOOKING_DURATION_MIN, type DaySlots } from '@/lib/availability';
 import { formatTime, formatWeekdayDate } from '@/lib/format';
 import { PhoneInput } from '@/components/ui/PhoneInput';
 
@@ -19,6 +19,7 @@ export function BookingWidget({ agent, days, totalSlots, project, consentWording
   const [slot, setSlot] = useState<string | null>(null);
   const [meetingType, setMeetingType] = useState<'in_person' | 'video'>('in_person');
   const [form, setForm] = useState({ name: '', phone: '', email: '', message: '' });
+  const [hp, setHp] = useState(''); // honeypot — stays empty for real visitors
   const [status, setStatus] = useState<'idle' | 'saving' | 'done' | 'error'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
@@ -37,7 +38,7 @@ export function BookingWidget({ agent, days, totalSlots, project, consentWording
     try {
       const res = await fetch('/api/public/book', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ agentId: agent.id, slotISO: slot, durationMin: 45, projectId: project?.id, meetingType, ...form, consent, marketing, lang: 'en' }),
+        body: JSON.stringify({ agentId: agent.id, slotISO: slot, projectId: project?.id, meetingType, ...form, hp_website: hp, consent, marketing, lang: 'en' }),
       });
       const out = await res.json();
       if (!res.ok) { setError(out?.error ?? 'Could not book that slot.'); setStatus('error'); return; }
@@ -63,7 +64,7 @@ export function BookingWidget({ agent, days, totalSlots, project, consentWording
     <Shell agent={agent} initials={initials}>
       <div className="mb-4 flex items-center gap-2 text-[13px] text-charcoal-600/70">
         <CalendarClock size={15} className="text-olive" strokeWidth={1.8} /> Book a viewing{project ? <> · <span className="font-medium text-charcoal">{project.name}</span></> : null}
-        <span className="ml-auto flex items-center gap-1 text-xs text-charcoal-600/50"><Clock size={12} /> 45 min</span>
+        <span className="ml-auto flex items-center gap-1 text-xs text-charcoal-600/50"><Clock size={12} /> {BOOKING_DURATION_MIN} min</span>
       </div>
 
       {days.length === 0 ? (
@@ -119,6 +120,10 @@ export function BookingWidget({ agent, days, totalSlots, project, consentWording
             ))}
           </div>
           <div className="space-y-2.5">
+            {/* Honeypot: hidden from people and screen readers; bots that fill it are ignored by the server. */}
+            <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+              <input type="text" name="hp_website" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
+            </div>
             <input value={form.name} onChange={set('name')} placeholder="Your name" className="input" autoFocus />
             <div className="grid grid-cols-2 gap-2.5">
               <PhoneInput value={form.phone} onChange={(v) => setForm((f: any) => ({ ...f, phone: v }))} placeholder="Phone (WhatsApp)" />
