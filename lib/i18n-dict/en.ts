@@ -6039,4 +6039,11 @@ export const EN: Record<string, string> = {
   "Το αίτημά σας στάλθηκε. Θα επικοινωνήσουμε μαζί σας για την ολοκλήρωση.": "Your request has been sent. We will contact you to complete it.",
   "ημ.": "days",
   "ημέρες": "days",
+  "Δεν περιλαμβάνει εργάσιμες ημέρες": "No working days included",
+  "Δεν φτάνει το υπόλοιπο άδειας για το {}: απομένουν {} μέρες, ζητήθηκαν {}.": "Not enough leave balance for {}: {} days left, {} requested.",
+  "Η αίτηση έχει ήδη απαντηθεί.": "This request has already been decided.",
+  "Δεν μπορείτε να αλλάξετε τη δική σας μισθοδοσία.": "You cannot change your own payroll.",
+  "Μόνο ο κάτοχος του λογαριασμού αλλάζει τη μισθοδοσία του.": "Only the account owner can change their own payroll.",
+  "Δεν μπορείτε να εγκρίνετε το δικό σας εκκαθαριστικό ή του κατόχου του λογαριασμού.": "You cannot approve your own payslip or the account owner's.",
+  "Μπορείτε να αλλάξετε μόνο εργασίες που δημιουργήσατε ή σας ανατέθηκαν.": "You can only change tasks you created or that were assigned to you.",
 };

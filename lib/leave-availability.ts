@@ -1,4 +1,5 @@
 import { createSupabaseServiceRoleClient } from '@/lib/supabase/server';
+import { nicosiaDate, nicosiaDayStartMs, addDaysISO } from '@/lib/nicosia-time-shared';
 
 /**
  * Leave → availability bridge.
@@ -13,9 +14,8 @@ import { createSupabaseServiceRoleClient } from '@/lib/supabase/server';
  * resilient: any error — missing table, schema drift — degrades to "not on
  * leave" / no blocks, so leave enforcement can never break booking itself.
  *
- * Dates in leave_requests are plain calendar dates; we treat a leave day as the
- * whole UTC day, which safely contains Cyprus working hours (09:00–19:00 EET =
- * 06:00–17:00 UTC).
+ * Dates in leave_requests are plain Cyprus calendar dates; a leave day blocks
+ * the whole Europe/Nicosia day (00:00–24:00 local, DST-aware).
  */
 
 export interface LeaveBlock { start: string; end: string }
@@ -24,8 +24,8 @@ export interface LeaveBlock { start: string; end: string }
 export async function getApprovedLeaveBlocks(profileId: string, timeMinISO: string, timeMaxISO: string): Promise<LeaveBlock[]> {
   try {
     const svc = createSupabaseServiceRoleClient();
-    const minDate = timeMinISO.slice(0, 10);
-    const maxDate = timeMaxISO.slice(0, 10);
+    const minDate = nicosiaDate(timeMinISO);
+    const maxDate = nicosiaDate(timeMaxISO);
     const { data } = await svc
       .from('leave_requests')
       .select('start_date, end_date')
@@ -34,8 +34,8 @@ export async function getApprovedLeaveBlocks(profileId: string, timeMinISO: stri
       .lte('start_date', maxDate)
       .gte('end_date', minDate);
     return (data ?? []).map((r: any) => ({
-      start: `${r.start_date}T00:00:00.000Z`,
-      end: `${r.end_date}T23:59:59.999Z`,
+      start: new Date(nicosiaDayStartMs(r.start_date)).toISOString(),
+      end: new Date(nicosiaDayStartMs(addDaysISO(r.end_date, 1)) - 1).toISOString(),
     }));
   } catch {
     return [];
@@ -46,7 +46,7 @@ export async function getApprovedLeaveBlocks(profileId: string, timeMinISO: stri
 export async function isOnLeave(profileId: string, whenISO: string): Promise<boolean> {
   try {
     const svc = createSupabaseServiceRoleClient();
-    const date = whenISO.slice(0, 10);
+    const date = nicosiaDate(whenISO);
     const { data } = await svc
       .from('leave_requests')
       .select('id')

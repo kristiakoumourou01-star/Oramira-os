@@ -1,3 +1,8 @@
+import { NICOSIA_TZ, nicosiaLocalDateTime } from '@/lib/nicosia-time-shared';
+
+/** Google time with an explicit zone: local Cyprus wall-clock + 'Europe/Nicosia' (needed for RRULE across DST). */
+const gTime = (isoStr: string) => ({ dateTime: nicosiaLocalDateTime(isoStr), timeZone: NICOSIA_TZ });
+
 /**
  * Google Calendar integration — OAuth + Calendar API. Server-only. Inert until
  * GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are configured, so the dashboard works
@@ -22,7 +27,7 @@ function redirectUri(origin?: string): string {
   return `${origin ?? process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'}/api/google/callback`;
 }
 
-/** Build the consent URL. `state` carries the user id back to the callback. */
+/** Build the consent URL. `state` is a random anti-CSRF token, checked against a cookie in the callback. */
 export function googleAuthUrl(state: string, origin?: string): string {
   const params = new URLSearchParams({
     client_id: (process.env.GOOGLE_CLIENT_ID ?? '').trim(),
@@ -71,6 +76,7 @@ export async function refreshAccessToken(refreshToken: string): Promise<GoogleTo
 export interface GCalEvent {
   id: string; summary?: string; status?: string; location?: string; recurringEventId?: string;
   start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string };
+  originalStartTime?: { dateTime?: string; date?: string };
   hangoutLink?: string; htmlLink?: string;
   attendees?: { email?: string; displayName?: string; responseStatus?: string; self?: boolean; organizer?: boolean }[];
 }
@@ -89,6 +95,19 @@ export async function listEvents(accessToken: string, calendarId: string, timeMi
   } catch { return []; }
 }
 
+/** The single occurrences of a recurring event within a window (for "this only" edits). */
+export async function listInstances(accessToken: string, calendarId: string, eventId: string, timeMin: string, timeMax: string): Promise<GCalEvent[]> {
+  try {
+    const params = new URLSearchParams({ timeMin, timeMax, maxResults: '50' });
+    const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}/instances?${params}`, {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.items ?? []) as GCalEvent[];
+  } catch { return []; }
+}
+
 /** Create an event — optional Google Meet, attendee invites, and a reminder. */
 export async function insertEvent(accessToken: string, calendarId: string, event: {
   summary: string; description?: string; location?: string; start: string; end: string;
@@ -99,8 +118,8 @@ export async function insertEvent(accessToken: string, calendarId: string, event
       summary: event.summary,
       description: event.description,
       location: event.location,
-      start: { dateTime: event.start },
-      end: { dateTime: event.end },
+      start: gTime(event.start),
+      end: gTime(event.end),
     };
     if (event.recurrence && event.recurrence.length) body.recurrence = event.recurrence;
     if (event.withMeet) body.conferenceData = { createRequest: { requestId: crypto.randomUUID() } };
@@ -122,7 +141,7 @@ export async function insertEvent(accessToken: string, calendarId: string, event
 /** Delete an event (event cancellation → notifies attendees). */
 export async function deleteEvent(accessToken: string, calendarId: string, eventId: string): Promise<boolean> {
   try {
-    const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}?sendUpdates=all`, {
+    const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}?sendUpdates=all`, {
       method: 'DELETE',
       headers: { authorization: `Bearer ${accessToken}` },
     });
@@ -131,14 +150,15 @@ export async function deleteEvent(accessToken: string, calendarId: string, event
 }
 
 /** Patch an existing event's time (two-way sync on internal reschedule). */
-export async function updateEvent(accessToken: string, calendarId: string, eventId: string, patch: { summary?: string; start?: string; end?: string; location?: string | null; attendees?: string[] }): Promise<boolean> {
+export async function updateEvent(accessToken: string, calendarId: string, eventId: string, patch: { summary?: string; start?: string; end?: string; location?: string | null; attendees?: string[]; recurrence?: string[] }): Promise<boolean> {
   try {
     const body: any = {};
     if (patch.summary) body.summary = patch.summary;
     if (patch.location !== undefined) body.location = patch.location ?? '';
     if (patch.attendees) body.attendees = patch.attendees.map((email) => ({ email }));
-    if (patch.start) body.start = { dateTime: patch.start };
-    if (patch.end) body.end = { dateTime: patch.end };
+    if (patch.start) body.start = gTime(patch.start);
+    if (patch.end) body.end = gTime(patch.end);
+    if (patch.recurrence) body.recurrence = patch.recurrence;
     const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}?sendUpdates=all`, {
       method: 'PATCH',
       headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
