@@ -29,9 +29,9 @@ export function CommissionCalculator({ unitId, projectId, price, initialPct, vat
       <h4 className="flex items-center gap-2"><Calculator size={15} className="text-olive" /> Υπολογισμός προμήθειας</h4>
       {agencies.length > 0 && (
         <label className="block text-sm"><span className="eyebrow mb-1 block">Πώληση από</span>
-          <select className="input" value={seller} onChange={(e) => { const v = e.target.value; setSeller(v); const a = agencies.find((x) => x.id === v); setPct(a?.pct ?? initialPct ?? 3); setSaved(null); }} data-no-tr>
+          <select className="input" value={seller} onChange={(e) => { const v = e.target.value; setSeller(v); const a = agencies.find((x) => x.id === v); setPct(a?.pct ?? initialPct ?? 3); setSaved(null); }}>
             {!exclusive && <option value="">Την εταιρεία (εσωτερικός πωλητής)</option>}
-            {agencies.map((a) => <option key={a.id} value={a.id}>{a.name}{a.pct != null ? ` · ${a.pct}%` : ''}{a.exclusive ? ' · αποκλειστικό' : ''}</option>)}
+            {agencies.map((a) => <option key={a.id} value={a.id} data-no-tr={a.exclusive ? undefined : ''}>{a.name}{a.pct != null ? ` · ${a.pct}%` : ''}{a.exclusive ? ' · αποκλειστικό' : ''}</option>)}
           </select>
           {exclusive && <span className="mt-1 block text-[11px] text-forest">Αποκλειστικότητα: η μονάδα πουλιέται μόνο μέσω «{exclusive.name}».</span>}
         </label>

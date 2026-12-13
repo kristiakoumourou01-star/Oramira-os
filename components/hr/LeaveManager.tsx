@@ -66,7 +66,7 @@ export function LeaveManager({ requests, balances, employees, me, canEdit }: { r
         <form action={submit} className="panel grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
           {canEdit ? (
             <label className="block"><span className="text-xs text-charcoal-600/70">Υπάλληλος</span>
-              <select name="who" defaultValue={me} className="input" data-no-tr>{employees.map((e) => <option key={e.id} value={e.id}>{e.full_name ?? '—'}{e.id === me ? ' (εγώ)' : ''}</option>)}</select></label>
+              <select name="who" defaultValue={me} className="input">{employees.map((e) => <option key={e.id} value={e.id} data-no-tr={e.id === me ? undefined : ''}>{e.full_name ?? '—'}{e.id === me ? ' (εγώ)' : ''}</option>)}</select></label>
           ) : <input type="hidden" name="who" value={me} />}
           <label className="block"><span className="text-xs text-charcoal-600/70">Τύπος</span><select name="type" defaultValue="annual" className="input">{TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <label className="block"><span className="text-xs text-charcoal-600/70">Από</span><input name="start" type="date" required className="input" /></label>

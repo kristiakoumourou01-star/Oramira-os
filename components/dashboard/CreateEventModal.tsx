@@ -148,7 +148,7 @@ export function CreateEventModal({ preset, leads = [], projects = [], team = [],
         {/* Header */}
         <div className="flex items-center justify-between border-b border-stone-line px-5 py-3.5">
           <h3 className="text-[17px] font-semibold text-charcoal">{editing ? 'Edit event' : 'New event'}</h3>
-          <button onClick={onClose} className="text-charcoal-600/50 hover:text-charcoal"><X size={18} /></button>
+          <button aria-label="Κλείσιμο" onClick={onClose} className="text-charcoal-600/50 hover:text-charcoal"><X size={18} /></button>
         </div>
 
         {/* Scrollable body */}
@@ -193,7 +193,7 @@ export function CreateEventModal({ preset, leads = [], projects = [], team = [],
           {!editing && (
             <label className="flex cursor-pointer items-center justify-between rounded-lg bg-forest/[0.06] px-3 py-2 text-sm text-charcoal">
               <span className="flex items-center gap-2"><Video size={14} className="text-forest" /> Generate Google Meet link</span>
-              <input type="checkbox" checked={withMeet} onChange={(e) => setWithMeet(e.target.checked)} className="h-4 w-4 rounded border-[#E8E0D2]" />
+              <input type="checkbox" checked={withMeet} onChange={(e) => setWithMeet(e.target.checked)} className="h-4 w-4 rounded border-stone-line" />
             </label>
           )}
 
@@ -215,7 +215,7 @@ export function CreateEventModal({ preset, leads = [], projects = [], team = [],
               <div className="relative">
                 <input value={teamQuery} onChange={(e) => setTeamQuery(e.target.value)} placeholder="Search team members…" className="input text-sm" />
                 {teamMatches.length > 0 && (
-                  <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-[#E8E0D2] bg-white shadow-overlay">
+                  <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-stone-line bg-white shadow-overlay">
                     {teamMatches.map((m) => (
                       <button key={m.id} type="button" onClick={() => { setSelectedTeam((s) => [...s, m]); setTeamQuery(''); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-forest/[0.06]">
                         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-forest text-[10px] font-medium text-champagne">{m.name.slice(0, 1).toUpperCase()}</span>

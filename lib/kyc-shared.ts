@@ -139,11 +139,12 @@ export type RiskLevel = 'low' | 'medium' | 'high' | 'blocked';
 export interface RiskFactor { key: string; label: string; points: number }
 export interface Risk { score: number; level: RiskLevel; factors: RiskFactor[]; edd: boolean }
 
-export const RISK_LABEL: Record<RiskLevel, { label: string; bg: string; fg: string }> = {
-  low: { label: 'Χαμηλός', bg: '#E3F1E6', fg: '#1E5B33' },
-  medium: { label: 'Μεσαίος', bg: '#FCEFD3', fg: '#7A5410' },
-  high: { label: 'Υψηλός', bg: '#F6DEDB', fg: '#8A2A20' },
-  blocked: { label: 'Αποκλεισμός', bg: '#2B2A27', fg: '#FFFFFF' },
+/** `cls` = χρώμα ετικέτας με σκούρα παραλλαγή (globals.css). */
+export const RISK_LABEL: Record<RiskLevel, { label: string; bg: string; fg: string; cls: string }> = {
+  low: { label: 'Χαμηλός', bg: '#E3F1E6', fg: '#1E5B33', cls: 'pill-green' },
+  medium: { label: 'Μεσαίος', bg: '#FCEFD3', fg: '#7A5410', cls: 'pill-amber' },
+  high: { label: 'Υψηλός', bg: '#F6DEDB', fg: '#8A2A20', cls: 'pill-red' },
+  blocked: { label: 'Αποκλεισμός', bg: '#2B2A27', fg: '#FFFFFF', cls: 'bg-signal-danger text-white' },
 };
 
 /**

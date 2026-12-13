@@ -324,7 +324,7 @@ function CreateUserModal({ onClose, onDone, roles, departments }: { onClose: () 
               ) : (
                 <div className="space-y-2">
                   <div className="flex gap-2">
-                    <input value={password} onChange={(e) => setPassword(e.target.value)} className="input font-mono" aria-label="Κωδικός" data-no-tr />
+                    <input value={password} onChange={(e) => setPassword(e.target.value)} className="input font-mono" aria-label="Κωδικός" />
                     <button type="button" onClick={() => setPassword(generatePassword())} className="btn-ghost" title="Νέος τυχαίος κωδικός" aria-label="Νέος τυχαίος κωδικός">
                       <RefreshCw size={14} strokeWidth={1.75} />
                     </button>

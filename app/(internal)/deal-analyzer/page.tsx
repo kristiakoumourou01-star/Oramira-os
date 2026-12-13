@@ -81,7 +81,7 @@ export default async function DealAnalyzerPage({ searchParams }: { searchParams?
                     <td className="tabular-nums">{d.roi != null ? pct(d.roi) : '—'}</td>
                     <td className="tabular-nums">{d.profit_margin != null ? pct(d.profit_margin) : '—'}</td>
                     <td><span className={band.cls}>{band.label}</span></td>
-                    <td className="whitespace-nowrap text-right">{(d as any).project_id && <Link href={`/projects/${(d as any).project_id}`} className="mr-1 align-middle text-[13px] text-forest hover:underline">Έργο</Link>}<DealRowActions id={d.id} name={d.name} /><Link href={`/deal-analyzer/${d.id}`} className="ml-1 inline-block align-middle"><ChevronRight size={16} className="text-charcoal-600/40" strokeWidth={1.75} /></Link></td>
+                    <td className="whitespace-nowrap text-right">{(d as any).project_id && <Link href={`/projects/${(d as any).project_id}`} className="mr-1 align-middle text-[13px] text-forest hover:underline">Έργο</Link>}<DealRowActions id={d.id} name={d.name} /><Link aria-label="Άνοιγμα" href={`/deal-analyzer/${d.id}`} className="ml-1 inline-block align-middle"><ChevronRight size={16} className="text-charcoal-600/40" strokeWidth={1.75} /></Link></td>
                   </tr>
                 );
               })}

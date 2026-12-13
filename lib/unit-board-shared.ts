@@ -6,13 +6,16 @@
 export const BOARD_STATUSES = ['available', 'reserved', 'sold', 'handed_over', 'blocked'] as const;
 export type BoardStatus = (typeof BOARD_STATUSES)[number];
 
-/** Colours are fixed (not brand) so the board reads the same on screen, in print and for clients. */
-export const STATUS_STYLE: Record<BoardStatus, { label: string; bg: string; fg: string; border: string }> = {
-  available: { label: 'Διαθέσιμη', bg: '#E3F1E6', fg: '#1E5B33', border: '#7DBB8E' },
-  reserved: { label: 'Κρατημένη', bg: '#FCEFD3', fg: '#7A5410', border: '#E2B65A' },
-  sold: { label: 'Πωλημένη', bg: '#F6DEDB', fg: '#8A2A20', border: '#D98A80' },
-  handed_over: { label: 'Παραδόθηκε', bg: '#DDE6F2', fg: '#24426B', border: '#8EA7CB' },
-  blocked: { label: 'Εκτός πώλησης', bg: '#ECEAE6', fg: '#5E5A53', border: '#BDB8AE' },
+/**
+ * Colours are fixed (not brand) so the board reads the same on screen, in print and for clients.
+ * `cls` = pill colour class (globals.css) with a dark-theme variant — use it on screen instead of bg/fg.
+ */
+export const STATUS_STYLE: Record<BoardStatus, { label: string; bg: string; fg: string; border: string; cls: string }> = {
+  available: { label: 'Διαθέσιμη', bg: '#E3F1E6', fg: '#1E5B33', border: '#7DBB8E', cls: 'pill-green' },
+  reserved: { label: 'Κρατημένη', bg: '#FCEFD3', fg: '#7A5410', border: '#E2B65A', cls: 'pill-amber' },
+  sold: { label: 'Πωλημένη', bg: '#F6DEDB', fg: '#8A2A20', border: '#D98A80', cls: 'pill-red' },
+  handed_over: { label: 'Παραδόθηκε', bg: '#DDE6F2', fg: '#24426B', border: '#8EA7CB', cls: 'pill-blue' },
+  blocked: { label: 'Εκτός πώλησης', bg: '#ECEAE6', fg: '#5E5A53', border: '#BDB8AE', cls: 'pill-neutral' },
 };
 
 export interface BoardUnit {

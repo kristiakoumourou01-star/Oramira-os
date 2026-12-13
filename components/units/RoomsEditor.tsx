@@ -40,7 +40,7 @@ export function RoomsEditor({ unitId, projectId, initial, canEdit, missing }: { 
                 <td className="w-24 py-1 text-right">{canEdit ? <input className="input figure py-1 text-right" type="number" step="0.01" min={0} value={r.length || ''} onChange={(e) => set(i, { length: Number(e.target.value) })} /> : <span className="figure">{formatDecimal(r.length, 2)}</span>}</td>
                 <td className="w-24 py-1 text-right">{canEdit ? <input className="input figure py-1 text-right" type="number" step="0.01" min={0} value={r.width || ''} onChange={(e) => set(i, { width: Number(e.target.value) })} /> : <span className="figure">{formatDecimal(r.width, 2)}</span>}</td>
                 <td className="figure w-20 py-1 text-right">{formatDecimal(area(r), 2)}</td>
-                <td className="w-8 py-1 text-right">{canEdit && <button type="button" onClick={() => setRooms((x) => x.filter((_, idx) => idx !== i))} className="text-charcoal-600/50 hover:text-signal-danger"><Trash2 size={14} /></button>}</td>
+                <td className="w-8 py-1 text-right">{canEdit && <button aria-label="Διαγραφή" type="button" onClick={() => setRooms((x) => x.filter((_, idx) => idx !== i))} className="text-charcoal-600/50 hover:text-signal-danger"><Trash2 size={14} /></button>}</td>
               </tr>
             ))}
             <tr className="border-t border-charcoal/20 font-semibold"><td className="py-1.5">Σύνολο</td><td /><td /><td className="figure py-1.5 text-right">{formatDecimal(total, 2)}</td><td /></tr>

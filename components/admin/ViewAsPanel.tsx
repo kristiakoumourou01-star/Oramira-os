@@ -76,7 +76,7 @@ export function ViewAsPanel({ users, history }: { users: ViewAsUser[]; history: 
             {history.map((h, i) => (
               <li key={i} className="flex flex-wrap gap-x-2 text-charcoal-600">
                 <span className="figure text-xs text-charcoal-600/60">{formatDateTime(h.at)}</span>
-                <span>{h.started ? <>Ο/Η <b>{h.by}</b> είδε την εφαρμογή ως <b>{h.target}</b></> : <>Ο/Η <b>{h.by}</b> επέστρεψε στον λογαριασμό του/της</>}</span>
+                <span>{h.started ? <>Ο/Η <b data-no-tr>{h.by}</b> είδε την εφαρμογή ως <b data-no-tr>{h.target}</b></> : <>Ο/Η <b data-no-tr>{h.by}</b> επέστρεψε στον λογαριασμό του/της</>}</span>
               </li>
             ))}
           </ul>

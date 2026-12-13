@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database.types';
 import { formatCurrency } from '@/lib/format';
+import { fetchAll } from '@/lib/fetch-all';
 
 /**
  * Financial forecasting — a forward look over the next 30/60/90 days built from
@@ -43,15 +44,19 @@ const HORIZONS = [30, 60, 90];
 export async function buildFinancialForecast(supabase: Client): Promise<FinancialForecast> {
   const now = Date.now();
 
-  const [{ data: reservations }, { data: schedules }, { data: payments }, { data: commissions }, { data: payslips }, { data: invoices }, { data: staff }] = await Promise.all([
-    supabase.from('reservations').select('id, status, deposit_amount, deposit_paid, expires_at, units(price)').eq('status', 'active'),
-    supabase.from('payment_schedules').select('id, amount, due_date').not('due_date', 'is', null),
-    supabase.from('payments').select('payment_schedule_id, amount_paid'),
-    supabase.from('commissions').select('amount, commission_pct, status'),
-    supabase.from('payslips').select('profile_id, employer_cost, gross_amount, issued_at').order('issued_at', { ascending: false }),
-    supabase.from('contractor_invoices').select('amount, status, submitted_at').not('status', 'in', '("paid","rejected","cancelled")'),
+  const [{ data: reservations }, { data: allSchedules }, { data: payments }, { data: commissions }, { data: payslips }, { data: invoices }, { data: staff }, { data: cancelled }] = await Promise.all([
+    fetchAll(() => supabase.from('reservations').select('id, status, deposit_amount, deposit_paid, expires_at, units(price)').eq('status', 'active')),
+    fetchAll(() => supabase.from('payment_schedules').select('id, contract_id, amount, due_date').not('due_date', 'is', null)),
+    fetchAll(() => supabase.from('payments').select('payment_schedule_id, amount_paid')),
+    fetchAll(() => supabase.from('commissions').select('amount, commission_pct, status')),
+    fetchAll(() => supabase.from('payslips').select('profile_id, employer_cost, gross_amount, issued_at').order('issued_at', { ascending: false })),
+    fetchAll(() => supabase.from('contractor_invoices').select('amount, status, submitted_at').not('status', 'in', '("paid","rejected","cancelled")')),
     supabase.from('profiles').select('id').in('role', ['admin', 'sales', 'management', 'finance', 'property', 'hr']),
+    fetchAll(() => supabase.from('contracts').select('id').eq('status', 'cancelled')),
   ]);
+  // Ακυρωμένα συμβόλαια δεν φέρνουν αναμενόμενες εισπράξεις.
+  const cancelledIds = new Set((cancelled ?? []).map((c) => c.id));
+  const schedules = (allSchedules ?? []).filter((sc) => !cancelledIds.has(sc.contract_id));
 
   // Outstanding per schedule = scheduled amount − payments already applied.
   const paidBySchedule = new Map<string, number>();
@@ -66,7 +71,7 @@ export async function buildFinancialForecast(supabase: Client): Promise<Financia
     monthlyPayroll += Number(ps.employer_cost ?? ps.gross_amount ?? 0);
   }
 
-  const pendingCommissions = (commissions ?? []).filter((c) => c.status !== 'paid').reduce((s, c) => s + Number(c.amount ?? 0), 0);
+  const pendingCommissions = (commissions ?? []).filter((c) => c.status === 'pending').reduce((s, c) => s + Number(c.amount ?? 0), 0);
   const avgCommissionPct = (() => {
     const withPct = (commissions ?? []).filter((c) => c.commission_pct != null);
     return withPct.length ? withPct.reduce((s, c) => s + Number(c.commission_pct), 0) / withPct.length : 2.5;

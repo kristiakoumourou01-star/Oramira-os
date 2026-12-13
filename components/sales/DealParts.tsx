@@ -138,11 +138,11 @@ export function StageBar({ leadId, pipeline, status, stage, enteredAt }: { leadI
         {stages.map((s, i) => {
           const done = idx >= 0 && i < idx, cur = i === idx;
           return (
-            <button key={s.key} type="button" disabled={pending || cur} title={`${s.label} · ${s.probability}%`} data-no-tr
+            <button key={s.key} type="button" disabled={pending || cur} title={`${s.label} · ${s.probability}%`}
               onClick={() => start(async () => { await updateLeadStatus(leadId, s.status, undefined, undefined, s.key); router.refresh(); })}
               className={`relative -ml-2 min-w-[110px] flex-1 truncate py-2 pl-6 pr-4 text-center text-sm first:ml-0 first:pl-3 ${cur ? 'bg-forest font-semibold text-white' : done ? 'bg-forest/10 text-forest' : 'bg-stone text-charcoal-600 hover:bg-stone-200'}`}
               style={{ clipPath: i === 0 ? 'polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%)' : 'polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%, 10px 50%)' }}>
-              {s.label}{cur ? ` · ${days}μ.` : ''}
+              <span data-no-tr>{s.label}</span>{cur && <span>{` · ${days}μ.`}</span>}
             </button>
           );
         })}

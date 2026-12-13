@@ -40,6 +40,7 @@ export interface SalesKpis {
 }
 
 import { selectResilient } from '@/lib/db-resilient';
+import { fetchAll } from '@/lib/fetch-all';
 
 type Client = SupabaseClient<Database>;
 
@@ -48,24 +49,23 @@ export async function computeSalesKpis(supabase: Client): Promise<SalesKpis> {
     // Resilient: first_response_at (0027) may be absent — degrade to base columns
     // so KPIs reflect real volume/conversion instead of a false zero.
     selectResilient(
-      supabase.from('leads').select('id, status, source, assigned_to, created_at, first_response_at'),
-      () => supabase.from('leads').select('id, status, source, assigned_to, created_at'),
+      fetchAll(() => supabase.from('leads').select('id, status, source, assigned_to, created_at, first_response_at')),
+      () => fetchAll(() => supabase.from('leads').select('id, status, source, assigned_to, created_at')),
       'computeSalesKpis',
     ),
-    supabase.from('viewings').select('id, lead_id, status'),
-    supabase.from('reservations').select('id'),
-    supabase.from('commissions').select('profile_id, amount, status'),
-    supabase.from('profiles').select('id, full_name'),
+    fetchAll(() => supabase.from('viewings').select('id, lead_id, status')),
+    supabase.from('reservations').select('id', { count: 'exact', head: true }),
+    fetchAll(() => supabase.from('commissions').select('profile_id, amount, status')),
+    fetchAll(() => supabase.from('profiles').select('id, full_name')),
   ]);
   // viewings can be schema-cache-blocked; treat as empty rather than failing.
   const viewings = viewingsRes.error ? [] : (viewingsRes.data ?? []);
-  const reservations = reservationsRes.error ? [] : (reservationsRes.data ?? []);
 
   const L = (leads ?? []) as any[];
   const totalLeads = L.length;
   const won = L.filter((l) => l.status === 'won');
   const wonCount = won.length;
-  const reservationsCount = (reservations ?? []).length;
+  const reservationsCount = reservationsRes.error ? 0 : (reservationsRes.count ?? 0);
 
   // Speed-to-lead: minutes from creation to first human response.
   const responseTimes = L
@@ -89,7 +89,7 @@ export async function computeSalesKpis(supabase: Client): Promise<SalesKpis> {
 
   // Commissions
   const C = commissions ?? [];
-  const commissionsPending = C.filter((c) => c.status !== 'paid').reduce((s, c) => s + Number(c.amount ?? 0), 0);
+  const commissionsPending = C.filter((c) => c.status === 'pending').reduce((s, c) => s + Number(c.amount ?? 0), 0);
   const commissionsPaid = C.filter((c) => c.status === 'paid').reduce((s, c) => s + Number(c.amount ?? 0), 0);
 
   // Per-agent performance
@@ -107,7 +107,7 @@ export async function computeSalesKpis(supabase: Client): Promise<SalesKpis> {
     if (l.status === 'won') a.won += 1;
   }
   for (const c of C) {
-    if (c.status !== 'paid' && c.profile_id) ensureAgent(c.profile_id).commissionPending += Number(c.amount ?? 0);
+    if (c.status === 'pending' && c.profile_id) ensureAgent(c.profile_id).commissionPending += Number(c.amount ?? 0);
   }
   const agents = [...agentMap.values()].sort((a, b) => b.won - a.won || b.leads - a.leads);
 

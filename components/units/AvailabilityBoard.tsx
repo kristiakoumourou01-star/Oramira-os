@@ -62,8 +62,8 @@ export function AvailabilityBoard({ projectId, projectName, units }: { projectId
           const st = STATUS_STYLE[s]; const active = on.has(s);
           return (
             <button key={s} type="button" onClick={() => toggle(s)} title="Κλικ: μόνο αυτή η κατάσταση · ξανά κλικ: προσθήκη/αφαίρεση"
-              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition"
-              style={{ background: active ? st.bg : 'transparent', color: st.fg, borderColor: st.border, opacity: active ? 1 : 0.45 }}>
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition ${st.cls} ${active ? '' : '!bg-transparent'}`}
+              style={{ opacity: active ? 1 : 0.45 }}>
               <span className="h-2.5 w-2.5 rounded-sm" style={{ background: st.border }} /> {st.label} <b>{totals.byStatus[s]}</b>
             </button>
           );
@@ -93,8 +93,8 @@ export function AvailabilityBoard({ projectId, projectName, units }: { projectId
                       ].filter(Boolean).join('\n');
                       return (
                         <Link key={u.id} href={`/projects/${projectId}/units/${u.id}`} title={tip}
-                          className="relative flex w-[92px] flex-col rounded-md border px-2 py-1.5 leading-tight transition hover:shadow-md"
-                          style={{ background: st.bg, color: st.fg, borderColor: st.border, opacity: dim ? 0.22 : 1 }}>
+                          className={`relative flex w-[92px] flex-col rounded-md border px-2 py-1.5 leading-tight transition hover:shadow-md ${st.cls}`}
+                          style={{ opacity: dim ? 0.22 : 1 }}>
                           <span className="truncate text-sm font-semibold">{u.unit_number}</span>
                           <span className="truncate text-[10px] opacity-80">
                             {[u.bedrooms != null ? (u.bedrooms === 0 ? 'Studio' : `${u.bedrooms} υπν.`) : null, u.sqm ? `${formatNumber(u.sqm)} m²` : null].filter(Boolean).join(' · ') || (u.type ?? ' ')}

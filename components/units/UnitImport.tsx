@@ -102,7 +102,7 @@ export function UnitImport({ projectId, projectName, cfg, existingNumbers }: { p
                 <h3 className="text-xl">Εισαγωγή μονάδων</h3>
                 <p className="text-xs text-charcoal-600/70">{projectName}{fileName ? ` · ${fileName}` : ''}</p>
               </div>
-              <button type="button" onClick={close} className="text-charcoal-600/60 hover:text-charcoal"><X size={20} /></button>
+              <button aria-label="Κλείσιμο" type="button" onClick={close} className="text-charcoal-600/60 hover:text-charcoal"><X size={20} /></button>
             </div>
 
             {err && <p className="flex items-start gap-2 rounded-md bg-red-50 px-3 py-2 text-sm text-signal-danger"><AlertTriangle size={15} className="mt-0.5 shrink-0" /> {err}</p>}

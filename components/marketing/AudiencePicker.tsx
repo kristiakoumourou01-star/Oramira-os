@@ -64,7 +64,7 @@ export function AudiencePicker({ channel, initial, prefill = {}, groups, contact
               {shown.map((c) => (
                 <label key={c.id} className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-stone-50">
                   <input type="checkbox" checked={ids.has(c.id)} onChange={() => flip(c.id)} />
-                  <span className="min-w-0 flex-1"><span className="block truncate font-medium text-charcoal" data-no-tr>{c.name}</span><span className="block truncate text-[12px] text-charcoal-600" data-no-tr>{channel === 'email' ? c.email ?? 'χωρίς email' : c.phone ?? 'χωρίς τηλέφωνο'}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate font-medium text-charcoal" data-no-tr>{c.name}</span><span className="block truncate text-[12px] text-charcoal-600">{channel === 'email' ? (c.email ? <span data-no-tr>{c.email}</span> : 'χωρίς email') : (c.phone ? <span data-no-tr>{c.phone}</span> : 'χωρίς τηλέφωνο')}</span></span>
                   {!c.optIn && <span className="text-[12px] text-charcoal-600">χωρίς συγκατάθεση</span>}
                 </label>
               ))}

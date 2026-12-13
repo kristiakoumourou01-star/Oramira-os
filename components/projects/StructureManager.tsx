@@ -89,7 +89,7 @@ export function StructureManager({ projectId, buildings, phases, canEdit = true 
       <Modal open={!!b} onClose={() => setB(null)} title={b === 'new' ? 'Νέο κτίριο' : 'Επεξεργασία κτιρίου'} size="md">
         {b && <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => saveBuilding({ projectId, id: b === 'new' ? undefined : b.id, name: String(f.get('name') ?? ''), floors: Number(f.get('floors')) || null }), () => setB(null)); }}>
           <ModalBody className="grid grid-cols-[1fr_110px] gap-3">
-            <label className="block"><span className={label}>Όνομα</span><input name="name" required className="input" defaultValue={b === 'new' ? '' : b.name} placeholder="π.χ. Block A" data-no-tr /></label>
+            <label className="block"><span className={label}>Όνομα</span><input name="name" required className="input" defaultValue={b === 'new' ? '' : b.name} placeholder="π.χ. Block A" /></label>
             <label className="block"><span className={label}>Όροφοι</span><input name="floors" type="number" min={0} className="input" defaultValue={b === 'new' ? '' : b.floors ?? ''} /></label>
           </ModalBody>
           <ModalFooter><button type="button" className="btn-secondary" onClick={() => setB(null)}>Άκυρο</button><button type="submit" className="btn-primary flex-1" disabled={pending}>{pending ? 'Αποθήκευση…' : 'Αποθήκευση'}</button></ModalFooter>
@@ -100,7 +100,7 @@ export function StructureManager({ projectId, buildings, phases, canEdit = true 
         {ph && <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(() => savePhase({ projectId, id: ph === 'new' ? undefined : ph.id, name: String(f.get('name') ?? ''), buildingId: phBuilding || null, sequence: Number(f.get('sequence')) || 1 }), () => setPh(null)); }}>
           <ModalBody className="space-y-3">
             <div className="grid grid-cols-[1fr_90px] gap-3">
-              <label className="block"><span className={label}>Όνομα</span><input name="name" required className="input" defaultValue={ph === 'new' ? '' : ph.name} placeholder="π.χ. Φάση 1" data-no-tr /></label>
+              <label className="block"><span className={label}>Όνομα</span><input name="name" required className="input" defaultValue={ph === 'new' ? '' : ph.name} placeholder="π.χ. Φάση 1" /></label>
               <label className="block"><span className={label}>Σειρά</span><input name="sequence" type="number" min={1} className="input" defaultValue={ph === 'new' ? phases.length + 1 : ph.sequence} /></label>
             </div>
             <div><span className={label}>Κτίριο</span><PopSelect width="w-full" ariaLabel="Κτίριο" value={phBuilding} onChange={setPhBuilding} options={[['', 'Όλο το έργο'], ...buildings.map((x) => [x.id, x.name] as [string, string])]} /></div>

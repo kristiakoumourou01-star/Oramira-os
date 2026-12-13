@@ -90,11 +90,11 @@ export function PipelineSettingsEditor({ initial, canEdit, vatRates }: { initial
           return (
             <div key={p.key} className="rounded-md border border-stone-line">
               <div className="flex items-center gap-2 px-3 py-2">
-                <button type="button" onClick={() => setOpen(isOpen ? null : p.key)} className="text-charcoal-600">{isOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</button>
+                <button aria-label="Άνοιγμα / κλείσιμο" type="button" onClick={() => setOpen(isOpen ? null : p.key)} className="text-charcoal-600">{isOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</button>
                 <input className="input flex-1 py-1 text-sm font-medium" disabled={dis} value={p.name} onChange={(e) => setPipe(p.key, { name: e.target.value })} />
                 <button type="button" disabled={dis} title="Προεπιλογή για τα νέα leads" onClick={() => patch({ defaultKey: p.key })} className={isDef ? 'text-champagne' : 'text-charcoal-600/40 hover:text-champagne'}><Star size={15} className={isDef ? 'fill-champagne' : ''} /></button>
                 <span className="text-xs text-charcoal-600/60">{p.stages.length} στάδια</span>
-                {canEdit && v.pipelines.length > 1 && <button type="button" onClick={() => { if (window.confirm(`Διαγραφή του «${p.name}»; Τα leads του πάνε στο προεπιλεγμένο.`)) patch({ pipelines: v.pipelines.filter((q) => q.key !== p.key), defaultKey: isDef ? v.pipelines.find((q) => q.key !== p.key)!.key : v.defaultKey }); }} className="text-charcoal-600/40 hover:text-signal-danger"><Trash2 size={14} /></button>}
+                {canEdit && v.pipelines.length > 1 && <button aria-label="Διαγραφή" type="button" onClick={() => { if (window.confirm(`Διαγραφή του «${p.name}»; Τα leads του πάνε στο προεπιλεγμένο.`)) patch({ pipelines: v.pipelines.filter((q) => q.key !== p.key), defaultKey: isDef ? v.pipelines.find((q) => q.key !== p.key)!.key : v.defaultKey }); }} className="text-charcoal-600/40 hover:text-signal-danger"><Trash2 size={14} /></button>}
               </div>
               {isOpen && (
                 <div className="border-t border-stone-line p-3">
@@ -187,8 +187,8 @@ export function PipelineSettingsEditor({ initial, canEdit, vatRates }: { initial
 
       <div className="panel space-y-2 p-5">
         <h4>Πηγές leads</h4>
-        <div className="flex flex-wrap gap-1">{v.sources.map((s) => <span key={s} className="badge-neutral inline-flex items-center gap-1">{s}{canEdit && <button type="button" onClick={() => patch({ sources: v.sources.filter((x) => x !== s) })}><X size={11} /></button>}</span>)}</div>
-        {canEdit && <div className="flex max-w-sm gap-2"><input className="input py-1 text-sm" value={src} placeholder="Νέα πηγή" onChange={(e) => setSrc(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && src.trim()) { e.preventDefault(); patch({ sources: [...v.sources, src.trim()] }); setSrc(''); } }} /><button type="button" onClick={() => { if (src.trim()) { patch({ sources: [...v.sources, src.trim()] }); setSrc(''); } }} className="btn-secondary px-2 py-1 text-xs"><Plus size={12} /></button></div>}
+        <div className="flex flex-wrap gap-1">{v.sources.map((s) => <span key={s} className="badge-neutral inline-flex items-center gap-1">{s}{canEdit && <button aria-label="Αφαίρεση" type="button" onClick={() => patch({ sources: v.sources.filter((x) => x !== s) })}><X size={11} /></button>}</span>)}</div>
+        {canEdit && <div className="flex max-w-sm gap-2"><input className="input py-1 text-sm" value={src} placeholder="Νέα πηγή" onChange={(e) => setSrc(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && src.trim()) { e.preventDefault(); patch({ sources: [...v.sources, src.trim()] }); setSrc(''); } }} /><button aria-label="Προσθήκη" type="button" onClick={() => { if (src.trim()) { patch({ sources: [...v.sources, src.trim()] }); setSrc(''); } }} className="btn-secondary px-2 py-1 text-xs"><Plus size={12} /></button></div>}
       </div>
 
       <div className="panel space-y-3 p-5">

@@ -59,9 +59,9 @@ export function KycPanel({ contactId, initial, meta, aml, canEdit, missing, cont
     <div className="space-y-4">
       <div className="panel flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="flex items-center gap-3">
-          {risk.level === 'low' ? <ShieldCheck size={28} style={{ color: rl.fg }} /> : <ShieldAlert size={28} style={{ color: risk.level === 'blocked' ? '#8A2A20' : rl.fg }} />}
+          {risk.level === 'low' ? <ShieldCheck size={28} className="text-signal-success" /> : <ShieldAlert size={28} className={risk.level === 'medium' ? 'text-signal-warning' : 'text-signal-danger'} />}
           <div>
-            <p className="text-sm">Κίνδυνος <span className="ml-1 rounded px-2 py-0.5 text-sm font-semibold" style={{ background: rl.bg, color: rl.fg }}>{rl.label} · {risk.score}/100</span>
+            <p className="text-sm">Κίνδυνος <span className={`ml-1 rounded border px-2 py-0.5 text-sm font-semibold ${rl.cls}`}><span>{rl.label}</span> · {risk.score}/100</span>
               {risk.edd && risk.level !== 'blocked' && <span className="ml-2 text-xs text-signal-danger">Χρειάζεται ενισχυμένη δέουσα επιμέλεια</span>}</p>
             <p className={`mt-1 text-xs ${st.tone}`}>
               Φάκελος: {st.label}

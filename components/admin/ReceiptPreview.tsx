@@ -18,7 +18,7 @@ export function ReceiptPreview({ v, company }: { v: InvoiceSettings; company: Co
     <div className="panel p-5">
       <h4 className="mb-1">Προεπισκόπηση</h4>
       <p className="mb-3 text-xs text-charcoal-600/60">Παράδειγμα με τις τωρινές επιλογές. Αλλάζει καθώς τις αλλάζετε.</p>
-      <div className="origin-top-left rounded-md border border-stone-line bg-white p-5 text-[11px] text-[#2b2a27] shadow-sm">
+      <div className="force-light origin-top-left rounded-md border border-stone-line bg-white p-5 text-[11px] text-[#2b2a27] shadow-sm">
         <div className="flex items-start justify-between gap-4 border-b border-stone-line pb-3">
           <div>
             {v.receiptShowLogo && company.logo

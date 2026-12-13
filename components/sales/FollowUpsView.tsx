@@ -94,7 +94,7 @@ export function FollowUpsView({ rows, agents, currentUserId }: { rows: FollowUpI
                   onDone={() => setDone((x) => new Set(x).add(r.id))} onMoved={(iso) => setMoved((m) => ({ ...m, [r.id]: iso }))} />)}
               </ul>
             )}
-            {items.length > show.length && <button type="button" onClick={() => setLimit((l) => ({ ...l, [s.key]: l[s.key] + STEP }))} className="w-full border-t border-stone-line px-4 py-2.5 text-[13px] font-medium text-forest hover:bg-stone-50">Περισσότερα ({items.length - show.length})</button>}
+            {items.length > show.length && <button type="button" onClick={() => setLimit((l) => ({ ...l, [s.key]: l[s.key] + STEP }))} className="w-full border-t border-stone-line px-4 py-2.5 text-[13px] font-medium text-forest hover:bg-stone-50">{`Περισσότερα (${items.length - show.length})`}</button>}
           </section>
         );
       })}

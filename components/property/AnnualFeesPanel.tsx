@@ -91,7 +91,7 @@ export function AnnualFeesPanel({ projectId, units, charges, canEdit, ready }: {
               {list.slice(pg * per, pg * per + per).map((c) => (
                 <tr key={c.id}>
                   <td className="o-strong" data-no-tr><Link href={`/projects/${projectId}/units/${c.unitId}?tab=history`} className="hover:text-forest">{c.unitNumber}</Link></td>
-                  <td data-no-tr>{c.ownerId ? <Link href={`/crm/${c.ownerId}?tab=deals`} className="hover:text-forest hover:underline">{c.owner ?? '—'}</Link> : <span className="text-signal-danger">Χωρίς πελάτη</span>}</td>
+                  <td>{c.ownerId ? <Link href={`/crm/${c.ownerId}?tab=deals`} className="hover:text-forest hover:underline" data-no-tr>{c.owner ?? '—'}</Link> : <span className="text-signal-danger">Χωρίς πελάτη</span>}</td>
                   <td>{CHARGE_KIND[c.kind] ?? c.kind}</td>
                   <td data-no-tr><span className="block max-w-[220px] truncate">{c.description ?? '—'}</span></td>
                   <td className="tabular-nums">{formatDate(c.dueDate ?? c.createdAt)}</td>

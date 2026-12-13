@@ -196,7 +196,7 @@ export function NewLeadsInbox({ leads: initial, agents, currentUserId, canClaim,
       ))}
 
       {rows.length > shown && (
-        <div className="flex justify-center"><button type="button" className="btn-secondary" onClick={() => setShown((n) => n + PAGE)}>Περισσότερα ({rows.length - shown})</button></div>
+        <div className="flex justify-center"><button type="button" className="btn-secondary" onClick={() => setShown((n) => n + PAGE)}>{`Περισσότερα (${rows.length - shown})`}</button></div>
       )}
       {openId && <LeadDrawer leadId={openId} agents={agents} onClose={() => { setOpenId(null); router.refresh(); }} />}
     </div>

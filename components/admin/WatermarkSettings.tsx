@@ -101,7 +101,7 @@ export function WatermarkSettings({ initial, canEdit, companyName, companyLogo }
                   <span className="inline-flex items-center gap-2 rounded-md border border-stone-line bg-sand-100 px-2 py-1">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={v.logo} alt="" className="h-6 max-w-[120px] object-contain" />
-                    {!dis && <button type="button" onClick={() => patch({ logo: null })} className="text-charcoal-600/50 hover:text-signal-danger"><X size={13} /></button>}
+                    {!dis && <button aria-label="Αφαίρεση" type="button" onClick={() => patch({ logo: null })} className="text-charcoal-600/50 hover:text-signal-danger"><X size={13} /></button>}
                   </span>
                 ) : (
                   <span className="text-xs text-charcoal-600/70">{companyLogo ? 'Χρησιμοποιείται το logo της εταιρείας (Εμφάνιση).' : 'Δεν υπάρχει logo εταιρείας — ανεβάστε ένα.'}</span>

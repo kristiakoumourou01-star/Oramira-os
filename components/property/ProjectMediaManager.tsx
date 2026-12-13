@@ -89,7 +89,7 @@ export function ProjectMediaManager({ projectId, buildings, media }: { projectId
                   <p className="truncate text-xs font-medium text-charcoal">{m.title ?? KIND_LABEL[m.kind] ?? m.kind}</p>
                   <p className="text-[10px] text-charcoal-600/50">{KIND_LABEL[m.kind] ?? m.kind}{m.floor != null ? ` · floor ${m.floor}` : ''}</p>
                 </div>
-                <button
+                <button aria-label="Διαγραφή"
                   onClick={() => startTransition(async () => { await deleteProjectMedia(m.id, projectId); router.refresh(); })}
                   className="absolute right-1.5 top-1.5 rounded bg-white/90 p-1 text-signal-danger opacity-0 transition-opacity hover:bg-white group-hover:opacity-100"
                 ><Trash2 size={13} /></button>

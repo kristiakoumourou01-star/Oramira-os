@@ -170,7 +170,7 @@ export default async function DashboardPage() {
   const render = (key: string): React.ReactNode => {
     switch (key) {
       case 'briefing':
-        return <MorningBrief supabase={supabase} profileId={profile.id} name={me?.full_name ?? profile.fullName ?? 'there'} action={<GoogleCalendarConnect connected={calConn.connected} configured={calConn.configured} />} />;
+        return <MorningBrief supabase={supabase} profileId={profile.id} name={me?.full_name ?? profile.fullName ?? ''} action={<GoogleCalendarConnect connected={calConn.connected} configured={calConn.configured} />} />;
       case 'kpis':
         return <KpiStrip segments={kpiSegments} />;
       case 'command':
@@ -181,7 +181,7 @@ export default async function DashboardPage() {
         return (
       <Card className="h-full">
         <PanelTitle icon={Target}>Today Pipeline</PanelTitle>
-        <div className="grid gap-x-6 gap-y-5 divide-y divide-[#F0EADF] md:grid-cols-3 md:divide-x md:divide-y-0">
+        <div className="grid gap-x-6 gap-y-5 divide-y divide-stone-line/60 md:grid-cols-3 md:divide-x md:divide-y-0">
           {/* Meetings */}
           <div className="md:pr-6 [&:not(:first-child)]:pt-5 md:[&:not(:first-child)]:pt-0">
             <p className="mb-2.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-charcoal-600/50"><span className="h-1.5 w-1.5 rounded-full bg-forest ws-pulse-live" /> Upcoming meetings</p>

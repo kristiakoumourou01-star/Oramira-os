@@ -41,7 +41,7 @@ export function BookViewingButton({ unitId, projectId, contacts, agents, default
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setOpen(false)}>
           <div className="panel w-full max-w-md space-y-3 p-6" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between"><h4>Νέα προβολή</h4><button type="button" onClick={() => setOpen(false)}><X size={18} /></button></div>
+            <div className="flex items-center justify-between"><h4>Νέα προβολή</h4><button aria-label="Κλείσιμο" type="button" onClick={() => setOpen(false)}><X size={18} /></button></div>
             {done ? (
               <>
                 <p className="text-sm text-signal-success">Η προβολή κλείστηκε. Ο πελάτης παίρνει επιβεβαίωση με WhatsApp και email, και μπαίνει στο ημερολόγιο.</p>

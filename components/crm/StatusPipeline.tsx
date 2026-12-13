@@ -107,7 +107,7 @@ export function StatusPipeline({ leadId, currentStatus, currentStage = null, pip
         <div className="space-y-3 rounded-lg border border-stone-line bg-white p-3">
           <div className="flex items-center justify-between">
             <p className="text-sm font-medium text-charcoal">Γιατί κλείνει;</p>
-            <button type="button" onClick={() => { setClosing(false); setDetail(''); }} className="text-charcoal-600/50 hover:text-charcoal"><X size={15} /></button>
+            <button aria-label="Κλείσιμο" type="button" onClick={() => { setClosing(false); setDetail(''); }} className="text-charcoal-600/50 hover:text-charcoal"><X size={15} /></button>
           </div>
           <input type="text" value={detail} onChange={(e) => setDetail(e.target.value)} maxLength={500}
             placeholder="Λεπτομέρεια (προαιρετικό) — π.χ. ήθελε 3 υπνοδωμάτια, είχαμε μόνο 2"

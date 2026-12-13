@@ -20,7 +20,7 @@ import { HubCards } from '@/components/ui/HubCards';
 import { PopSelect } from '@/components/ui/PopSelect';
 import { StatusPill, type Tone } from '@/components/ui/StatusPill';
 import { Briefing, SideStat, Pager } from '@/components/ui/SidePanel';
-import { DATE_TAG, currentLocale } from '@/lib/locale-shared';
+import { DATE_TAG, NUM_TAG, currentLocale } from '@/lib/locale-shared';
 
 interface Staff { id: string; name: string }
 
@@ -127,8 +127,8 @@ export function ContactsHub({ rows: allRows, staff, groupDefs = [], initialRole 
   return (
     <div className="space-y-5">
       <HubCards active={view} onSelect={go} cards={[
-        { key: 'customers', icon: Users, title: 'Πελάτες', value: (counts.all ?? rows.length).toLocaleString('el-GR'), sub: `${newThisMonth} νέοι αυτόν τον μήνα`, sub2: `${active} ενεργοί` },
-        { key: 'leads', icon: Filter, title: 'Leads', value: leadCount.toLocaleString('el-GR'), sub: `${conv}% μετατροπή σε αγοραστές` },
+        { key: 'customers', icon: Users, title: 'Πελάτες', value: (counts.all ?? rows.length).toLocaleString(NUM_TAG[currentLocale().num]), sub: `${newThisMonth} νέοι αυτόν τον μήνα`, sub2: `${active} ενεργοί` },
+        { key: 'leads', icon: Filter, title: 'Leads', value: leadCount.toLocaleString(NUM_TAG[currentLocale().num]), sub: `${conv}% μετατροπή σε αγοραστές` },
         { key: 'groups', icon: LayoutGrid, title: 'Ομάδες', value: groups.length, sub: `${inAnyGroup} πελάτες σε ομάδες` },
         { key: 'import', icon: Download, title: 'Import', value: 'CSV', sub: 'Μαζική προσθήκη ή ενημέρωση πελατών' },
       ]} />
