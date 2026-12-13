@@ -35,10 +35,13 @@ export default async function PaymentCenterPage() {
 
   // Mark each installment paid once cumulative payments cover it (best-effort
   // until per-installment reconciliation lands in the Payments module).
+  // Στη σειρά: μόλις μια δόση δεν καλύπτεται, καμία επόμενη δεν θεωρείται εξοφλημένη.
   let runningPaid = paid;
+  let gap = false;
   const scheduleRows = (schedules ?? []).map((s) => {
-    const covered = runningPaid >= Number(s.amount);
+    const covered = !gap && runningPaid >= Number(s.amount);
     if (covered) runningPaid -= Number(s.amount);
+    else gap = true;
     return { ...s, covered };
   });
 

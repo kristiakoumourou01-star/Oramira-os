@@ -17,7 +17,11 @@ export async function GET(req: Request) {
   if (!/^[0-9a-f-]{36}$/i.test(c) || !unsubOk(c, s)) return page('Μη έγκυρος σύνδεσμος', 'Ο σύνδεσμος απεγγραφής δεν είναι έγκυρος. / This unsubscribe link is not valid.');
   const svc = createSupabaseServiceRoleClient() as any;
   const now = new Date().toISOString();
-  await svc.from('contacts').update({ marketing_opt_in: false, receive_email: false }).eq('id', c);
+  // Η απεγγραφή σταματά και τα αυτόματα μηνύματα (σειρά follow-up, επαναφορά):
+  // μπαίνει η ετικέτα «Χωρίς αυτόματα», που την τηρούν όλοι οι αυτοματισμοί.
+  const { data: cur } = await svc.from('contacts').select('tags').eq('id', c).maybeSingle();
+  const tags = Array.from(new Set([...(((cur as any)?.tags ?? []) as string[]), 'Χωρίς αυτόματα']));
+  await svc.from('contacts').update({ marketing_opt_in: false, receive_email: false, tags } as any).eq('id', c);
   await svc.from('newsletter_subscribers').update({ unsubscribed_at: now }).eq('contact_id', c).is('unsubscribed_at', null);
   await svc.from('activity_log').insert({ entity_type: 'contact', entity_id: c, action: 'marketing_unsubscribed', metadata: { via: 'email_link' } }).then(() => null, () => null);
   return page('Έγινε απεγγραφή', 'Δεν θα λαμβάνετε πλέον προωθητικά email. / You will no longer receive marketing emails.');

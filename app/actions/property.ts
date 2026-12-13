@@ -1,6 +1,6 @@
 'use server';
 
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseServerClient, createSupabaseServiceRoleClient } from '@/lib/supabase/server';
 import { requirePermission } from '@/lib/auth';
 import { logActivity } from '@/lib/activity';
 import { notifyTicketHomeowner } from '@/lib/notifications';
@@ -146,7 +146,7 @@ export async function assignUnitOwner(params: {
   // Layer a buyer profile up to homeowner (never demote staff).
   const { data: prof } = await supabase.from('profiles').select('id, role').eq('contact_id', params.contactId).maybeSingle();
   if (prof && prof.role === 'buyer') {
-    await supabase.from('profiles').update({ role: 'homeowner' }).eq('id', prof.id);
+    await createSupabaseServiceRoleClient().from('profiles').update({ role: 'homeowner' }).eq('id', prof.id).eq('role', 'buyer');
   }
 
   await supabase.from('unit_ownership_history').insert({

@@ -12,7 +12,9 @@ import { withSignature, type MsgLang, type SignatureInfo } from '@/lib/message-f
  */
 
 export function renderTemplate(text: string, vars: Record<string, string | null | undefined>): string {
-  return text.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (_, k) => (vars[k] ?? '').toString());
+  // Οι τιμές (π.χ. όνομα από δημόσια φόρμα) δεν περνούν ποτέ ως HTML μέσα στο email:
+  // αφαιρούνται τα < > ώστε κανείς να μη βάλει σύνδεσμο/κουμπί στο όνομά του.
+  return text.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (_, k) => (vars[k] ?? '').toString().replace(/[<>]/g, ''));
 }
 
 interface SendArgs {

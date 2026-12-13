@@ -1,5 +1,6 @@
 'use server';
 
+import { safeNextPath } from '@/lib/safe-href-shared';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from '@/lib/supabase/server';
@@ -15,7 +16,7 @@ const code6 = (c: string) => String(c ?? '').replace(/\s+/g, '');
 
 /** Only same-site paths, never "//evil.com". */
 function safeNext(next: string | undefined, fallback: string): string {
-  return typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') ? next : fallback;
+  return safeNextPath(next, fallback);
 }
 
 /**

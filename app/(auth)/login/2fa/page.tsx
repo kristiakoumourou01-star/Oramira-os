@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { safeNextPath } from '@/lib/safe-href-shared';
 import { BrandMark } from '@/components/layout/BrandMark';
 import { TwoFactorForm } from '@/components/auth/TwoFactorForm';
 import { getMfaStatus } from '@/lib/mfa';
@@ -11,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export default async function TwoFactorPage({ searchParams }: { searchParams: { next?: string } }) {
   const st = await getMfaStatus();
   if (!st.userId) redirect('/login');
-  const next = typeof searchParams.next === 'string' && searchParams.next.startsWith('/') && !searchParams.next.startsWith('//') ? searchParams.next : '/dashboard';
+  const next = safeNextPath(searchParams.next, '/dashboard');
   if (!st.hasFactor || st.current === 'aal2') redirect(next);
   const { security } = await getOrgSettings();
 

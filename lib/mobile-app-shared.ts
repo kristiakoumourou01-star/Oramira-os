@@ -1,3 +1,4 @@
+import { safeHref } from '@/lib/safe-href-shared';
 /**
  * Ρυθμίσεις της εφαρμογής κινητού (Admin → Mobile app). Client-safe.
  * Δύο εφαρμογές με την ίδια δομή, όπως στο FitnessCRM:
@@ -185,7 +186,7 @@ function mergeBlocks(raw: unknown, kind: MobileAppKind): MobileBlock[] {
     const x = s(b.text, 400).trim();
     const img = urlOrEmpty(b.image);
     const btn = s(b.button, 40).trim();
-    const link = s(b.link, 300).trim();
+    const link = safeHref(s(b.link, 300)) ?? '';
     blocks.push({ key: b.key, on: b.on !== false, ...(t ? { title: t } : {}), ...(x ? { text: x } : {}), ...(img ? { image: img } : {}), ...(btn ? { button: btn } : {}), ...(link ? { link } : {}) });
   }
   const head = blocks.find((b) => b.key === 'header');

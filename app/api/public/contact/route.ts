@@ -92,7 +92,16 @@ export async function POST(request: NextRequest) {
   }
   if (qs.get('form') && !body['Φόρμα']) body['Φόρμα'] = qs.get('form');
   const htmlPost = !(request.headers.get('content-type') ?? '').includes('json');
-  const redirectTo = typeof body.redirect === 'string' && /^https?:\/\//.test(body.redirect) ? body.redirect : null;
+  // Επιστροφή μόνο σε σελίδα της δικής μας ιστοσελίδας (όχι σε ξένο site για phishing).
+  const redirectTo = (() => {
+    if (typeof body.redirect !== 'string') return null;
+    try {
+      const u = new URL(body.redirect);
+      const allowed = [/(^|\.)oramiraltd\.com$/i];
+      const extra = process.env.WEBSITE_ALLOWED_ORIGIN ? new URL(process.env.WEBSITE_ALLOWED_ORIGIN).hostname : null;
+      return /^https?:$/.test(u.protocol) && (allowed.some((r) => r.test(u.hostname)) || (extra && u.hostname === extra)) ? u.toString() : null;
+    } catch { return null; }
+  })();
 
   const used = new Set<string>();
   const first = pick(body, 'first', used);
