@@ -1224,6 +1224,8 @@ export const EN_EL: Record<string, string> = {
 "Position as at {}": "Θέση στις {}",
   "Privacy Policy": "Πολιτική Απορρήτου",
   "The link must start with https://": "Ο σύνδεσμος πρέπει να ξεκινά με https://",
+  "That time is no longer available — please pick another slot.": "Η ώρα δεν είναι πλέον διαθέσιμη — διαλέξτε άλλη.",
+  "Unknown project": "Άγνωστο έργο",
 };
 
 export const EN_RU: Record<string, string> = {
@@ -2451,4 +2453,6 @@ export const EN_RU: Record<string, string> = {
 "Position as at {}": "Позиция на {}",
   "Privacy Policy": "Политика конфиденциальности",
   "The link must start with https://": "Ссылка должна начинаться с https://",
+  "That time is no longer available — please pick another slot.": "Это время уже недоступно — выберите другое.",
+  "Unknown project": "Неизвестный проект",
 };

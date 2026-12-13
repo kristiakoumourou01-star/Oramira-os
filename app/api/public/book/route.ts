@@ -3,7 +3,8 @@ import { createSupabaseServiceRoleClient } from '@/lib/supabase/server';
 import { intakeInboundLead } from '@/lib/intake';
 import { readConsent, recordConsent } from '@/lib/gdpr';
 import { missingPublicFields } from '@/lib/public-form';
-import { overlaps } from '@/lib/scheduling';
+import { isOfferedSlot } from '@/lib/availability';
+import { getBookableAgent, loadAgentAvailability } from '@/lib/booking-availability';
 import { isOnLeave } from '@/lib/leave-availability';
 
 /**
@@ -12,12 +13,16 @@ import { isOnLeave } from '@/lib/leave-availability';
  * here. We dedupe them into ONE contact + lead through the intake chokepoint,
  * guard against double-booking, create the viewing, then best-effort mirror to
  * the agent's calendar and fire confirmations (never blocking the booking).
+ * Only slots the booking page itself would offer (office time, Europe/Nicosia)
+ * are accepted; the viewing length is fixed server-side.
  */
 const CORS = {
   'Access-Control-Allow-Origin': process.env.WEBSITE_ALLOWED_ORIGIN ?? '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'content-type',
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS });
@@ -27,11 +32,18 @@ export async function POST(request: NextRequest) {
   let body: any;
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400, headers: CORS }); }
 
-  const { agentId, slotISO, name, email, phone, message, projectId } = body ?? {};
+  // Honeypot: a hidden field real visitors never fill. Bots get a fake success and nothing is saved.
+  if (typeof body?.hp_website === 'string' && body.hp_website.trim() !== '') {
+    return NextResponse.json({ ok: true }, { headers: CORS });
+  }
+
+  const { agentId, slotISO, name, email, phone, message } = body ?? {};
+  const projectId: string | null = typeof body?.projectId === 'string' && body.projectId ? body.projectId : null;
   const meetingType = body?.meetingType === 'video' ? 'video' : 'in_person';
-  const durationMin = Number(body?.durationMin) || 45;
+  // Duration is fixed on the server (BOOKING_DURATION_MIN, same as the booking page) — any
+  // client-sent durationMin is ignored; the slot check below uses the server duration.
   const startMs = Date.parse(slotISO);
-  if (!agentId || Number.isNaN(startMs)) return NextResponse.json({ error: 'agentId and a valid slotISO are required' }, { status: 400, headers: CORS });
+  if (!agentId || typeof slotISO !== 'string' || Number.isNaN(startMs)) return NextResponse.json({ error: 'agentId and a valid slotISO are required' }, { status: 400, headers: CORS });
   if (!email && !phone) return NextResponse.json({ error: 'email or phone is required' }, { status: 400, headers: CORS });
   if (startMs < Date.now()) return NextResponse.json({ error: 'That time is in the past' }, { status: 400, headers: CORS });
 
@@ -42,49 +54,44 @@ export async function POST(request: NextRequest) {
 
   const supabase = createSupabaseServiceRoleClient();
 
-  // Agent must be a real, active staff member.
-  const { data: agent } = await supabase.from('profiles').select('id, full_name, is_active').eq('id', agentId).maybeSingle();
-  if (!agent || agent.is_active === false) return NextResponse.json({ error: 'Unknown agent' }, { status: 404, headers: CORS });
+  // Agent must be an active internal staff member (not a customer / contractor / inactive user).
+  const agent = await getBookableAgent(agentId);
+  if (!agent) return NextResponse.json({ error: 'Unknown agent' }, { status: 404, headers: CORS });
 
-  const endMs = startMs + durationMin * 60000;
-
-  // Agent on approved leave that day → the slot isn't bookable.
-  if (await isOnLeave(agentId, new Date(startMs).toISOString())) {
-    return NextResponse.json({ error: 'That day is unavailable — please pick another slot.' }, { status: 409, headers: CORS });
+  // Project (if given) must exist — checked BEFORE any contact / lead is created.
+  if (projectId) {
+    const { data: project } = UUID.test(projectId)
+      ? await supabase.from('projects').select('id').eq('id', projectId).maybeSingle()
+      : { data: null };
+    if (!project) return NextResponse.json({ error: 'Unknown project' }, { status: 400, headers: CORS });
   }
 
-  // Double-booking guard — reject if the slot overlaps an existing viewing.
-  // Best-effort: if the read is unavailable we don't block the booking.
-  try {
-    const dayStart = new Date(startMs - 12 * 3600_000).toISOString();
-    const dayEnd = new Date(endMs + 12 * 3600_000).toISOString();
-    const { data: sameAgent } = await supabase
-      .from('viewings')
-      .select('scheduled_at')
-      .eq('agent_id', agentId)
-      .not('status', 'in', '("cancelled","no_show")')
-      .gte('scheduled_at', dayStart)
-      .lte('scheduled_at', dayEnd);
-    const busy = (sameAgent ?? []).map((v: any) => ({ start: v.scheduled_at, end: new Date(new Date(v.scheduled_at).getTime() + durationMin * 60000).toISOString() }));
-    if (overlaps(startMs, endMs, busy)) {
-      return NextResponse.json({ error: 'That time was just taken — please pick another slot.' }, { status: 409, headers: CORS });
-    }
-  } catch { /* availability read unavailable — proceed */ }
+  // The requested start must be one of the slots the booking page offers right now:
+  // office hours (Europe/Nicosia), lead time, existing viewings, calendar events and leave.
+  const offered = await loadAgentAvailability(agent.id);
+  if (!isOfferedSlot(offered, new Date(startMs).toISOString())) {
+    return NextResponse.json({ error: 'That time is no longer available — please pick another slot.' }, { status: 409, headers: CORS });
+  }
+
+  // Belt and braces: approved leave on that day.
+  if (await isOnLeave(agent.id, new Date(startMs).toISOString())) {
+    return NextResponse.json({ error: 'That day is unavailable — please pick another slot.' }, { status: 409, headers: CORS });
+  }
 
   // One contact + lead through the dedup chokepoint (also fires the welcome automation).
   const { contactId, leadId } = await intakeInboundLead({
     channel: 'website', source: 'website', name, email, phone,
     message: message ? `Viewing request: ${message}` : 'Requested a viewing via the booking page',
-    projectInterestId: projectId || undefined,
+    projectInterestId: projectId ?? undefined,
   });
   await recordConsent(contactId, { ...consent, source: 'Σελίδα κράτησης προβολής' });
 
   const { data: viewing, error } = await supabase
     .from('viewings')
     .insert({
-      lead_id: leadId, contact_id: contactId, project_id: projectId || null,
-      agent_id: agentId, scheduled_at: new Date(startMs).toISOString(),
-      status: 'scheduled', created_by: agentId,
+      lead_id: leadId, contact_id: contactId, project_id: projectId,
+      agent_id: agent.id, scheduled_at: new Date(startMs).toISOString(),
+      status: 'scheduled', created_by: agent.id,
       notes: [meetingType === 'video' ? '[Video call]' : '[In person]', message].filter(Boolean).join(' ') || null,
     })
     .select('id')

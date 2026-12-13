@@ -348,6 +348,7 @@ export async function convertLeadToReservation(params: { leadId: string; contact
     unitId: params.unitId,
     buyerContactId: params.contactId,
     depositAmount: params.depositAmount,
+    leadId: params.leadId, // the commission remembers the lead (so a cancel can move it back)
   });
   const supabase = await createSupabaseServerClient();
   await supabase.from('leads').update({ status: 'reserved' }).eq('id', params.leadId);

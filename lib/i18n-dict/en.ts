@@ -6039,4 +6039,11 @@ export const EN: Record<string, string> = {
   "Το αίτημά σας στάλθηκε. Θα επικοινωνήσουμε μαζί σας για την ολοκλήρωση.": "Your request has been sent. We will contact you to complete it.",
   "ημ.": "days",
   "ημέρες": "days",
+  "Η μονάδα δεν είναι διαθέσιμη — έχει ήδη κρατηθεί, πουληθεί ή παραδοθεί.": "The unit is not available — it has already been reserved, sold or handed over.",
+  "Η κράτηση δεν είναι πλέον ενεργή (ακυρώθηκε, έληξε ή έγινε συμβόλαιο).": "The reservation is no longer active (cancelled, expired or converted to a contract).",
+  "Η κράτηση δεν βρέθηκε.": "Reservation not found.",
+  "Η κράτηση δεν αποθηκεύτηκε.": "The reservation was not saved.",
+  "Η κράτηση έχει ήδη γίνει συμβόλαιο.": "This reservation has already been converted to a contract.",
+  "Η μονάδα δεν είναι πλέον κρατημένη για αυτόν τον αγοραστή.": "The unit is no longer reserved for this buyer.",
+  "Το συμβόλαιο δεν δημιουργήθηκε.": "The contract was not created.",
 };
