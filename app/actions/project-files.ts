@@ -7,6 +7,8 @@ import { createSupabaseServiceRoleClient } from '@/lib/supabase/server';
 type Kind = 'gallery' | 'documents';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CATS = ['floorplan', 'drawing', 'specification', 'contract', 'warranty', 'manual', 'invoice', 'legal', 'marketing', 'other'];
+/** Κατηγορίες που ΔΕΝ φαίνονται στους πελάτες εκτός αν το επιλέξει κάποιος. */
+const PRIVATE_CATS = ['contract', 'invoice', 'legal', 'other'];
 const bucketOf = (k: Kind) => (k === 'gallery' ? 'project-media' : 'contracts');
 const MAX = 25 * 1024 * 1024;
 
@@ -33,7 +35,8 @@ export async function recordProjectFile(projectId: string, kind: Kind, path: str
     bucket: bucketOf(kind), storage_path: path, entity_type: 'project', entity_id: projectId,
     category: (kind === 'gallery' ? 'marketing' : CATS.includes(category ?? '') ? category : 'other') as any,
     title: title.trim().slice(0, 200) || null, uploaded_by: me.id,
-  });
+    visible_to_customers: kind === 'gallery' || !PRIVATE_CATS.includes(CATS.includes(category ?? '') ? category! : 'other'),
+  } as any);
   if (error) { await svc.storage.from(bucketOf(kind)).remove([path]); return { ok: false, error: error.message }; }
   revalidatePath(`/projects/${projectId}`);
   return { ok: true };
@@ -49,6 +52,17 @@ export async function deleteProjectFile(projectId: string, documentId: string): 
   const { error } = await svc.from('documents').delete().eq('id', documentId);
   if (error) return { ok: false, error: error.message };
   await svc.storage.from(d.bucket).remove([d.storage_path]);
+  revalidatePath(`/projects/${projectId}`);
+  return { ok: true };
+}
+
+/** Έγγραφο έργου → «Ορατό στους πελάτες» ναι/όχι. */
+export async function setProjectFileCustomerVisible(projectId: string, documentId: string, visible: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  await requirePermission('projects', 'edit');
+  if (!UUID.test(projectId) || !UUID.test(documentId)) return { ok: false, error: 'Άγνωστο αρχείο.' };
+  const svc = createSupabaseServiceRoleClient() as any;
+  const { error } = await svc.from('documents').update({ visible_to_customers: visible }).eq('id', documentId).eq('entity_type', 'project').eq('entity_id', projectId);
+  if (error) return { ok: false, error: /column/i.test(error.message) ? 'Χρειάζεται πρώτα η αλλαγή στη βάση (migration 0129).' : error.message };
   revalidatePath(`/projects/${projectId}`);
   return { ok: true };
 }
