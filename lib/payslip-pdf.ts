@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { EARNING_LINES, DEDUCTION_LINES, CONTRIBUTION_LINES, TRANSACTION_LINES, OPTIONAL_LINES, type SlipLine } from '@/lib/payroll';
-import type { PayslipData } from '@/lib/payslip-shared';
+import { prorationNotes, type PayslipData } from '@/lib/payslip-shared';
 
 /**
  * Εκκαθαριστικό σε PDF (pdf-lib, A4 οριζόντιο), ίδια διάταξη με την οθόνη:
@@ -88,5 +88,7 @@ export async function renderPayslipPdf(d: PayslipData): Promise<Uint8Array> {
   page.drawRectangle({ x: xs[3], y: bottomBox, width: R - xs[3], height: y - bottomBox, color: netBg });
   const net = money(b.netPayable); page.drawText(net, { x: xs[3] + widths[3] / 2 - bold.widthOfTextAtSize(net, 13) / 2, y: y - 30, size: 13, font: bold, color: ink });
   if (d.status === 'draft') t(page, 'DRAFT - NOT APPROVED', M, 26, bold, 8);
+  // Αναλογία βασικού κάτω από το πλαίσιο (δεν αλλάζει η διάταξη).
+  prorationNotes(d.proration, money).forEach((n, i) => t(page, n, M + 160, 26 - i * 10, bold, 7.5));
   return pdf.save();
 }

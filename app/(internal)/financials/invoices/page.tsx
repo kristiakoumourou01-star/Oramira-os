@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { Plus, FileText, Info } from 'lucide-react';
 import { requirePermission } from '@/lib/auth';
 import { effectiveCan } from '@/lib/permissions';
-import { listDocuments, KIND_PLURAL, STATUS_LABEL, money, type DocKind, type InvoiceDoc } from '@/lib/invoices';
+import { listDocuments, KIND_PLURAL, STATUS_LABEL, money, refundDue, type DocKind, type InvoiceDoc } from '@/lib/invoices';
+import { nicosiaToday } from '@/lib/nicosia-time-shared';
 import { WorkspaceHeader } from '@/components/ui/WorkspaceHeader';
 import { HubLinks } from '@/components/ui/HubTabs';
 import { InvoicesTable } from '@/components/financials/InvoicesTable';
@@ -21,10 +22,16 @@ export default async function InvoicesPage({ searchParams }: { searchParams: { k
 
   // Σύνολο σχετικών παραστατικών (αποδείξεις / πιστωτικά) ανά τιμολόγιο — μία φορά, όχι ανά γραμμή.
   const relatedTotal = new Map<string, number>();
-  for (const d of all) if (d.related_id) relatedTotal.set(d.related_id, (relatedTotal.get(d.related_id) ?? 0) + Number(d.total));
+  const creditedOf = new Map<string, number>();
+  for (const d of all) if (d.related_id) {
+    relatedTotal.set(d.related_id, (relatedTotal.get(d.related_id) ?? 0) + Number(d.total));
+    if (d.kind === 'credit_note') creditedOf.set(d.related_id, (creditedOf.get(d.related_id) ?? 0) + Number(d.total));
+  }
+  // Πιστωτικό μετά την εξόφληση → οφείλεται επιστροφή στον πελάτη (όχι «υπόλοιπο 0»).
+  const refundOf = (inv: InvoiceDoc) => { const c = creditedOf.get(inv.id) ?? 0; return refundDue(Number(inv.total), c, (relatedTotal.get(inv.id) ?? 0) - c); };
   const openOf = (inv: InvoiceDoc) => Math.max(0, Math.round((Number(inv.total) - (relatedTotal.get(inv.id) ?? 0)) * 100) / 100);
   const invoices = all.filter((d) => d.kind === 'invoice');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = nicosiaToday();
   const open = invoices.reduce((s, d) => s + openOf(d), 0);
   const overdue = invoices.filter((d) => d.due_date && d.due_date < today && openOf(d) > 0);
   const month = today.slice(0, 7);
@@ -101,7 +108,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: { k
             <p className="text-sm text-charcoal-600/70">{missing ? 'Δεν υπάρχουν ακόμη παραστατικά.' : 'Δεν βρέθηκαν παραστατικά με αυτά τα φίλτρα.'}</p>
           </div>
         ) : (
-          <InvoicesTable rows={rows} balances={Object.fromEntries(invoices.map((d) => [d.id, openOf(d)]))} today={today} />
+          <InvoicesTable rows={rows} balances={Object.fromEntries(invoices.map((d) => [d.id, openOf(d)]))} refunds={Object.fromEntries(invoices.map((d) => [d.id, refundOf(d)]).filter(([, r]) => Number(r) > 0))} today={today} />
         )}
       </div>
     </div>

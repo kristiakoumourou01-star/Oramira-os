@@ -1,5 +1,6 @@
 import 'server-only';
 import { createSupabaseServiceRoleClient } from '@/lib/supabase/server';
+import { addDaysISO, nicosiaDayStartMs } from '@/lib/nicosia-time-shared';
 
 /**
  * Προμήθεια πωλητή σε κάθε κράτηση / πώληση. Ποσοστό: της μονάδας (όπως ορίζεται
@@ -83,15 +84,25 @@ export async function rebaseCommission(reservationId: string, totalPrice: number
   } catch (e) { console.error('rebaseCommission', e); }
 }
 
-/** Προμήθειες που πληρώνονται σε έναν μήνα: όσες εκκρεμούν μέχρι το τέλος του μήνα και δεν είναι σε άλλο εκκαθαριστικό. */
+/**
+ * Προμήθειες που πληρώνονται σε έναν μήνα: όσες εκκρεμούν μέχρι το τέλος του μήνα
+ * (ώρα Κύπρου — μια κράτηση στις 31/1 23:30 είναι του Ιανουαρίου) και δεν είναι σε άλλο εκκαθαριστικό.
+ * Το σύνολο αθροίζεται σε λεπτά (ακέραια) για να μη μαζεύονται σφάλματα στρογγυλέματος.
+ */
 export async function commissionsForMonth(db: any, profileIds: string[], monthEnd: string, ownSlipIds: string[] = []): Promise<Map<string, { ids: string[]; total: number }>> {
   const out = new Map<string, { ids: string[]; total: number }>();
   if (!profileIds.length) return out;
-  const { data } = await db.from('commissions').select('id, profile_id, amount, payslip_id, created_at').in('profile_id', profileIds).eq('status', 'pending').lte('created_at', `${monthEnd}T23:59:59.999Z`);
+  // Αρχή της επόμενης μέρας στη Λευκωσία, σε UTC (DST-safe).
+  const until = new Date(nicosiaDayStartMs(addDaysISO(monthEnd, 1))).toISOString();
+  const { data } = await db.from('commissions').select('id, profile_id, amount, payslip_id, created_at').in('profile_id', profileIds).eq('status', 'pending').lt('created_at', until);
+  const cents = new Map<string, number>();
   for (const c of (data ?? []) as any[]) {
     if (c.payslip_id && !ownSlipIds.includes(c.payslip_id)) continue;
     const cur = out.get(c.profile_id) ?? { ids: [], total: 0 };
-    cur.ids.push(c.id); cur.total = Math.round((cur.total + Number(c.amount ?? 0)) * 100) / 100;
+    cur.ids.push(c.id);
+    const t = (cents.get(c.profile_id) ?? 0) + Math.round(Number(c.amount ?? 0) * 100);
+    cents.set(c.profile_id, t);
+    cur.total = t / 100;
     out.set(c.profile_id, cur);
   }
   return out;

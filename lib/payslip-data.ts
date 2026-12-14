@@ -68,6 +68,7 @@ export async function loadPayslipData(payslipId: string): Promise<PayslipData | 
       weeklyHours: weekly, hourlyRate: base > 0 ? Math.round((base * 12 / 52 / weekly) * 100) / 100 : null,
       location: pd.location ?? '', region: pd.region ?? '', localLos: pd.localLos ?? '', employeeType: pd.employeeType ?? '',
     },
+    proration: (slip.breakdown?.proration ?? null) as PayslipData['proration'],
     b: slip.breakdown ?? {}, ytd, tx: (slip.breakdown?.tx ?? {}) as Record<string, number>, txYtd,
   };
 }
