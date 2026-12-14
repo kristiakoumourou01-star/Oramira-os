@@ -1348,6 +1348,7 @@ export const EN_EL: Record<string, string> = {
   "· contract issued": "· το συμβόλαιο εκδόθηκε",
   "· contract pending": "· το συμβόλαιο εκκρεμεί",
   "⚠ Reminder pending": "⚠ Η υπενθύμιση εκκρεμεί",
+  "Too many requests — please try again later.": "Πάρα πολλά αιτήματα — δοκιμάστε ξανά αργότερα.",
 };
 
 export const EN_RU: Record<string, string> = {
@@ -2699,4 +2700,5 @@ export const EN_RU: Record<string, string> = {
   "· contract issued": "· договор оформлен",
   "· contract pending": "· договор ожидается",
   "⚠ Reminder pending": "⚠ Напоминание ожидает отправки",
+  "Too many requests — please try again later.": "Слишком много запросов — попробуйте позже.",
 };

@@ -6089,4 +6089,5 @@ export const EN: Record<string, string> = {
   "Οφείλεται επιστροφή": "Refund due",
   "Ο υπάλληλος δεν εργάστηκε αυτόν τον μήνα (ημ. πρόσληψης / αποχώρησης) — διαγράψτε το πρόχειρο.": "The employee did not work this month (hire / leaving date) — delete the draft.",
   "Η ημερομηνία έκδοσης ({}) δεν μπορεί να είναι πριν από το τελευταίο παραστατικό της σειράς ({}).": "The issue date ({}) cannot be earlier than the last document of the series ({}).",
+  "Τρέχει ήδη — παραλείφθηκε.": "Already running — skipped.",
 };

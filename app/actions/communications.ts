@@ -1,7 +1,7 @@
 'use server';
 
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { requireRole, requirePermission } from '@/lib/auth';
+import { requireRole, requirePermission, hasRight } from '@/lib/auth';
 import { draftLeadMessage, type DraftedMessage, type DraftIntent } from '@/lib/ai';
 import { sendMessage } from '@/lib/communications';
 import { retargetCategory, RETARGET_LABELS, type RetargetCategory } from '@/lib/sales-doctrine';
@@ -113,12 +113,18 @@ export async function getRetargetingAudiences(): Promise<RetargetLead[]> {
 }
 
 function csvCell(v: string | null | undefined): string {
-  const s = (v ?? '').toString();
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  let s = (v ?? '').toString();
+  // CSV/formula injection: a cell starting with = + - @ tab or CR is run as a
+  // formula by Excel / Sheets — prefix ' so it stays text. Plain phone numbers
+  // ("+357 99 123456") are left as they are so ad platforms can still match them.
+  if (/^[=+\-@\t\r]/.test(s) && !/^\+[\d ().-]+$/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 /** Export one retargeting audience (or all) as CSV text for upload to ad platforms. */
 export async function exportRetargetingCsv(category?: RetargetCategory): Promise<string> {
+  const profile = await requirePermission('leads', 'view');
+  if (!hasRight(profile, 'export_data')) throw new Error('Δεν έχετε δικαίωμα export.');
   const rows = await getRetargetingAudiences();
   const filtered = category ? rows.filter((r) => r.category === category) : rows;
   const header = ['Name', 'Email', 'Phone', 'Buyer type', 'Stage', 'Audience', 'Last contacted'];

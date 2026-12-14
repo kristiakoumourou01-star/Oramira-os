@@ -15,6 +15,15 @@ import { applyOptInDefault } from '@/lib/opt-in-default';
  * under RLS.
  */
 
+/** Placeholder email for channels that give no email (see intakeInboundLead). */
+export const SYNTHETIC_EMAIL_DOMAIN = '@inbound.oramira';
+export function isSyntheticEmail(email?: string | null): boolean {
+  return !email || email.toLowerCase().trim().endsWith(SYNTHETIC_EMAIL_DOMAIN);
+}
+
+/** Leads «σε αναμονή»: όταν ο ίδιος άνθρωπος ξαναγράψει, ξανανοίγουν ως νέο lead. */
+const PARKED_STATUSES = ['nurture', 'retargeting', 'reactivation', 'no_response'];
+
 const VALID_SOURCES = ['website', 'meta', 'google', 'organic', 'referral', 'whatsapp', 'walk_in', 'other'];
 
 /** Coerce an arbitrary marketing source label to a valid lead_source enum. */
@@ -55,12 +64,26 @@ export async function resolveContactFormLead(
 ): Promise<{ contactId: string; leadId: string | null }> {
   const source = coerceSource(p.source);
 
-  const { data: contactId, error } = await supabase.rpc('find_or_create_contact', {
-    p_email: p.email,
-    p_name: p.name ?? null,
-    p_phone: p.phone ?? null,
-  });
-  if (error || !contactId) throw error ?? new Error('Could not resolve contact');
+  // No real email (WhatsApp / Instagram / phone-only form): the same person is
+  // found by phone (last 8+ digits, same key as contact_match_keys) instead of
+  // getting a new placeholder contact every time.
+  let contactId: string | null = null;
+  if (isSyntheticEmail(p.email) && p.phone && p.phone.replace(/\D/g, '').length >= 8) {
+    const { data: byPhone, error: phoneErr } = await (supabase as any).rpc('find_contact_by_phone', { p_phone: p.phone });
+    if (!phoneErr && byPhone) {
+      contactId = byPhone as string;
+      if (p.name) await supabase.from('contacts').update({ full_name: p.name }).eq('id', contactId).is('full_name', null);
+    }
+  }
+  if (!contactId) {
+    const { data, error } = await supabase.rpc('find_or_create_contact', {
+      p_email: p.email,
+      p_name: p.name ?? null,
+      p_phone: p.phone ?? null,
+    });
+    if (error || !data) throw error ?? new Error('Could not resolve contact');
+    contactId = data as string;
+  }
   await applyOptInDefault(supabase, contactId as any);
 
   await supabase.from('contacts').update({ is_lead: true }).eq('id', contactId);
@@ -81,17 +104,23 @@ export async function resolveContactFormLead(
   }
 
   // Reuse an open lead if one exists, else create (the on_lead_created trigger
-  // auto-logs the activity and creates the 24h follow-up task).
+  // auto-logs the activity and creates the 24h follow-up task). A parked lead
+  // (nurture / retargeting / reactivation / no_response) is reopened as 'new'
+  // and its owner is alerted like for a new lead — never silently attached.
   const { data: existing } = await supabase
     .from('leads')
-    .select('id')
+    .select('id, status')
     .eq('contact_id', contactId)
+    .is('deleted_at', null)
     .not('status', 'in', '("won","lost")')
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
 
   let leadId = existing?.id ?? null;
+  if (existing && PARKED_STATUSES.includes(String(existing.status))) {
+    await reopenParkedLead(supabase, { leadId: existing.id, contactId, from: String(existing.status), source, message: p.message });
+  }
   if (!leadId) {
     const { data: lead } = await supabase
       .from('leads')
@@ -119,6 +148,27 @@ export async function resolveContactFormLead(
   }
 
   return { contactId, leadId };
+}
+
+/** Parked lead → back to 'new', logged on its timeline, owner notified, first-touch task. */
+async function reopenParkedLead(
+  supabase: ReturnType<typeof createSupabaseServiceRoleClient>,
+  o: { leadId: string; contactId: string; from: string; source: string; message?: string },
+) {
+  try {
+    const patch: Record<string, unknown> = { status: 'new', stage: null, lost_reason: null, lost_note: null, stage_entered_at: new Date().toISOString() };
+    let { error } = await (supabase as any).from('leads').update(patch).eq('id', o.leadId);
+    if (error) ({ error } = await (supabase as any).from('leads').update({ status: 'new' }).eq('id', o.leadId)); // schema drift
+    if (error) return;
+    await supabase.from('activity_log').insert({
+      entity_type: 'lead', entity_id: o.leadId, actor_id: null, action: 'status_changed',
+      metadata: { from: o.from, to: 'new', reopened: true, via: o.source, ...(o.message ? { message: o.message.slice(0, 500) } : {}) },
+    });
+    await onNewLead(o.leadId, { welcome: false });
+    await ensureFirstFollowUp(supabase, { leadId: o.leadId, contactId: o.contactId, source: o.source });
+  } catch (err) {
+    console.error('[intake] reopen parked lead failed', err);
+  }
 }
 
 export async function intakeContactForm(p: ContactFormPayload): Promise<{ contactId: string; leadId: string | null }> {

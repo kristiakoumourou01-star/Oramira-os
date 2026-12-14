@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { recordInboundMessage, updateDeliveryStatus } from '@/lib/inbound-comms';
+import { safeEqual, verifyMetaSignature, verifyTwilioSignature, webhookSecret } from '@/lib/public-guard';
 
 /**
  * WhatsApp webhook — provider-agnostic. Handles:
@@ -7,8 +8,10 @@ import { recordInboundMessage, updateDeliveryStatus } from '@/lib/inbound-comms'
  *    (inbound messages + delivery statuses).
  *  - Twilio status callbacks / inbound messages (form-encoded).
  * Inbound messages sync to the lead timeline; statuses update delivery state.
- * Public route (middleware allows /api/public/*); Meta verify token + Twilio
- * signature gate it in production.
+ * Public route (middleware allows /api/public/*). Every POST is signed:
+ *  - Meta: X-Hub-Signature-256 (HMAC-SHA256 of the raw body, META_APP_SECRET)
+ *  - Twilio: X-Twilio-Signature (HMAC-SHA1 of URL + sorted params, TWILIO_AUTH_TOKEN)
+ * Without the secret: rejected (401) in production, allowed in dev.
  */
 
 // Meta webhook verification handshake.
@@ -17,7 +20,7 @@ export async function GET(request: NextRequest) {
   const mode = params.get('hub.mode');
   const token = params.get('hub.verify_token');
   const challenge = params.get('hub.challenge');
-  if (mode === 'subscribe' && token && token === process.env.META_WEBHOOK_VERIFY_TOKEN) {
+  if (mode === 'subscribe' && safeEqual(token, process.env.META_WEBHOOK_VERIFY_TOKEN)) {
     return new NextResponse(challenge ?? '', { status: 200 });
   }
   return NextResponse.json({ error: 'Verification failed' }, { status: 403 });
@@ -25,17 +28,27 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const contentType = request.headers.get('content-type') ?? '';
+  const raw = await request.text();
+  const isMeta = contentType.includes('application/json');
+
+  // Signature first — on the RAW body, before anything is parsed or stored.
+  const s = webhookSecret(isMeta ? 'META_APP_SECRET' : 'TWILIO_AUTH_TOKEN');
+  if ('reject' in s) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const params = isMeta ? null : new URLSearchParams(raw);
+  if ('secret' in s) {
+    const ok = isMeta
+      ? verifyMetaSignature(raw, request.headers.get('x-hub-signature-256'), s.secret)
+      : verifyTwilioSignature(request, params!, request.headers.get('x-twilio-signature'), s.secret);
+    if (!ok) return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+  }
+
   try {
-    if (contentType.includes('application/json')) {
-      await handleMeta(await request.json());
-    } else {
-      const form = await request.formData();
-      await handleTwilio(form);
-    }
+    if (isMeta) await handleMeta(JSON.parse(raw));
+    else await handleTwilio(params!);
   } catch (err) {
     console.error('whatsapp webhook error', err);
   }
-  // Always 200 — providers retry aggressively on non-2xx.
+  // Always 200 once authenticated — providers retry aggressively on non-2xx.
   return NextResponse.json({ ok: true });
 }
 
@@ -64,7 +77,7 @@ function mapMetaStatus(s?: string): 'sent' | 'delivered' | 'read' | 'failed' | n
   return null;
 }
 
-async function handleTwilio(form: FormData) {
+async function handleTwilio(form: URLSearchParams) {
   const from = form.get('From')?.toString() ?? '';
   const body = form.get('Body')?.toString();
   const status = form.get('MessageStatus')?.toString();

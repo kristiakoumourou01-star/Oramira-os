@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { intakeContactForm, intakeInboundLead } from '@/lib/intake';
 import { readConsent, recordConsent } from '@/lib/gdpr';
 import { missingPublicFields } from '@/lib/public-form';
+import { intakeAuthorized, intakeKeyValid, rateLimit } from '@/lib/public-guard';
 
 /**
  * Public website contact-form intake. No session (the public site calls this),
@@ -72,9 +73,13 @@ export async function POST(request: NextRequest) {
   try { body = await readBody(request); } catch {
     return NextResponse.json({ error: 'Invalid body' }, { status: 400, headers: CORS });
   }
-  const secret = process.env.INTAKE_SECRET;
-  if (secret && request.headers.get('x-intake-key') !== secret && body?.key !== secret) {
+  const keys = [request.headers.get('x-intake-key'), typeof body?.key === 'string' ? body.key : null];
+  if (!intakeAuthorized(keys, { route: 'contact' })) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: CORS });
+  }
+  // 10 / 10′ ανά IP για τον επισκέπτη· πολύ περισσότερα όταν στέλνει ο server της ιστοσελίδας με το κλειδί.
+  if (!(await rateLimit(request, 'contact', intakeKeyValid(keys) ? 300 : 10))) {
+    return NextResponse.json({ error: 'Too many requests — please try again later.' }, { status: 429, headers: CORS });
   }
   // Αντιστοίχιση πεδίων από τη διεύθυνση (όταν μια φόρμα έχει «περίεργα» ονόματα πεδίων), π.χ.
   // ?map=phone:name-3,project:select-1,Τρόπος επικοινωνίας:checkbox-1 — αριστερά το δικό μας πεδίο
@@ -152,8 +157,9 @@ export async function POST(request: NextRequest) {
     await recordConsent(result.contactId, { ...consent, source: 'Φόρμα ιστοσελίδας' });
     if (htmlPost && redirectTo) return NextResponse.redirect(redirectTo, { status: 303, headers: CORS });
     if (htmlPost) return new NextResponse('<!doctype html><meta charset="utf-8"><title>OK</title><p style="font-family:sans-serif;padding:2rem">Ευχαριστούμε! Θα επικοινωνήσουμε σύντομα μαζί σας. / Thank you, we will contact you shortly.</p>', { status: 200, headers: { ...CORS, 'content-type': 'text/html; charset=utf-8' } });
-    return NextResponse.json({ ok: true, ...result }, { headers: CORS });
+    return NextResponse.json({ ok: true }, { headers: CORS });
   } catch (err: any) {
-    return NextResponse.json({ error: err?.message ?? 'Intake failed' }, { status: 500, headers: CORS });
+    console.error('[contact] intake failed', err?.message ?? err);
+    return NextResponse.json({ error: 'Intake failed' }, { status: 500, headers: CORS });
   }
 }

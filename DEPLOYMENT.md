@@ -95,10 +95,14 @@ See `.env.example`. Summary:
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | required | Project Settings → API |
 | `SUPABASE_SERVICE_ROLE_KEY` | required | **server-only**; intake/automation/notifications |
 | `NEXT_PUBLIC_APP_URL` | required | builds invite/reset/email links |
-| `CRON_SECRET` | required | guards `/api/cron` |
+| `CRON_SECRET` | required | guards `/api/cron` — only as `Authorization: Bearer` (no `?key=`) |
 | `ANTHROPIC_API_KEY` | recommended | AI advisory; falls back to heuristics if unset |
 | `RESEND_API_KEY` / `RESEND_FROM_ADDRESS` | recommended | email send; in-app notifications work without it |
-| `INTAKE_SECRET` | optional | locks public intake to `x-intake-key` header |
+| `INTAKE_SECRET` | required if `/api/public/inbound` or `/api/public/meta-leads` is used | sent as `x-intake-key` (meta-leads also `?key=`); in production those two routes reject every call without it. Optional lock for contact/newsletter |
+| `META_APP_SECRET` | required if Meta webhooks are used | verifies `X-Hub-Signature-256` on `/api/public/meta` and Meta WhatsApp on `/api/public/whatsapp` (401 in production without it) |
+| `TWILIO_AUTH_TOKEN` | required if Twilio WhatsApp webhook is used | verifies `X-Twilio-Signature` on `/api/public/whatsapp` |
+| `RESEND_WEBHOOK_SECRET` | required if the Resend webhook is used | `whsec_…` signing secret, verifies Svix headers on `/api/public/email` |
+| `EMAIL_WEBHOOK_SECRET` | required if a Postmark webhook is used | shared secret: `x-webhook-secret` header or Basic-auth password on `/api/public/email` |
 | `WEBSITE_ALLOWED_ORIGIN` | optional | CORS origin for the marketing site |
 | `INTERNAL_ALERTS_EMAIL`, `DEFAULT_LEGAL_EMAIL`, `DEFAULT_ARCHITECT_EMAIL` | optional | fallback recipients |
 | `SUPABASE_PROJECT_ID` | local only | for `npm run supabase:types` |

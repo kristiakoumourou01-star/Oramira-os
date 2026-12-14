@@ -42,7 +42,7 @@ async function leadContext(leadId: string) {
  * New lead → καλωσόρισμα στη γλώσσα του πελάτη (WhatsApp/email, όπως ορίζουν οι
  * Ρυθμίσεις → Leads & αυτοματισμοί) και ειδοποίηση στον υπεύθυνο.
  */
-export async function onNewLead(leadId: string) {
+export async function onNewLead(leadId: string, opts: { welcome?: boolean } = {}) {
   try {
     const s = svc();
     const { data: org } = await s.from('org_settings').select('data').eq('id', 'org').maybeSingle();
@@ -53,7 +53,8 @@ export async function onNewLead(leadId: string) {
     const c = (lang as any)?.contacts;
     const audience = audienceFor(c?.preferred_language, c?.buyer_type, ctx.phone, ctx.name);
     const vars = { name: ctx.name, project: ctx.project, agent: ctx.agent };
-    if (cfg.welcome.enabled && !ctx.noAuto) {
+    // Reopened (returning) lead: alert the team, but don't re-send the first-contact welcome.
+    if (opts.welcome !== false && cfg.welcome.enabled && !ctx.noAuto) {
       if (cfg.welcome.whatsapp && ctx.phone) await sendTemplate({ contactId: ctx.contactId, leadId, channel: 'whatsapp', templateKey: 'first_contact', to: ctx.phone, vars, audience });
       if (cfg.welcome.email && ctx.email) await sendTemplate({ contactId: ctx.contactId, leadId, channel: 'email', templateKey: 'first_contact', to: ctx.email, vars, audience });
     }

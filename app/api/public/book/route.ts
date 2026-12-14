@@ -6,6 +6,7 @@ import { missingPublicFields } from '@/lib/public-form';
 import { isOfferedSlot } from '@/lib/availability';
 import { getBookableAgent, loadAgentAvailability } from '@/lib/booking-availability';
 import { isOnLeave } from '@/lib/leave-availability';
+import { rateLimit } from '@/lib/public-guard';
 
 /**
  * Public self-service booking — the native Calendly replacement. A prospect
@@ -29,6 +30,9 @@ export async function OPTIONS() {
 }
 
 export async function POST(request: NextRequest) {
+  if (!(await rateLimit(request, 'book'))) {
+    return NextResponse.json({ error: 'Too many requests — please try again later.' }, { status: 429, headers: CORS });
+  }
   let body: any;
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400, headers: CORS }); }
 
@@ -86,7 +90,7 @@ export async function POST(request: NextRequest) {
   });
   await recordConsent(contactId, { ...consent, source: 'Σελίδα κράτησης προβολής' });
 
-  const { data: viewing, error } = await supabase
+  const { error } = await supabase
     .from('viewings')
     .insert({
       lead_id: leadId, contact_id: contactId, project_id: projectId,
@@ -106,5 +110,5 @@ export async function POST(request: NextRequest) {
   // path; wiring them into this public route is a follow-up (both currently gated
   // on the message_templates.audience column — see schema-drift repair 0049/0027).
 
-  return NextResponse.json({ ok: true, viewingId: viewing.id, at: new Date(startMs).toISOString() }, { headers: CORS });
+  return NextResponse.json({ ok: true, at: new Date(startMs).toISOString() }, { headers: CORS });
 }

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { intakeInboundLead } from '@/lib/intake';
+import { safeEqual, verifyMetaSignature, webhookSecret } from '@/lib/public-guard';
 
 /**
  * Meta capture webhook — Lead Ads forms only (Messenger / Instagram DMs are ignored). Verifies
@@ -7,18 +8,26 @@ import { intakeInboundLead } from '@/lib/intake';
  * chokepoint so it becomes a CRM lead (deduped, auto-detected, automations
  * triggered). Lead Ads field data is fetched from the Graph API when a page
  * token is configured; otherwise the leadgen id is captured for later sync.
+ * Every POST must carry X-Hub-Signature-256 (HMAC-SHA256 of the raw body with
+ * META_APP_SECRET); without the secret it is rejected (401) in production.
  */
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
-  if (params.get('hub.mode') === 'subscribe' && params.get('hub.verify_token') === process.env.META_WEBHOOK_VERIFY_TOKEN) {
+  if (params.get('hub.mode') === 'subscribe' && safeEqual(params.get('hub.verify_token'), process.env.META_WEBHOOK_VERIFY_TOKEN)) {
     return new NextResponse(params.get('hub.challenge') ?? '', { status: 200 });
   }
   return NextResponse.json({ error: 'Verification failed' }, { status: 403 });
 }
 
 export async function POST(request: NextRequest) {
+  const raw = await request.text();
+  const s = webhookSecret('META_APP_SECRET');
+  if ('reject' in s) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if ('secret' in s && !verifyMetaSignature(raw, request.headers.get('x-hub-signature-256'), s.secret)) {
+    return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+  }
   try {
-    const body = await request.json();
+    const body = JSON.parse(raw);
     for (const entry of body?.entry ?? []) {
       // Lead Ads form submissions
       for (const change of entry?.changes ?? []) {
@@ -56,7 +65,10 @@ function parseBudget(s: string): { min?: number; max?: number } {
 }
 
 async function handleLeadgen(value: any) {
-  const leadgenId = value?.leadgen_id;
+  // Only digits — it goes into the Graph API URL path.
+  const rawId = value?.leadgen_id != null ? String(value.leadgen_id) : '';
+  const leadgenId = /^\d{1,32}$/.test(rawId) ? rawId : undefined;
+  if (rawId && !leadgenId) { console.warn('meta webhook: ignoring non-numeric leadgen_id'); return; }
   let name: string | undefined, email: string | undefined, phone: string | undefined;
   let first: string | undefined, last: string | undefined;
   let budgetMin: number | undefined, budgetMax: number | undefined, timeline: string | undefined;
@@ -65,7 +77,7 @@ async function handleLeadgen(value: any) {
   // Fetch the actual field values if a page access token is configured.
   if (leadgenId && process.env.META_PAGE_TOKEN) {
     try {
-      const res = await fetch(`https://graph.facebook.com/v21.0/${leadgenId}?access_token=${process.env.META_PAGE_TOKEN}`);
+      const res = await fetch(`https://graph.facebook.com/v21.0/${leadgenId}?access_token=${encodeURIComponent(process.env.META_PAGE_TOKEN)}`);
       const data = await res.json();
       for (const f of data?.field_data ?? []) {
         const key = String(f?.name ?? '').toLowerCase();
