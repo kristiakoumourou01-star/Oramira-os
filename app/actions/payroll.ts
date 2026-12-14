@@ -1,6 +1,8 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
+import { writeOrgSlice } from '@/lib/org-settings-write';
+import { ORG_SETTINGS_TAG } from '@/lib/org-settings';
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from '@/lib/supabase/server';
 import { requireProfile, requirePermission } from '@/lib/auth';
 import { INTERNAL_ROLES } from '@/lib/permissions';
@@ -74,12 +76,11 @@ export async function savePayrollDetails(profileId: string, p: { agreedSalary: n
 
 /** Στοιχεία εταιρείας για τα εκκαθαριστικά (Αρ. Μητρώου Εργοδότη ΚΑ, ΑΦΤ). */
 export async function saveCompanyPayroll(p: { siRegNo: string; taxId: string; addressEn?: string; fax?: string }): Promise<R> {
-  await requirePermission('hr', 'edit');
-  const svc = createSupabaseServiceRoleClient() as any;
-  const { data } = await svc.from('org_settings').select('data').eq('id', 'org').maybeSingle();
-  const next = { ...(data?.data ?? {}), payroll: { siRegNo: str(p.siRegNo, 40), taxId: str(p.taxId, 40), addressEn: str(p.addressEn, 300), fax: str(p.fax, 40) } };
-  const { error } = await svc.from('org_settings').upsert({ id: 'org', data: next });
-  if (error) return { ok: false, error: error.message };
+  const me = await requirePermission('hr', 'edit');
+  // Ατομικά: αλλάζει μόνο το data.payroll, ποτέ όλο το JSON των ρυθμίσεων.
+  const w = await writeOrgSlice('payroll', { siRegNo: str(p.siRegNo, 40), taxId: str(p.taxId, 40), addressEn: str(p.addressEn, 300), fax: str(p.fax, 40) }, me.id);
+  if (!w.ok) return w;
+  revalidateTag(ORG_SETTINGS_TAG);
   paths();
   return { ok: true };
 }
@@ -330,12 +331,12 @@ export async function saveEmployeeBenefits(profileId: string, benefits: Record<s
 
 /** Ρυθμίσεις → Μισθοδοσία & νομοθεσία. */
 export async function savePayrollRules(rules: unknown): Promise<R> {
-  await requirePermission('hr', 'edit');
+  const me = await requirePermission('hr', 'edit');
   const clean = mergeRules(rules);
-  const svc = createSupabaseServiceRoleClient() as any;
-  const { data } = await svc.from('org_settings').select('data').eq('id', 'org').maybeSingle();
-  const { error } = await svc.from('org_settings').upsert({ id: 'org', data: { ...(data?.data ?? {}), payrollRules: clean } });
-  if (error) return { ok: false, error: error.message };
+  // Ίδια ατομική αποθήκευση με τις άλλες Ρυθμίσεις (μόνο το data.payrollRules, με «Αναίρεση»).
+  const w = await writeOrgSlice('payrollRules', clean, me.id);
+  if (!w.ok) return w;
+  revalidateTag(ORG_SETTINGS_TAG);
   revalidatePath('/settings'); paths();
   return { ok: true };
 }

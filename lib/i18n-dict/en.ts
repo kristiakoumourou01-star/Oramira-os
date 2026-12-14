@@ -6074,4 +6074,6 @@ export const EN: Record<string, string> = {
   "Μόνο για την ομάδα": "Team only",
   "Απόκρυψη από τους πελάτες": "Hide from customers",
   "Να το βλέπουν οι πελάτες": "Show to customers",
+  "Άγνωστη ενότητα ρυθμίσεων.": "Unknown settings section.",
+  "Λείπει ενημέρωση της βάσης (0130).": "Database update missing (0130).",
 };

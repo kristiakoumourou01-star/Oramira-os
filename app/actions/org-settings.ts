@@ -1,6 +1,9 @@
 'use server';
 
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from '@/lib/supabase/server';
+import { writeOrgSlice, undoOrgSliceWrite } from '@/lib/org-settings-write';
+import { mergeRoles } from '@/lib/roles-shared';
+import { mergeDashboard } from '@/lib/dashboard-shared';
 import { requireRole } from '@/lib/auth';
 import { logActivity } from '@/lib/activity';
 import { revalidatePath, revalidateTag } from 'next/cache';
@@ -33,7 +36,19 @@ export async function saveOrgSlice(slice: string, value: unknown): Promise<SaveR
   return r;
 }
 
+/** Μόνο αυτές οι ενότητες αποθηκεύονται από τις Ρυθμίσεις (όχι '_prev' ή άγνωστα ονόματα). */
+const ALLOWED_SLICES = new Set([
+  'tags', 'notifications', 'invoices', 'gdpr', 'fields', 'portal', 'departments', 'communication', 'layout', 'menu',
+  'projectStages', 'mobileApp', 'extra', 'unitForms', 'pipelines', 'leadAutomation', 'aml', 'reservations', 'watermark',
+  'locale', 'security', 'dashboard', 'roles', 'appearance', 'business',
+]);
+
 async function saveOrgSliceInner(slice: string, value: unknown): Promise<SaveResult> {
+  if (typeof slice !== 'string' || !ALLOWED_SLICES.has(slice)) return { ok: false, error: 'Άγνωστη ενότητα ρυθμίσεων.' };
+  if (slice === 'appearance') return saveAppearance((value ?? {}) as AppearanceSettings);
+  if (slice === 'business') return saveBusinessSettings((value ?? {}) as BusinessSettings);
+  if (slice === 'dashboard') return saveSlice(slice, mergeDashboard(value));
+  if (slice === 'roles') return saveSlice(slice, mergeRoles(value));
   // Slices with structure are normalized server-side before they are stored.
   if (slice === 'tags') return saveSlice(slice, mergeTags(value));
   if (slice === 'notifications') return saveSlice(slice, mergeNotifications(value));
@@ -67,24 +82,16 @@ async function saveOrgSliceInner(slice: string, value: unknown): Promise<SaveRes
     }
     return saveSlice(slice, clean);
   }
-  return saveSlice(slice, value);
+  return { ok: false, error: 'Άγνωστη ενότητα ρυθμίσεων.' };
 }
 
 async function saveSlice(slice: string, value: unknown): Promise<SaveResult> {
   try {
     const profile = await requireRole(['admin']);
-    const supabase = await createSupabaseServerClient();
-
-    const { data: row } = await supabase.from('org_settings').select('data').eq('id', 'org').maybeSingle();
-    const current = (row as any)?.data && typeof (row as any).data === 'object' ? (row as any).data : {};
-    // Keep the value being replaced, so the change can be undone (undoOrgSlice).
-    const prevStore = current._prev && typeof current._prev === 'object' ? current._prev : {};
-    const next = { ...current, [slice]: value, _prev: { ...prevStore, [slice]: { value: current[slice] ?? null, at: new Date().toISOString() } } };
-
-    const { error } = await supabase
-      .from('org_settings')
-      .upsert({ id: 'org', data: next as any, updated_at: new Date().toISOString(), updated_by: profile.id }, { onConflict: 'id' });
-    if (error) return { ok: false, error: error.message };
+    // Ατομικά στη βάση: αλλάζει μόνο αυτό το slice (+ η προηγούμενη τιμή για «Αναίρεση»).
+    // Αν αποτύχει, επιστρέφεται το σφάλμα — ποτέ δεν ξαναγράφεται όλο το JSON.
+    const w = await writeOrgSlice(slice, value, profile.id);
+    if (!w.ok) return w;
 
     revalidateTag(ORG_SETTINGS_TAG);
     await logActivity({ entityType: 'org_settings', entityId: 'org', action: 'settings_updated', metadata: { slice } });
@@ -143,19 +150,10 @@ export async function saveAppearance(input: AppearanceSettings): Promise<SaveRes
 export async function undoOrgSlice(slice: string): Promise<SaveResult> {
   try {
     const profile = await requireRole(['admin']);
-    const supabase = await createSupabaseServerClient();
-    const { data: row } = await supabase.from('org_settings').select('data').eq('id', 'org').maybeSingle();
-    const current = (row as any)?.data && typeof (row as any).data === 'object' ? { ...(row as any).data } : {};
-    const prevStore = current._prev && typeof current._prev === 'object' ? { ...current._prev } : {};
-    if (!(slice in prevStore)) return { ok: false, error: 'Δεν υπάρχει αλλαγή για αναίρεση.' };
-    const prev = prevStore[slice]?.value ?? null;
-    delete prevStore[slice];
-    if (prev === null) delete current[slice]; else current[slice] = prev;
-    current._prev = prevStore;
-    const { error } = await supabase
-      .from('org_settings')
-      .upsert({ id: 'org', data: current as any, updated_at: new Date().toISOString(), updated_by: profile.id }, { onConflict: 'id' });
-    if (error) return { ok: false, error: error.message };
+    if (typeof slice !== 'string' || !ALLOWED_SLICES.has(slice)) return { ok: false, error: 'Άγνωστη ενότητα ρυθμίσεων.' };
+    const w = await undoOrgSliceWrite(slice, profile.id);
+    if (!w.ok) return w;
+    if (!w.undone) return { ok: false, error: 'Δεν υπάρχει αλλαγή για αναίρεση.' };
     revalidateTag(ORG_SETTINGS_TAG);
     await logActivity({ entityType: 'org_settings', entityId: 'org', action: 'settings_undone', metadata: { slice } });
     revalidatePath('/', 'layout');

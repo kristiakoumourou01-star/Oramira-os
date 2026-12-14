@@ -158,11 +158,15 @@ export async function legalHold(contactId: string): Promise<{ hold: string | nul
 }
 
 export async function anonymize(contactId: string, actorId: string | null, mode: 'request' | 'retention', reason: string, years: number) {
+  // Η φωτογραφία της επαφής: η βάση σβήνει τη διαδρομή, το αρχείο το σβήνουμε εδώ.
+  const { data: before } = await svc().from('contacts').select('photo_path').eq('id', contactId).maybeSingle();
+  const photo = typeof (before as any)?.photo_path === 'string' ? ((before as any).photo_path as string) : null;
   const { error } = await svc().rpc('anonymize_contact', { p_contact: contactId, p_actor: actorId, p_mode: mode, p_reason: reason, p_years: years });
   if (error) throw new Error(isMissing(error.message) ? 'Χρειάζεται πρώτα η αλλαγή στη βάση για το GDPR (migration 0057 — αρχείο supabase/ΕΚΚΡΕΜΕΙ_ΣΤΗ_ΒΑΣΗ.sql).' : error.message);
   // The contact's own files (ID copies, proofs of address…) go too — the legal
   // hold above already stopped this if they still had to be kept.
   const s = svc();
+  if (photo) await s.storage.from('contracts').remove([photo]).catch(() => null);
   const { data: docs } = await s.from('documents').select('id, bucket, storage_path').eq('entity_type', 'contact').eq('entity_id', contactId);
   for (const d of (docs ?? []) as { id: string; bucket: string; storage_path: string }[]) {
     await s.storage.from(d.bucket).remove([d.storage_path]);

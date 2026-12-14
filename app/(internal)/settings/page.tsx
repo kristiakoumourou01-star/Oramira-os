@@ -2,7 +2,7 @@ import { requireRole } from '@/lib/auth';
 import { loadLeadTeam } from '@/lib/lead-automation';
 import { headers } from 'next/headers';
 import { getBranding } from '@/lib/branding';
-import { getOrgSettingsRaw } from '@/lib/org-settings';
+import { getOrgSettingsRaw, getOrgSettingsJson } from '@/lib/org-settings';
 import { isCalendarConnected } from '@/lib/calendar-sync';
 import { listSeries } from '@/lib/invoices';
 import { recentErasures, gdprMissing, loadBreaches } from '@/lib/gdpr';
@@ -44,9 +44,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: { s
     isGdpr ? loadBreaches() : Promise.resolve([]),
   ]);
   const team = initialSection === 'leads' ? await loadLeadTeam() : [];
-  const sb = await createSupabaseServerClient();
-  const { data: rawOrg } = await sb.from('org_settings').select('data').eq('id', 'org').maybeSingle();
-  const extra = mergeExtra((rawOrg as any)?.data?.extra);
+  // Οι ρυθμίσεις διαβάζονται μόνο στον server (service role, cached) — ποτέ με τον λογαριασμό του χρήστη.
+  const rawOrg = await getOrgSettingsJson();
+  const extra = mergeExtra(rawOrg.extra);
   // Μόνο αν υπάρχει το κλειδί στον server — η τιμή του δεν διαβάζεται ούτε φεύγει προς τον browser.
   const payConnected = { viva: !!process.env.VIVA_MERCHANT_ID, jcc: !!process.env.JCC_API_USER, stripe: !!process.env.STRIPE_SECRET_KEY };
   const aiConnected = !!process.env.ANTHROPIC_API_KEY;
@@ -55,12 +55,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: { s
   let startSteps: StartStep[] = [];
   if (initialSection === 'business') {
     const supabase = await createSupabaseServerClient();
-    const [{ data: raw }, { count: staff }, mfa] = await Promise.all([
-      supabase.from('org_settings').select('data').eq('id', 'org').maybeSingle(),
+    const [raw, { count: staff }, mfa] = await Promise.all([
+      getOrgSettingsJson(),
       supabase.from('profiles').select('id', { count: 'exact', head: true }).in('role', ['admin', 'sales', 'management', 'finance', 'construction', 'viewer']),
       getMfaStatus(),
     ]);
-    const saved = (k: string) => !!((raw as any)?.data && (raw as any).data[k] !== undefined);
+    const saved = (k: string) => raw[k] !== undefined;
     const b = settings.business;
     startSteps = [
       { key: 'business', label: 'Στοιχεία εταιρείας', hint: 'ΑΦΜ, αρ. εγγραφής, γραφείο — μπαίνουν στα τιμολόγια.', href: '/settings?section=business', done: !!(b.vatNo && b.offices.length) },

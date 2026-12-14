@@ -41,6 +41,19 @@ export const getOrgSettingsRaw = cache(async function getOrgSettingsRaw(): Promi
 });
 
 /**
+ * Το αποθηκευμένο JSON όπως είναι (χωρίς προεπιλογές) — π.χ. «έχει αποθηκευτεί
+ * ποτέ η ενότητα;». Server-only (service client), ίδια cached ανάγνωση. {} σε σφάλμα.
+ */
+export const getOrgSettingsJson = cache(async function getOrgSettingsJson(): Promise<Record<string, any>> {
+  try {
+    const raw = await readOrgSettingsRaw();
+    return raw && typeof raw === 'object' ? (raw as Record<string, any>) : {};
+  } catch {
+    return {};
+  }
+});
+
+/**
  * Οι ρυθμίσεις για ΕΜΦΑΝΙΣΗ: ονόματα σταδίων, τμημάτων, πεδίων, μενού στη
  * γλώσσα του χρήστη. Όποιος αποθηκεύει ή τις επεξεργάζεται → getOrgSettingsRaw.
  */
