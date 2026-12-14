@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { intakeNewsletter } from '@/lib/intake';
 import { readConsent, recordConsent } from '@/lib/gdpr';
+import { intakeAuthorized, rateLimit } from '@/lib/public-guard';
 
 /** Public newsletter signup — syncs into the same `contacts` identity table. */
 const CORS = {
@@ -14,9 +15,11 @@ export async function OPTIONS() {
 }
 
 export async function POST(request: NextRequest) {
-  const secret = process.env.INTAKE_SECRET;
-  if (secret && request.headers.get('x-intake-key') !== secret) {
+  if (!intakeAuthorized([request.headers.get('x-intake-key')], { route: 'newsletter' })) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: CORS });
+  }
+  if (!(await rateLimit(request, 'newsletter'))) {
+    return NextResponse.json({ error: 'Too many requests — please try again later.' }, { status: 429, headers: CORS });
   }
 
   let body: any;
@@ -41,8 +44,9 @@ export async function POST(request: NextRequest) {
     });
     // Signing up for the newsletter is itself the marketing opt-in.
     await recordConsent(result.contactId, { ...consent, marketing: true, source: 'Newsletter' });
-    return NextResponse.json({ ok: true, ...result }, { headers: CORS });
+    return NextResponse.json({ ok: true }, { headers: CORS });
   } catch (err: any) {
-    return NextResponse.json({ error: err?.message ?? 'Intake failed' }, { status: 500, headers: CORS });
+    console.error('[newsletter] intake failed', err?.message ?? err);
+    return NextResponse.json({ error: 'Intake failed' }, { status: 500, headers: CORS });
   }
 }

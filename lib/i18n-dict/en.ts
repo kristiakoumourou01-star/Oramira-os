@@ -6074,4 +6074,5 @@ export const EN: Record<string, string> = {
   "Μόνο για την ομάδα": "Team only",
   "Απόκρυψη από τους πελάτες": "Hide from customers",
   "Να το βλέπουν οι πελάτες": "Show to customers",
+  "Τρέχει ήδη — παραλείφθηκε.": "Already running — skipped.",
 };

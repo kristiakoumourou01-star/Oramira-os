@@ -1291,11 +1291,33 @@ export const JOBS: JobDef[] = [
 
 export const JOB_KEYS = JOBS.map((j) => j.key);
 
+/**
+ * Lease lock so the same job never runs twice at once (cron overlap, cron +
+ * manual click, two scheduler sources). public.try_job_lock / release_job_lock
+ * (0132). Fail-open: if the RPC is missing or errors, the job runs as before.
+ * The lease expires on its own (JOB_LOCK_TTL) if a run is killed mid-way.
+ */
+const JOB_LOCK_TTL = 240; // seconds — longer than the 60s function limit, shorter than the 5′ speed_to_lead cadence
+async function tryJobLock(svc: Svc, key: string, holder: string): Promise<boolean> {
+  try {
+    const { data, error } = await (svc as any).rpc('try_job_lock', { p_job: key, p_holder: holder, p_ttl_seconds: JOB_LOCK_TTL });
+    if (error) return true;
+    return data !== false;
+  } catch { return true; }
+}
+async function releaseJobLock(svc: Svc, key: string, holder: string) {
+  try { await (svc as any).rpc('release_job_lock', { p_job: key, p_holder: holder }); } catch { /* lease expires anyway */ }
+}
+
 /** Run one job by key, recording the outcome in automation_runs. */
 export async function runJob(key: string, triggeredBy: 'cron' | 'manual' | 'event' = 'cron'): Promise<RunResult & { status: string }> {
   const job = JOBS.find((j) => j.key === key);
   if (!job) throw new Error(`Unknown automation job: ${key}`);
   const svc = createSupabaseServiceRoleClient();
+  const holder = crypto.randomUUID();
+  if (!(await tryJobLock(svc, key, holder))) {
+    return { processed: 0, summary: 'Τρέχει ήδη — παραλείφθηκε.', status: 'skipped' };
+  }
   const startedAt = new Date().toISOString();
   try {
     const result = await job.run(svc);
@@ -1310,6 +1332,8 @@ export async function runJob(key: string, triggeredBy: 'cron' | 'manual' | 'even
       triggered_by: triggeredBy, started_at: startedAt, finished_at: new Date().toISOString(),
     });
     return { processed: 0, summary: err?.message ?? 'Run failed', status: 'failed' };
+  } finally {
+    await releaseJobLock(svc, key, holder);
   }
 }
 

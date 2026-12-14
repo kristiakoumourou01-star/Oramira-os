@@ -1,12 +1,16 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { runAllJobs, runJob, JOB_KEYS } from '@/lib/automations';
+import { safeEqual } from '@/lib/public-guard';
 
 /**
  * Automation Center cron entrypoint. Called by Supabase pg_cron (migration 0070,
  * public.call_app_cron) — or Vercel Cron on a paid plan. Self-guards
- * with CRON_SECRET — sent as `Authorization: Bearer <secret>` (Vercel Cron) or
- * `?key=<secret>`. Pass `?job=<key>` to run a single automation, otherwise all
- * scheduled jobs run. Every run is logged to automation_runs.
+ * with CRON_SECRET — accepted ONLY as `Authorization: Bearer <secret>` (Vercel
+ * Cron, pg_cron's call_app_cron and the Edge Function all send it that way; the
+ * old `?key=` query form is gone so the secret never lands in access logs).
+ * Pass `?job=<key>` to run a single automation, otherwise all scheduled jobs
+ * run. Every run is logged to automation_runs; a job already running elsewhere
+ * is skipped (lock in runJob, migration 0132).
  */
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -16,9 +20,7 @@ function authorized(request: NextRequest): boolean {
   // Χωρίς CRON_SECRET: ανοιχτό μόνο τοπικά (npm run dev). Σε Vercel κλειστό,
   // αλλιώς οποιοσδήποτε θα μπορούσε να τρέχει τις εργασίες.
   if (!secret) return process.env.NODE_ENV !== 'production';
-  const auth = request.headers.get('authorization');
-  if (auth === `Bearer ${secret}`) return true;
-  return new URL(request.url).searchParams.get('key') === secret;
+  return safeEqual(request.headers.get('authorization'), `Bearer ${secret}`);
 }
 
 async function handle(request: NextRequest) {
