@@ -22,7 +22,7 @@ export async function loadCustomReport(): Promise<{ rows: CustomRow[]; fields: F
     // Στήλες που μπορεί να προστεθούν στην καρτέλα πελάτη (πόλη, χώρα, γέννηση, προτιμήσεις καναλιών) — select('*') για να μη σπάει αν λείπουν.
     q(db.from('contacts').select('*').is('anonymized_at', null).limit(5000)),
     q(db.from('contact_kyc').select('contact_id, status, date_of_birth, residence_country, address, cash_payment').limit(10000)),
-    q(db.from('homeowners').select('contact_id').limit(10000)),
+    q(db.from('homeowners').select('contact_id').is('ended_at', null).limit(10000)),
     q(db.from('unit_tenancies').select('tenant_contact_id, status').limit(10000)),
     q(db.from('unit_ownership_history').select('previous_contact_id').limit(10000)),
     q(db.from('payment_schedules').select('id, contract_id, due_date, amount').limit(30000)),

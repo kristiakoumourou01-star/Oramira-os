@@ -22,7 +22,7 @@ export async function getKnowledgeOverview(supabase: Client): Promise<KnowledgeO
   const [leads, contacts, homeowners, investors, buyers, projects, units, contractors, employees, negotiations, tasks, payments, reservations, contracts] = await Promise.all([
     supabase.from('leads').select('id, contact_id, status'),
     supabase.from('contacts').select('id, full_name'),
-    supabase.from('homeowners').select('contact_id, unit_id'),
+    supabase.from('homeowners').select('contact_id, unit_id').is('ended_at', null),
     supabase.from('investors').select('contact_id'),
     supabase.from('buyers').select('contact_id'),
     supabase.from('projects').select('id'),
@@ -85,7 +85,7 @@ export async function getContactGraph(supabase: Client, contactId: string): Prom
 
   const [leadsRes, homeownerRes, investorRes, reservationsRes, viewingsRes, commsRes] = await Promise.all([
     supabase.from('leads').select('id, status').eq('contact_id', contactId),
-    supabase.from('homeowners').select('id, unit_id, units(unit_number, projects(name))').eq('contact_id', contactId),
+    supabase.from('homeowners').select('id, unit_id, units(unit_number, projects(name))').eq('contact_id', contactId).is('ended_at', null),
     supabase.from('investors').select('id, investor_type').eq('contact_id', contactId),
     supabase.from('reservations').select('id, status, units(unit_number)').eq('buyer_contact_id', contactId),
     supabase.from('viewings').select('id, scheduled_at, projects(name)').eq('contact_id', contactId),

@@ -87,7 +87,7 @@ export default async function UnitDetailPage({ params, searchParams }: { params:
   const geoRow = (geo ?? {}) as { latitude?: number | null; longitude?: number | null };
 
   const [{ data: homeownerRow }, { data: reservationRaw }, { data: contract }, media, { data: staff }, settings] = await Promise.all([
-    supabase.from('homeowners').select('id').eq('unit_id', unit.id).maybeSingle(),
+    supabase.from('homeowners').select('id').eq('unit_id', unit.id).is('ended_at', null).limit(1).maybeSingle(),
     supabase
       .from('reservations')
       .select('id, buyer_contact_id, deposit_amount, deposit_paid, status, expires_at, converted_contract_id, contacts(full_name)')

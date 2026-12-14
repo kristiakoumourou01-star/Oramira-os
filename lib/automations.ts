@@ -137,7 +137,7 @@ async function runWarrantyExpiry(svc: Svc): Promise<RunResult> {
   let processed = 0;
   for (const w of warranties ?? []) {
     // Resolve the unit's homeowner → profile.
-    const { data: homeowner } = await svc.from('homeowners').select('contact_id').eq('unit_id', w.unit_id).maybeSingle();
+    const { data: homeowner } = await svc.from('homeowners').select('contact_id').eq('unit_id', w.unit_id).is('ended_at', null).limit(1).maybeSingle();
     const ownerProfile = await profileForContact(svc, homeowner?.contact_id ?? null);
     const link = `/homeowner/warranty`;
     const when = formatDate(w.ends_on);
@@ -909,7 +909,7 @@ async function runChurnDetection(svc: Svc): Promise<RunResult> {
   const propStaff = await userIdsForRoles(svc, ['property', 'admin', 'management']);
   if (propStaff[0]) {
     const sixMonths = new Date(now - 182 * DAY).toISOString();
-    const { data: owners } = await svc.from('homeowners').select('id, moved_in_at, contacts(full_name)').not('moved_in_at', 'is', null).lte('moved_in_at', sixMonths);
+    const { data: owners } = await svc.from('homeowners').select('id, moved_in_at, contacts(full_name)').is('ended_at', null).not('moved_in_at', 'is', null).lte('moved_in_at', sixMonths);
     const { data: tickets } = await svc.from('maintenance_tickets').select('homeowner_id');
     const withTickets = new Set((tickets ?? []).map((t) => t.homeowner_id));
     for (const o of owners ?? []) {
@@ -960,7 +960,7 @@ async function runOwnerLifecycle(svc: Svc): Promise<RunResult> {
     return { date: n, days: Math.floor((n.getTime() - now) / DAY), years: n.getFullYear() - b.getFullYear() };
   };
 
-  const { data: owners } = await svc.from('homeowners').select('id, moved_in_at, contact_id, contacts(full_name)').not('moved_in_at', 'is', null);
+  const { data: owners } = await svc.from('homeowners').select('id, moved_in_at, contact_id, contacts(full_name)').is('ended_at', null).not('moved_in_at', 'is', null);
   for (const o of owners ?? []) {
     const name = (o as any).contacts?.full_name ?? 'Owner';
     const ann = nextAnniversary(o.moved_in_at!);

@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseServerClient, createSupabaseServiceRoleClient } from '@/lib/supabase/server';
 import { requirePermission } from '@/lib/auth';
 import { logActivity } from '@/lib/activity';
 import { notifyTicketHomeowner } from '@/lib/notifications';
@@ -36,15 +36,25 @@ export async function changeUnitOwner(p: { unitId: string; contactId: string | n
   const s = await sb();
   const { data: unit } = await s.from('units').select('id, buyer_contact_id, status').eq('id', p.unitId).maybeSingle();
   if (!unit) return { ok: false, error: 'Η μονάδα δεν βρέθηκε.' };
-  const { data: ho } = await s.from('homeowners').select('id, contact_id').eq('unit_id', p.unitId).maybeSingle();
+  // Τρέχων ιδιοκτήτης = η γραμμή χωρίς ended_at (οι παλιοί μένουν για το ιστορικό τους).
+  const { data: cur, error: curErr } = await s.from('homeowners').select('id, contact_id').eq('unit_id', p.unitId).is('ended_at', null).order('created_at', { ascending: false });
+  if (curErr) return { ok: false, error: err(curErr) };
+  const ho = ((cur ?? []) as { id: string; contact_id: string }[])[0] ?? null;
   const previous = (ho?.contact_id ?? unit.buyer_contact_id ?? null) as string | null;
   if (p.contactId && p.contactId === previous) return { ok: false, error: 'Αυτός είναι ήδη ο ιδιοκτήτης.' };
   const when = day(p.date) ?? new Date().toISOString().slice(0, 10);
+  const nowIso = new Date().toISOString();
+
+  // Ο παλιός ιδιοκτήτης κλείνει (κρατά τα αιτήματα / μηνύματά του, χάνει την πρόσβαση).
+  if (ho) {
+    const { error: endErr } = await s.from('homeowners').update({ ended_at: nowIso }).eq('unit_id', p.unitId).is('ended_at', null);
+    if (endErr) return { ok: false, error: err(endErr) };
+  }
 
   if (p.contactId) {
-    if (ho) await s.from('homeowners').update({ contact_id: p.contactId, moved_in_at: when }).eq('id', ho.id);
-    else await s.from('homeowners').insert({ contact_id: p.contactId, unit_id: p.unitId, moved_in_at: when });
-    const patch: Record<string, unknown> = { buyer_contact_id: p.contactId, updated_at: new Date().toISOString() };
+    const { error: insErr } = await s.from('homeowners').insert({ contact_id: p.contactId, unit_id: p.unitId, moved_in_at: when });
+    if (insErr) return { ok: false, error: err(insErr) };
+    const patch: Record<string, unknown> = { buyer_contact_id: p.contactId, updated_at: nowIso };
     if (unit.status === 'available' || unit.status === 'reserved') patch.status = 'sold';
     await s.from('units').update(patch).eq('id', p.unitId);
     await s.from('contacts').update({ is_homeowner: true, is_buyer: true }).eq('id', p.contactId);
@@ -52,11 +62,11 @@ export async function changeUnitOwner(p: { unitId: string; contactId: string | n
     await (s as any).from('unit_charges').update({ contact_id: p.contactId }).eq('unit_id', p.unitId).is('contact_id', null);
     // Ο ιδιοκτήτης είναι πελάτης: αν η καρτέλα του είχε αρχειοθετηθεί, ξαναενεργοποιείται.
     await s.from('contacts').update({ status: 'active' }).eq('id', p.contactId).eq('status', 'archived');
+    // Αγοραστής → ιδιοκτήτης στην πύλη. Ο ρόλος αλλάζει μόνο από τον server (η βάση επιτρέπει αλλαγή ρόλου μόνο στον admin).
     const { data: prof } = await s.from('profiles').select('id, role').eq('contact_id', p.contactId).maybeSingle();
-    if (prof && prof.role === 'buyer') await s.from('profiles').update({ role: 'homeowner' }).eq('id', prof.id);
+    if (prof && prof.role === 'buyer') await (createSupabaseServiceRoleClient() as any).from('profiles').update({ role: 'homeowner' }).eq('id', prof.id).eq('role', 'buyer');
   } else {
-    if (ho) await s.from('homeowners').delete().eq('id', ho.id);
-    await s.from('units').update({ buyer_contact_id: null, occupancy_status: 'vacant', updated_at: new Date().toISOString() }).eq('id', p.unitId);
+    await s.from('units').update({ buyer_contact_id: null, occupancy_status: 'vacant', updated_at: nowIso }).eq('id', p.unitId);
   }
 
   const base = { unit_id: p.unitId, previous_contact_id: previous, new_contact_id: p.contactId, transfer_date: when, note: p.note?.trim().slice(0, 500) || null, created_by: me.id };
@@ -143,7 +153,7 @@ export async function addCharge(p: { unitId: string; ticketId?: string | null; k
   if (!amount) return { ok: false, error: 'Δώστε ποσό.' };
   if (!p.description?.trim()) return { ok: false, error: 'Γράψτε περιγραφή.' };
   const s = await sb();
-  const { data: ho } = await s.from('homeowners').select('contact_id').eq('unit_id', p.unitId).maybeSingle();
+  const { data: ho } = await s.from('homeowners').select('contact_id').eq('unit_id', p.unitId).is('ended_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
   const { data: unit } = await s.from('units').select('buyer_contact_id').eq('id', p.unitId).maybeSingle();
   const kind = ['service', 'maintenance_fee', 'other'].includes(p.kind ?? '') ? p.kind! : 'service';
   const { error } = await s.from('unit_charges').insert({
