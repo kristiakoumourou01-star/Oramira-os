@@ -45,6 +45,8 @@ export async function recordPropertyDoc(input: { projectId: string; unitId: stri
     bucket: BUCKET, storage_path: path, entity_type: unitId ? 'unit' : 'project', entity_id: unitId ?? projectId,
     category: CATS.includes(input.category ?? '') ? input.category : 'other',
     title: t(input.title, 200), description: t(input.description, 1000), notes: t(input.notes, 4000), uploaded_by: me.id,
+    // Κοινά έγγραφα έργου: ορατά στους πελάτες μόνο αν δεν είναι σύμβαση / τιμολόγιο / νομικό.
+    visible_to_customers: !unitId && !['contract', 'invoice', 'legal', 'other'].includes(CATS.includes(input.category ?? '') ? input.category! : 'other'),
   }).select('id').single();
   if (error) { await svc.storage.from(BUCKET).remove([path]); return { ok: false, error: error.message }; }
   await logActivity({ entityType: unitId ? 'unit' : 'project', entityId: unitId ?? projectId, action: 'document_uploaded', metadata: { title: input.title } });

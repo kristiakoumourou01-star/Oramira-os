@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Upload, X, FileText, Download, ImageIcon, Trash2 } from 'lucide-react';
+import { Upload, X, FileText, Download, ImageIcon, Trash2, Eye, EyeOff } from 'lucide-react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
-import { getProjectUploadUrl, recordProjectFile, deleteProjectFile } from '@/app/actions/project-files';
+import { getProjectUploadUrl, recordProjectFile, deleteProjectFile, setProjectFileCustomerVisible } from '@/app/actions/project-files';
 import { getDocumentUrl } from '@/app/actions/storage';
 import { DATE_TAG, currentLocale } from '@/lib/locale-shared';
 
-export interface ProjectFile { id: string; title: string | null; category: string; storage_path: string; bucket: string; created_at: string }
+export interface ProjectFile { id: string; title: string | null; category: string; storage_path: string; bucket: string; created_at: string; visible_to_customers?: boolean }
 const CATS: [string, string][] = [['other', 'Άλλο'], ['drawing', 'Σχέδια'], ['floorplan', 'Κάτοψη'], ['specification', 'Προδιαγραφές'], ['contract', 'Συμβόλαιο'], ['legal', 'Νομικά / άδειες'], ['invoice', 'Τιμολόγιο'], ['warranty', 'Εγγύηση'], ['manual', 'Εγχειρίδιο'], ['marketing', 'Marketing']];
 const catLabel = (k: string) => CATS.find(([v]) => v === k)?.[1] ?? k;
 
@@ -130,10 +130,22 @@ export function ProjectDocumentsPanel({ projectId, items, canEdit }: { projectId
                   <FileText size={16} className="shrink-0 text-olive" strokeWidth={1.75} />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-charcoal" data-no-tr>{d.title ?? '—'}</p>
-                    <p className="text-xs text-charcoal-600/60">{catLabel(d.category)} · {new Date(d.created_at).toLocaleDateString(DATE_TAG[currentLocale().lang])}</p>
+                    <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-charcoal-600/60">
+                      <span>{catLabel(d.category)}</span><span>·</span><span>{new Date(d.created_at).toLocaleDateString(DATE_TAG[currentLocale().lang])}</span>
+                      <span>·</span>{d.visible_to_customers ? <span className="text-forest">Ορατό στους πελάτες</span> : <span>Μόνο για την ομάδα</span>}
+                    </p>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
+                  {canEdit && (
+                    <button type="button" disabled={pending}
+                      title={d.visible_to_customers ? 'Απόκρυψη από τους πελάτες' : 'Να το βλέπουν οι πελάτες'}
+                      aria-label={d.visible_to_customers ? 'Απόκρυψη από τους πελάτες' : 'Να το βλέπουν οι πελάτες'}
+                      className={`rounded p-1.5 hover:bg-stone ${d.visible_to_customers ? 'text-forest' : 'text-charcoal-600/50'}`}
+                      onClick={() => start(async () => { await setProjectFileCustomerVisible(projectId, d.id, !d.visible_to_customers); router.refresh(); })}>
+                      {d.visible_to_customers ? <Eye size={14} /> : <EyeOff size={14} />}
+                    </button>
+                  )}
                   <button type="button" className="btn-ghost text-sm" onClick={() => open(d)}><Download size={14} /> Λήψη</button>
                   {canEdit && <button type="button" disabled={pending} title="Διαγραφή" aria-label="Διαγραφή" className="rounded p-1.5 text-charcoal-600/50 hover:bg-stone hover:text-signal-danger"
                     onClick={() => { if (confirm('Διαγραφή του εγγράφου;')) start(async () => { await deleteProjectFile(projectId, d.id); router.refresh(); }); }}><Trash2 size={14} /></button>}

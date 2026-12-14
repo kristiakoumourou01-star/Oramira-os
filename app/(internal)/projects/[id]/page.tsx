@@ -59,7 +59,7 @@ export default async function ProjectDetailPage({ params, searchParams }: { para
         .order('unit_number'),
       supabase
         .from('documents')
-        .select('id, title, category, storage_path, bucket, created_at')
+        .select('id, title, category, storage_path, bucket, created_at, visible_to_customers')
         .eq('entity_type', 'project')
         .eq('entity_id', project.id)
         .order('created_at', { ascending: false }),

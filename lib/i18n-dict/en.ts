@@ -6070,4 +6070,8 @@ export const EN: Record<string, string> = {
   "π.χ. Block A": "e.g. Block A",
   "Προμηθευτής, όροι, τηλέφωνο εξυπηρέτησης…": "Supplier, terms, service phone…",
   "Νέο γεγονός": "New event",
+  "Ορατό στους πελάτες": "Visible to customers",
+  "Μόνο για την ομάδα": "Team only",
+  "Απόκρυψη από τους πελάτες": "Hide from customers",
+  "Να το βλέπουν οι πελάτες": "Show to customers",
 };
