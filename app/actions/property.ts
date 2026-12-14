@@ -124,13 +124,17 @@ export async function assignUnitOwner(params: {
   const profile = await requirePermission('property', 'edit');
   const supabase = await createSupabaseServerClient();
 
-  const { data: existing } = await supabase.from('homeowners').select('id, contact_id').eq('unit_id', params.unitId).maybeSingle();
+  // Τρέχων ιδιοκτήτης = η γραμμή χωρίς ended_at. Σε μεταβίβαση ο παλιός κλείνει
+  // (κρατά τα αιτήματα / μηνύματά του, χάνει την πρόσβαση) και ο νέος παίρνει νέα γραμμή.
+  const { data: cur, error: curErr } = await (supabase as any).from('homeowners').select('id, contact_id').eq('unit_id', params.unitId).is('ended_at', null).order('created_at', { ascending: false });
+  if (curErr) throw new Error(curErr.message);
+  const existing = ((cur ?? []) as { id: string; contact_id: string }[])[0] ?? null;
   const previous = existing?.contact_id ?? null;
 
-  if (existing) {
-    await supabase.from('homeowners').update({ contact_id: params.contactId, moved_in_at: new Date().toISOString() }).eq('id', existing.id);
-  } else {
-    await supabase.from('homeowners').insert({ contact_id: params.contactId, unit_id: params.unitId, moved_in_at: new Date().toISOString() });
+  if (existing?.contact_id !== params.contactId) {
+    if (existing) await (supabase as any).from('homeowners').update({ ended_at: new Date().toISOString() }).eq('unit_id', params.unitId).is('ended_at', null);
+    const { error: insErr } = await supabase.from('homeowners').insert({ contact_id: params.contactId, unit_id: params.unitId, moved_in_at: new Date().toISOString() });
+    if (insErr) throw new Error(insErr.message);
   }
 
   await supabase
@@ -161,8 +165,10 @@ export async function assignUnitOwner(params: {
 export async function removeUnitOwner(unitId: string, note?: string) {
   const profile = await requirePermission('property', 'edit');
   const supabase = await createSupabaseServerClient();
-  const { data: existing } = await supabase.from('homeowners').select('id, contact_id').eq('unit_id', unitId).maybeSingle();
-  if (existing) await supabase.from('homeowners').delete().eq('id', existing.id);
+  // Ο ιδιοκτήτης κλείνει (δεν σβήνεται: τα αιτήματά του μένουν στο ιστορικό).
+  const { data: cur } = await (supabase as any).from('homeowners').select('id, contact_id').eq('unit_id', unitId).is('ended_at', null).order('created_at', { ascending: false });
+  const existing = ((cur ?? []) as { id: string; contact_id: string }[])[0] ?? null;
+  if (existing) await (supabase as any).from('homeowners').update({ ended_at: new Date().toISOString() }).eq('unit_id', unitId).is('ended_at', null);
   await supabase.from('units').update({ buyer_contact_id: null, occupancy_status: 'vacant', updated_at: new Date().toISOString() }).eq('id', unitId);
   await supabase.from('unit_ownership_history').insert({ unit_id: unitId, previous_contact_id: existing?.contact_id ?? null, new_contact_id: null, note: note ?? 'Owner removed', created_by: profile.id });
   await logActivity({ entityType: 'unit', entityId: unitId, action: 'owner_removed' });

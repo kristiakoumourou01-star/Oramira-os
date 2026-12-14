@@ -35,6 +35,8 @@ export async function activateHomeowner(unitId: string) {
     .select('id')
     .eq('unit_id', unitId)
     .eq('contact_id', contactId)
+    .is('ended_at', null)
+    .limit(1)
     .maybeSingle();
 
   if (!existing) {

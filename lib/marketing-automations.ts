@@ -105,7 +105,7 @@ async function candidates(svc: any, t: AutoTrigger, lower: Date, now: Date): Pro
       break;
     }
     case 'handover': {
-      const { data } = await svc.from('homeowners').select('id, contact_id, unit_id, moved_in_at').gte('moved_in_at', isoDay(new Date(from.getTime() - DAY))).lte('moved_in_at', isoDay(new Date(to.getTime() + DAY))).limit(2000);
+      const { data } = await svc.from('homeowners').select('id, contact_id, unit_id, moved_in_at').is('ended_at', null).gte('moved_in_at', isoDay(new Date(from.getTime() - DAY))).lte('moved_in_at', isoDay(new Date(to.getTime() + DAY))).limit(2000);
       for (const h of (data ?? []) as any[]) { const at = dateAt(h.moved_in_at, time); if (inWin(at)) raw.push({ key: `handover:${h.id}`, contactId: h.contact_id, at, unit: h.unit_id }); }
       break;
     }
@@ -114,7 +114,7 @@ async function candidates(svc: any, t: AutoTrigger, lower: Date, now: Date): Pro
       const isB = t.event === 'birthday';
       const { data } = isB
         ? await svc.from('contacts').select('id, date_of_birth').not('date_of_birth', 'is', null).limit(10000)
-        : await svc.from('homeowners').select('id, contact_id, unit_id, moved_in_at').not('moved_in_at', 'is', null).limit(10000);
+        : await svc.from('homeowners').select('id, contact_id, unit_id, moved_in_at').is('ended_at', null).not('moved_in_at', 'is', null).limit(10000);
       const years = Array.from(new Set([localParts(from).y, localParts(to).y]));
       for (const r of (data ?? []) as any[]) {
         const iso = String(isB ? r.date_of_birth : r.moved_in_at);

@@ -106,7 +106,7 @@ export async function resolveCallSource(src: CallSource): Promise<{ contacts: Ca
       for (const p of (pay ?? []) as any[]) if (p.payment_schedule_id) paid.set(p.payment_schedule_id, (paid.get(p.payment_schedule_id) ?? 0) + Number(p.amount_paid ?? 0));
       ids = ((sch ?? []) as any[]).filter((s) => s.contracts?.status !== 'cancelled' && Number(s.amount ?? 0) - (paid.get(s.id) ?? 0) > 0.5).map((s) => s.contracts?.buyer_contact_id);
     } else if (src.key === 'homeowners') {
-      const { data } = await db.from('homeowners').select('contact_id').limit(5000);
+      const { data } = await db.from('homeowners').select('contact_id').is('ended_at', null).limit(5000);
       ids = ((data ?? []) as any[]).map((h) => h.contact_id);
     }
   }
