@@ -1,4 +1,5 @@
 import { createSupabaseServiceRoleClient } from '@/lib/supabase/server';
+import { addDaysISO, nicosiaToday } from '@/lib/nicosia-time-shared';
 import { getOrgSettingsRaw } from '@/lib/org-settings';
 import { logActivity } from '@/lib/activity';
 import { deliverNotification } from '@/lib/notifications';
@@ -71,7 +72,7 @@ export async function onLeadWon(leadId: string, actorId: string | null): Promise
   }
   if (cfg.commission.mode === 'auto') {
     const doc = {
-      issue_date: '', due_date: new Date(Date.now() + inv.paymentTermsDays * 86400000).toISOString().slice(0, 10), contact_id: draft.contactId ?? '', customer_name: draft.customer.name || name,
+      issue_date: '', due_date: addDaysISO(nicosiaToday(), inv.paymentTermsDays), contact_id: draft.contactId ?? '', customer_name: draft.customer.name || name,
       customer_email: draft.customer.email, customer_address: draft.customer.address, customer_vat_no: draft.customer.vatNo,
       project_id: draft.projectId ?? '', unit_id: draft.unitId ?? '', related_id: '', payment_method: '', notes: 'Αυτόματη έκδοση με το κλείσιμο του lead.',
       lines: [{ description: draft.description, qty: 1, unit_price: draft.net, vat_rate: draft.vatRate }],

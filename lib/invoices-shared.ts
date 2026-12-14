@@ -6,6 +6,7 @@
  */
 
 import { formatDecimal } from '@/lib/format';
+import { nicosiaParts } from '@/lib/nicosia-time-shared';
 
 export type DocKind = 'invoice' | 'receipt' | 'credit_note';
 export type DocStatus = 'issued' | 'partially_paid' | 'paid' | 'partially_credited' | 'credited';
@@ -88,9 +89,18 @@ export function computeTotals(lines: Pick<DocLine, 'qty' | 'unit_price' | 'vat_r
   };
 }
 
+/**
+ * Επιστροφή που οφείλεται στον πελάτη: πιστωτικό μετά από (ολική ή μερική) εξόφληση.
+ * = πιστωτικά − (σύνολο − εισπράξεις), όταν είναι θετικό· αλλιώς 0.
+ */
+export function refundDue(total: number, credited: number, paid: number): number {
+  const r = Math.round((Number(credited) - (Number(total) - Number(paid))) * 100) / 100;
+  return r > 0 ? r : 0;
+}
+
 /** What the next number of a series will look like (prefix {YYYY} + 4 digits). */
 export function previewNumber(s: Pick<DocSeries, 'prefix' | 'next_number'>, date = new Date()): string {
-  return s.prefix.replace(/\{YYYY\}/g, String(date.getFullYear())) + String(s.next_number).padStart(4, '0');
+  return s.prefix.replace(/\{YYYY\}/g, String(nicosiaParts(date).y)) + String(s.next_number).padStart(4, '0');
 }
 
 /** "€1.234,50" / "€1,234.50" (the user's number format) — documents always show cents. */

@@ -8,11 +8,12 @@ import { requireProfile, requirePermission } from '@/lib/auth';
 import { INTERNAL_ROLES } from '@/lib/permissions';
 import { isPayrollEmployee } from '@/lib/staff-shared';
 import { notifyUser } from '@/lib/notifications';
-import { computePayroll, resolveGross, benefitsFrom, annualTaxReliefs, mergeRules, SLIP_INPUT_KEYS, workingDays, type PayrollRules, type EmployeePayroll, type PayrollExtras, type SlipInputs } from '@/lib/payroll';
+import { computePayroll, resolveGross, benefitsFrom, annualTaxReliefs, mergeRules, prorateBasic, SLIP_INPUT_KEYS, workingDays, type PayrollRules, type EmployeePayroll, type PayrollExtras, type SlipInputs } from '@/lib/payroll';
 import { loadPayslipData, loadPayrollRules } from '@/lib/payslip-data';
 import { renderPayslipPdf } from '@/lib/payslip-pdf';
 import { commissionsForMonth } from '@/lib/commissions';
 import { ensureStatutoryLeave } from '@/lib/leave-defaults';
+import { nicosiaToday } from '@/lib/nicosia-time-shared';
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -56,7 +57,7 @@ export async function savePayrollDetails(profileId: string, p: { agreedSalary: n
   const newSalary = num(p.agreedSalary), newBasis = p.salaryBasis === 'net' ? 'net' : 'gross';
   if (newSalary > 0 && (Number(cur?.agreed_salary ?? 0) !== newSalary || (cur?.salary_basis ?? 'gross') !== newBasis)) {
     const eff = /^\d{4}-\d{2}-\d{2}$/.test(p.effectiveFrom ?? '') ? p.effectiveFrom : (!cur?.agreed_salary ? (p.employmentStart || cur?.employment_start_date || null) : null);
-    await db.from('salary_history').insert({ profile_id: profileId, salary: newSalary, basis: newBasis, effective_from: eff ?? new Date().toISOString().slice(0, 10), note: str(p.note, 200) || (cur?.agreed_salary ? (newSalary > Number(cur.agreed_salary) ? 'Αύξηση' : 'Αλλαγή μισθού') : 'Αρχικός μισθός'), changed_by: me.id });
+    await db.from('salary_history').insert({ profile_id: profileId, salary: newSalary, basis: newBasis, effective_from: eff ?? nicosiaToday(), note: str(p.note, 200) || (cur?.agreed_salary ? (newSalary > Number(cur.agreed_salary) ? 'Αύξηση' : 'Αλλαγή μισθού') : 'Αρχικός μισθός'), changed_by: me.id });
   }
   const { error: e1 } = await db.from('profiles').update({
     agreed_salary: num(p.agreedSalary) || null, salary_basis: p.salaryBasis === 'net' ? 'net' : 'gross',
@@ -101,8 +102,30 @@ function cleanInputs(i: SlipInputs | undefined): SlipInputs {
   return out;
 }
 
-/** Υπολογισμός ενός εκκαθαριστικού από τα στοιχεία του υπαλλήλου + τα χειροκίνητα ποσά του μήνα. */
-function buildSlip(salary: number, basis: string | null, d: EmployeePayroll, inputs: SlipInputs, period: string, autoCommission: number, rules: PayrollRules) {
+/** Ένας μισθός από το ιστορικό (ή ο τρέχων) με ημερομηνία ισχύος. */
+interface RateRow { from: string; salary: number; basis: string | null }
+interface Employment { start?: string | null; end?: string | null; days: 5 | 6 }
+
+/** Οι μισθοί που αφορούν τον μήνα: ο τελευταίος πριν την αρχή του + όσοι αλλάζουν μέσα του. */
+function ratesForMonth(hist: { salary: number; basis: string; effective_from: string }[], period: string, fallback: { salary: number; basis: string | null }): RateRow[] {
+  const mStart = `${period}-01`;
+  const sorted = [...hist].filter((h) => Number(h.salary) > 0 && String(h.effective_from) <= monthEnd(period)).sort((a, b) => String(a.effective_from).localeCompare(String(b.effective_from)));
+  const before = sorted.filter((h) => h.effective_from <= mStart).pop();
+  const inside = sorted.filter((h) => h.effective_from > mStart);
+  const out: RateRow[] = [];
+  if (before) out.push({ from: before.effective_from, salary: Number(before.salary), basis: before.basis });
+  // Αλλαγές την ίδια μέρα: ισχύει η τελευταία καταχώριση.
+  for (const h of inside) { if (out.length && out[out.length - 1].from === h.effective_from) out.pop(); out.push({ from: h.effective_from, salary: Number(h.salary), basis: h.basis }); }
+  if (!out.length && fallback.salary > 0) out.push({ from: '1900-01-01', salary: fallback.salary, basis: fallback.basis });
+  return out;
+}
+
+/**
+ * Υπολογισμός ενός εκκαθαριστικού από τα στοιχεία του υπαλλήλου + τα χειροκίνητα ποσά του μήνα.
+ * Ο βασικός μπαίνει με αναλογία εργάσιμων όταν ο υπάλληλος προσλήφθηκε / έφυγε μέσα στον μήνα
+ * ή άλλαξε ο μισθός του. null = δεν δούλεψε καθόλου τον μήνα (δεν βγαίνει εκκαθαριστικό).
+ */
+function buildSlip(rates: RateRow[], d: EmployeePayroll, inputs: SlipInputs, period: string, autoCommission: number, rules: PayrollRules, emp: Employment) {
   const extras: PayrollExtras = {
     providentEmployeePct: d.providentEmployeePct, providentEmployerPct: d.providentEmployerPct, medicalEmployee: d.medicalEmployee, medicalEmployer: d.medicalEmployer,
     allowances: d.allowances, hasThirteenth: d.hasThirteenth, generalAccident: d.generalAccident, fuelAllowance: d.fuelAllowance,
@@ -112,19 +135,36 @@ function buildSlip(salary: number, basis: string | null, d: EmployeePayroll, inp
     commission: inputs.commission != null ? inputs.commission : autoCommission,
     annualReliefs: annualTaxReliefs(d, rules),
   };
-  const gross0 = inputs.basicOverride ?? resolveGross(salary, basis === 'net' ? 'net' : 'gross', extras, rules);
+  const grossRates = rates.map((r) => ({ from: r.from, gross: resolveGross(r.salary, r.basis === 'net' ? 'net' : 'gross', extras, rules) }));
+  const pr = prorateBasic(period, emp.days, grossRates, emp.start, emp.end);
+  if (!pr) return null;
+  // Πλήρης μηνιαίος μισθός (ο τελευταίος του μήνα) — για το ωρομίσθιο των υπερωριών.
+  const fullGross = inputs.basicOverride ?? (pr.parts[pr.parts.length - 1]?.gross ?? pr.gross);
+  const gross0 = inputs.basicOverride ?? pr.gross;
+  const prorated = inputs.basicOverride == null && pr.prorated;
   // Υπερωρίες: ώρες × ωρομίσθιο × συντελεστής (Ρυθμίσεις).
   const weeklyH = Number(d.weeklyHours) || rules.weeklyHours;
   const ovt = Number(inputs.tx?.ovtHrs ?? 0);
-  if (ovt > 0) extras.overtimePay = Math.round(ovt * (gross0 * 12 / 52 / weeklyH) * rules.overtimeMultiplier * 100) / 100;
+  if (ovt > 0) extras.overtimePay = Math.round(ovt * (fullGross * 12 / 52 / weeklyH) * rules.overtimeMultiplier * 100) / 100;
   const b = computePayroll(gross0, extras, rules) as any;
   const weekly = Number(d.weeklyHours) || rules.weeklyHours;
-  const days = workingDays(period, d.workDays === 6 ? 6 : 5);
-  b.tx = { justHrs: 0, unjustHrs: 0, workHours: Math.round(days * (weekly / (d.workDays === 6 ? 6 : 5)) * 100) / 100, jAbsDays: 0, unjusDays: 0, workDays: days, ovtHrs: 0, anHolHrs: 0, ...(inputs.tx ?? {}) };
+  const days = prorated ? pr.worked : workingDays(period, emp.days);
+  b.tx = { justHrs: 0, unjustHrs: 0, workHours: Math.round(days * (weekly / emp.days) * 100) / 100, jAbsDays: 0, unjusDays: 0, workDays: days, ovtHrs: 0, anHolHrs: 0, ...(inputs.tx ?? {}) };
   b.inputs = inputs;
   b.commissionAuto = Math.round(autoCommission * 100) / 100;
+  // Αναλογία βασικού (εμφανίζεται στο εκκαθαριστικό): εργάσιμες που δούλεψε / εργάσιμες του μήνα.
+  b.proration = prorated ? { worked: pr.worked, total: pr.total, parts: pr.parts } : null;
   return b;
 }
+
+const scheduleDays = (workSchedule: string | null | undefined, d: EmployeePayroll): 5 | 6 => (workSchedule === '6_day' ? 6 : workSchedule === '5_day' ? 5 : d.workDays === 6 ? 6 : 5);
+
+/**
+ * Το εκκαθαριστικό καλύπτει τις αυτόματες προμήθειες του μήνα: όταν η προμήθεια είναι
+ * αυτόματη ή γράφτηκε χειροκίνητα ποσό > 0. Χειροκίνητο 0 = «όχι αυτόν τον μήνα» —
+ * οι προμήθειες μένουν ελεύθερες και περνούν στον επόμενο μήνα.
+ */
+const coversCommissions = (inputs: SlipInputs | undefined) => inputs?.commission == null || Number(inputs.commission) > 0;
 
 export interface RunExtra { bonus?: number; commission?: number; advances?: number; otherDeductions?: number; thirteenthSalary?: number }
 
@@ -137,7 +177,8 @@ export async function generatePayrollRun(p: { period: string; paymentDate?: stri
   const me = await requirePermission('hr', 'edit');
   if (!PERIOD.test(p.period)) return { ok: false, error: 'Διαλέξτε μήνα.' };
   const db = (await createSupabaseServerClient()) as any;
-  let q = db.from('profiles').select('id, full_name, agreed_salary, salary_basis, employment_type').in('role', INTERNAL_ROLES).eq('is_active', true);
+  // Ενεργοί υπάλληλοι + όσοι έφυγαν μέσα στον μήνα (τελευταίο εκκαθαριστικό με αναλογία).
+  let q = db.from('profiles').select('id, full_name, agreed_salary, salary_basis, employment_type, employment_start_date, employment_end_date, work_schedule').in('role', INTERNAL_ROLES).or(`is_active.eq.true,employment_end_date.gte.${p.period}-01`);
   if (p.profileIds?.length) q = q.in('id', p.profileIds.filter((i) => UUID.test(i)));
   const { data: allEmps, error } = await q;
   if (error) return { ok: false, error: error.message };
@@ -148,10 +189,10 @@ export async function generatePayrollRun(p: { period: string; paymentDate?: stri
   const [{ data: pays }, { data: existing }, { data: hist }] = await Promise.all([
     db.from('employee_payroll').select('profile_id, data').in('profile_id', ids),
     db.from('payslips').select('id, profile_id, status, breakdown').eq('period', p.period).in('profile_id', ids),
-    db.from('salary_history').select('profile_id, salary, basis, effective_from').in('profile_id', ids).lte('effective_from', monthEnd(p.period)).order('effective_from', { ascending: false }).order('created_at', { ascending: false }),
+    db.from('salary_history').select('profile_id, salary, basis, effective_from').in('profile_id', ids).lte('effective_from', monthEnd(p.period)).order('effective_from', { ascending: true }).order('created_at', { ascending: true }),
   ]);
-  const histOf = new Map<string, { salary: number; basis: string }>();
-  for (const h of (hist ?? []) as any[]) if (!histOf.has(h.profile_id)) histOf.set(h.profile_id, { salary: Number(h.salary), basis: h.basis });
+  const histOf = new Map<string, { salary: number; basis: string; effective_from: string }[]>();
+  for (const h of (hist ?? []) as any[]) histOf.set(h.profile_id, [...(histOf.get(h.profile_id) ?? []), h]);
   const payOf = new Map(((pays ?? []) as any[]).map((r) => [r.profile_id, (r.data ?? {}) as EmployeePayroll]));
   const locked = new Set(((existing ?? []) as any[]).filter((r) => r.status !== 'draft').map((r) => r.profile_id));
   const draftRows = ((existing ?? []) as any[]).filter((r) => r.status === 'draft');
@@ -161,17 +202,20 @@ export async function generatePayrollRun(p: { period: string; paymentDate?: stri
   const rules = await loadPayrollRules();
   const noSalary: string[] = [];
   const rows: any[] = [];
+  const mStart = `${p.period}-01`;
   for (const e of (emps ?? []) as any[]) {
     if (locked.has(e.id)) continue;
-    const salary = histOf.get(e.id)?.salary ?? Number(e.agreed_salary ?? 0);
-    const basis = histOf.get(e.id)?.basis ?? e.salary_basis;
+    // Πρόσληψη μετά το τέλος του μήνα / αποχώρηση πριν την αρχή του → χωρίς εκκαθαριστικό.
+    if ((e.employment_start_date && e.employment_start_date > monthEnd(p.period)) || (e.employment_end_date && e.employment_end_date < mStart)) continue;
     if (payOf.get(e.id)?.excluded) continue;
-    if (!(salary > 0)) { noSalary.push(e.full_name ?? '—'); continue; }
+    const rates = ratesForMonth(histOf.get(e.id) ?? [], p.period, { salary: Number(e.agreed_salary ?? 0), basis: e.salary_basis });
+    if (!rates.length) { noSalary.push(e.full_name ?? '—'); continue; }
     const d = payOf.get(e.id) ?? {};
     if (d.excluded) continue;
     const x = p.extras?.[e.id] ?? {};
     const inputs = cleanInputs({ ...(keptInputs.get(e.id) ?? {}), ...Object.fromEntries(Object.entries(x).filter(([, v]) => Number(v))) } as SlipInputs);
-    const b = buildSlip(salary, basis, d, inputs, p.period, autoCom.get(e.id)?.total ?? 0, rules);
+    const b = buildSlip(rates, d, inputs, p.period, autoCom.get(e.id)?.total ?? 0, rules, { start: e.employment_start_date, end: e.employment_end_date, days: scheduleDays(e.work_schedule, d) });
+    if (!b) continue;
     rows.push({
       profile_id: e.id, period: p.period, payment_date: p.paymentDate || null, currency: 'EUR', status: 'draft', generated_by: me.id,
       gross_amount: b.grossPay, net_amount: b.netPayable, employer_cost: b.employerCost, total_deductions: b.totalDeductions,
@@ -182,10 +226,11 @@ export async function generatePayrollRun(p: { period: string; paymentDate?: stri
   if (rows.length) {
     const { data: made, error: e2 } = await db.from('payslips').insert(rows).select('id, profile_id, breakdown');
     if (e2) return { ok: false, error: e2.message };
-    // Δέσιμο των προμηθειών με το εκκαθαριστικό του μήνα (όταν δεν μπήκε ποσό χειροκίνητα).
+    // Δέσιμο των προμηθειών του μήνα με το εκκαθαριστικό — και όταν το ποσό μπήκε χειροκίνητα
+    // (το χειροκίνητο ποσό τις καλύπτει, αλλιώς θα πληρώνονταν ξανά τον επόμενο μήνα).
     for (const sl of (made ?? []) as any[]) {
       const c = autoCom.get(sl.profile_id);
-      if (c?.ids.length && sl.breakdown?.inputs?.commission == null) await db.from('commissions').update({ payslip_id: sl.id }).in('id', c.ids);
+      if (c?.ids.length && coversCommissions(sl.breakdown?.inputs)) await db.from('commissions').update({ payslip_id: sl.id }).in('id', c.ids).eq('status', 'pending');
     }
   }
   paths();
@@ -297,15 +342,18 @@ export async function updatePayslip(id: string, p: { inputs: SlipInputs; payment
   const denied = await payTargetError(db, me, slip.profile_id);
   if (denied) return { ok: false, error: denied };
   const [{ data: emp }, { data: pay }, { data: h }] = await Promise.all([
-    db.from('profiles').select('agreed_salary, salary_basis').eq('id', slip.profile_id).maybeSingle(),
+    db.from('profiles').select('agreed_salary, salary_basis, employment_start_date, employment_end_date, work_schedule').eq('id', slip.profile_id).maybeSingle(),
     db.from('employee_payroll').select('data').eq('profile_id', slip.profile_id).maybeSingle(),
-    db.from('salary_history').select('salary, basis').eq('profile_id', slip.profile_id).lte('effective_from', monthEnd(slip.period)).order('effective_from', { ascending: false }).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    db.from('salary_history').select('salary, basis, effective_from').eq('profile_id', slip.profile_id).lte('effective_from', monthEnd(slip.period)).order('effective_from', { ascending: true }).order('created_at', { ascending: true }),
   ]);
   const inputs = cleanInputs(p.inputs);
   const auto = (await commissionsForMonth(db, [slip.profile_id], monthEnd(slip.period), [id])).get(slip.profile_id) ?? { ids: [], total: 0 };
-  const b = buildSlip(h ? Number(h.salary) : Number(emp?.agreed_salary ?? 0), h?.basis ?? emp?.salary_basis ?? 'gross', (pay?.data ?? {}) as EmployeePayroll, inputs, slip.period, auto.total, await loadPayrollRules());
+  const d = (pay?.data ?? {}) as EmployeePayroll;
+  const rates = ratesForMonth((h ?? []) as any[], slip.period, { salary: Number(emp?.agreed_salary ?? 0), basis: emp?.salary_basis ?? 'gross' });
+  const b = buildSlip(rates, d, inputs, slip.period, auto.total, await loadPayrollRules(), { start: emp?.employment_start_date, end: emp?.employment_end_date, days: scheduleDays(emp?.work_schedule, d) });
+  if (!b) return { ok: false, error: 'Ο υπάλληλος δεν εργάστηκε αυτόν τον μήνα (ημ. πρόσληψης / αποχώρησης) — διαγράψτε το πρόχειρο.' };
   await db.from('commissions').update({ payslip_id: null }).eq('payslip_id', id).eq('status', 'pending');
-  if (inputs.commission == null && auto.ids.length) await db.from('commissions').update({ payslip_id: id }).in('id', auto.ids);
+  if (coversCommissions(inputs) && auto.ids.length) await db.from('commissions').update({ payslip_id: id }).in('id', auto.ids).eq('status', 'pending');
   const { error } = await db.from('payslips').update({
     breakdown: b, gross_amount: b.grossPay, net_amount: b.netPayable, employer_cost: b.employerCost, total_deductions: b.totalDeductions,
     bonus: b.bonus, commission: b.commission, advances: b.advances, ...(p.paymentDate !== undefined ? { payment_date: p.paymentDate || null } : {}),

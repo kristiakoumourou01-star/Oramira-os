@@ -49,6 +49,15 @@ export function PayrollRulesForm({ initial, canEdit }: { initial: PayrollRules; 
       </section>
 
       <section className={block}>
+        <p className={h}>Επιδόματα σε μετρητά</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex items-start gap-2 rounded-xl border border-stone-line px-3 py-2.5 text-sm"><input type="checkbox" className="mt-0.5" disabled={!canEdit} checked={r.phoneTaxable} onChange={(e) => set({ phoneTaxable: e.target.checked })} /> <span>Το επίδομα τηλεφώνου φορολογείται</span></label>
+          <label className="flex items-start gap-2 rounded-xl border border-stone-line px-3 py-2.5 text-sm"><input type="checkbox" className="mt-0.5" disabled={!canEdit} checked={r.utilitiesTaxable} onChange={(e) => set({ utilitiesTaxable: e.target.checked })} /> <span>Οι κοινωφελείς λογαριασμοί (utilities) φορολογούνται</span></label>
+        </div>
+        <p className="text-[12px] text-charcoal-600">Όταν είναι επιλεγμένο, το ποσό έχει φόρο εισοδήματος και ΓεΣΥ, όχι Κοινωνικές Ασφαλίσεις. Ρωτήστε τον λογιστή σας αν το επίδομα καλύπτει πραγματικά επαγγελματικά έξοδα (τότε ξετικάρετε).</p>
+      </section>
+
+      <section className={block}>
         <p className={h}>Φόρος εισοδήματος (ετήσια κλίμακα)</p>
         <div className="overflow-x-auto"><table className="o-table">
           <thead><tr><th>Μέχρι (€ / έτος)</th><th>Συντελεστής</th><th /></tr></thead>

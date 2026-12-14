@@ -146,7 +146,9 @@ export default async function InvoiceViewPage({ params }: { params: { id: string
               <div className="flex justify-between"><span className="text-charcoal-600">Σύνολο</span><span className="figure">{money(doc.total)}</span></div>
               {bal.credited > 0 && <div className="flex justify-between"><span className="text-charcoal-600">Πιστωτικά</span><span className="figure">−{money(bal.credited)}</span></div>}
               <div className="flex justify-between"><span className="text-charcoal-600">Εισπράχθηκαν</span><span className="figure">−{money(bal.paid)}</span></div>
-              <div className="flex justify-between border-t border-stone-line pt-2 font-semibold"><span>Υπόλοιπο</span><span className="figure">{money(bal.open)}</span></div>
+              {bal.refund > 0
+                ? <div className="flex justify-between border-t border-stone-line pt-2 font-semibold text-signal-warning"><span>Οφείλεται επιστροφή</span><span className="figure">{money(bal.refund)}</span></div>
+                : <div className="flex justify-between border-t border-stone-line pt-2 font-semibold"><span>Υπόλοιπο</span><span className="figure">{money(bal.open)}</span></div>}
             </div>
           )}
           {related.length > 0 && (

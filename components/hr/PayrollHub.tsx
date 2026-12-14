@@ -11,6 +11,7 @@ import { TRANSACTION_LINES, type EmployeePayroll, type SlipInputs } from '@/lib/
 import { PAYSLIP_STATUS } from '@/lib/payslip-shared';
 import { DATE_TAG, currentLocale } from '@/lib/locale-shared';
 import { formatCurrency } from '@/lib/format';
+import { nicosiaToday } from '@/lib/nicosia-time-shared';
 
 export interface SalaryChange { id: string; salary: number; basis: string; from: string; note: string | null }
 export interface PayrollEmployee { id: string; name: string; jobTitle: string | null; agreedSalary: number | null; salaryBasis: string | null; employmentStart: string | null; payroll: EmployeePayroll; role: string; history: SalaryChange[] }
@@ -18,7 +19,7 @@ export interface PayrollSlip { id: string; profileId: string; employee: string; 
 
 const lbl = 'mb-1 block text-[12px] font-semibold uppercase tracking-wide text-charcoal-600';
 const money = (n: number | undefined) => formatCurrency(Number(n ?? 0));
-const thisMonth = () => new Date().toISOString().slice(0, 7);
+const thisMonth = () => nicosiaToday().slice(0, 7);
 const lastDay = (period: string) => { const [y, m] = period.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
 const monthLabel = (m: number) => new Date(2026, m - 1, 1).toLocaleDateString(DATE_TAG[currentLocale().lang], { month: 'long' });
 const monthName = (period: string) => { const [y, m] = period.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString(DATE_TAG[currentLocale().lang], { month: 'long', year: 'numeric' }); };
@@ -162,7 +163,8 @@ export function PayrollHub({ employees, slips, company, canEdit }: { employees: 
                       <tbody>
                         {rows.map((r) => (
                           <tr key={r.id}>
-                            <td className="o-strong"><button type="button" className="text-left hover:text-forest hover:underline" onClick={() => { const e = empById.get(r.profileId); if (e) setProfile(e); }} data-no-tr>{r.employee}</button></td>
+                            <td className="o-strong"><button type="button" className="text-left hover:text-forest hover:underline" onClick={() => { const e = empById.get(r.profileId); if (e) setProfile(e); }} data-no-tr>{r.employee}</button>
+                              {r.b.proration && <span className="block text-[12px] font-normal text-charcoal-600"><span>Αναλογία:</span> <span className="tabular-nums">{r.b.proration.worked}/{r.b.proration.total}</span> <span>εργάσιμες</span></span>}</td>
                             <td className="text-right tabular-nums">{Number(r.b.commission ?? 0) ? <span className="font-semibold text-forest">{money(r.b.commission)}</span> : '—'}</td>
                             <td className="text-right tabular-nums">{money(r.b.grossPay)}</td>
                             <td className="text-right tabular-nums">{money(r.b.socialInsuranceEmployee)}</td>
@@ -248,7 +250,7 @@ function DetailsDialog({ e, onClose, onDone }: { e: PayrollEmployee; onClose: ()
   const [salary, setSalary] = useState(e.agreedSalary != null ? String(e.agreedSalary) : '');
   const [basis, setBasis] = useState<'gross' | 'net'>(e.salaryBasis === 'net' ? 'net' : 'gross');
   const [startDate, setStartDate] = useState(e.employmentStart ?? '');
-  const [effFrom, setEffFrom] = useState(new Date().toISOString().slice(0, 10));
+  const [effFrom, setEffFrom] = useState(nicosiaToday());
   const [note, setNote] = useState('');
   const [d, setD] = useState<EmployeePayroll>({ providentEmployeePct: 0, providentEmployerPct: 0, medicalEmployee: 0, medicalEmployer: 0, allowances: 0, hasThirteenth: false, ...e.payroll });
   const [err, setErr] = useState<string | null>(null);
@@ -308,7 +310,7 @@ function DetailsDialog({ e, onClose, onDone }: { e: PayrollEmployee; onClose: ()
             </div>
             <p className="text-[12px] text-charcoal-600">Μειώνουν τον φόρο κάθε μήνα (παιδιά: €1.000 / €1.250 / €1.500 ανά γονέα· ενοίκιο/τόκοι έως €2.000· πράσινες έως €1.000 — όρια από τις Ρυθμίσεις).</p>
           </div>
-          <p className="text-[12px] text-charcoal-600"><span>Ώρες: 40 την εβδομάδα (τυπικό) — ωρομίσθιο</span> <span className="font-semibold tabular-nums">€{(Math.round(n(salary) * 12 / 52 / 40 * 100) / 100).toFixed(2)}</span>. <span>Το επίδομα τηλεφώνου δεν έχει Κοινωνικές Ασφαλίσεις / ΓεΣΥ· τα καύσιμα φορολογούνται κανονικά.</span> <span>Με 13ο μισθό ο φόρος μοιράζεται σε 13 δόσεις και ο εργοδότης κρατά πρόβλεψη 13ου κάθε μήνα.</span></p>
+          <p className="text-[12px] text-charcoal-600"><span>Ώρες: 40 την εβδομάδα (τυπικό) — ωρομίσθιο</span> <span className="font-semibold tabular-nums">€{(Math.round(n(salary) * 12 / 52 / 40 * 100) / 100).toFixed(2)}</span>. <span>Το επίδομα τηλεφώνου δεν έχει Κοινωνικές Ασφαλίσεις· φόρος και ΓεΣΥ σύμφωνα με τις Ρυθμίσεις → Μισθοδοσία. Τα καύσιμα φορολογούνται κανονικά.</span> <span>Με 13ο μισθό ο φόρος μοιράζεται σε 13 δόσεις και ο εργοδότης κρατά πρόβλεψη 13ου κάθε μήνα.</span></p>
           {err && <p className="text-sm text-signal-danger">{err}</p>}
         </div>
         <div className="flex justify-end gap-2 border-t border-stone-line px-6 py-4"><button type="button" className="btn-ghost" onClick={onClose}>Ακύρωση</button><button type="button" className="btn-primary" disabled={pending} onClick={save}>{pending ? 'Αποθήκευση…' : 'Αποθήκευση'}</button></div>
@@ -337,6 +339,8 @@ function SlipDialog({ s, onClose, onDone }: { s: PayrollSlip; onClose: () => voi
   const [pending, start] = useTransition();
   const n = (x: string) => { const y = Number(String(x).replace(',', '.')); return x.trim() === '' || !Number.isFinite(y) ? undefined : y; };
   const autoCom = Number(s.b.commissionAuto ?? 0);
+  const manualCom = n(v.commission ?? '');
+  const comDiffers = manualCom !== undefined && manualCom > 0 && Math.abs(manualCom - autoCom) >= 0.01;
   const field = (k: string, label: string, ph = '0,00') => <label key={k} className="block"><span className="mb-1 block text-[11px] font-semibold text-charcoal-600" data-no-tr>{label}</span><input className="input h-9 py-1 text-[13px] tabular-nums" inputMode="decimal" placeholder={ph} value={v[k] ?? ''} onChange={(e) => setV((x) => ({ ...x, [k]: e.target.value }))} /></label>;
   const save = () => start(async () => {
     const inputs: SlipInputs = { tx: {} };
@@ -368,6 +372,13 @@ function SlipDialog({ s, onClose, onDone }: { s: PayrollSlip; onClose: () => voi
               {field('commission', 'Commission (αλλαγή χειροκίνητα)', 'αυτόματο')}
               <p className="text-[12px] text-charcoal-600">Αφήστε το κενό για να μπει αυτόματα το ποσό των πωλήσεων.</p>
             </div>
+            {comDiffers && (
+              <p className="mt-3 flex items-start gap-2 rounded-lg border border-signal-warning/40 bg-amber-50 px-3 py-2 text-[13px] text-charcoal" role="alert">
+                <AlertTriangle size={15} className="mt-0.5 shrink-0 text-signal-warning" />
+                <span><span>Το χειροκίνητο ποσό διαφέρει από το αυτόματο των πωλήσεων</span> (<span className="tabular-nums">{money(autoCom)}</span>). <span>Θα πληρωθεί το χειροκίνητο ποσό και οι προμήθειες του μήνα θα σημειωθούν ως εξοφλημένες με αυτό το εκκαθαριστικό — δεν θα ξαναμπούν τον επόμενο μήνα.</span></span>
+              </p>
+            )}
+            {manualCom === 0 && autoCom > 0 && <p className="mt-3 text-[12px] text-charcoal-600">Με 0 οι προμήθειες δεν πληρώνονται αυτόν τον μήνα και μεταφέρονται στον επόμενο.</p>}
           </div>
           <div><p className={sec}>Earnings</p><div className="grid gap-3 sm:grid-cols-3">{EARN_IN.filter(([k]) => k !== 'commission').map(([k, l]) => field(k, l))}</div></div>
           <div><p className={sec}>Deductions</p><div className="grid gap-3 sm:grid-cols-4">{DED_IN.map(([k, l]) => field(k, l))}</div></div>

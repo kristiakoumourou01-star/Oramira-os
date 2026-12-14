@@ -1,3 +1,5 @@
+import { countLeaveDays } from '@/lib/cy-holidays-shared';
+
 /**
  * Oramira OS — Cyprus payroll engine (pure, deterministic, server + client safe).
  *
@@ -27,6 +29,10 @@ export interface PayrollRules {
   weeklyHours: number; overtimeMultiplier: number;
   payDay: number;                                                 // 0 = τελευταία μέρα του μήνα
   thirteenthMonth: number;                                        // μήνας πληρωμής 13ου (12 = Δεκέμβριος)
+  /** Το επίδομα τηλεφώνου φορολογείται (φόρος + ΓεΣΥ, όχι Κοινωνικές Ασφαλίσεις). */
+  phoneTaxable: boolean;
+  /** Οι κοινωφελείς λογαριασμοί (utilities) φορολογούνται (φόρος + ΓεΣΥ, όχι Κοινωνικές Ασφαλίσεις). */
+  utilitiesTaxable: boolean;
 }
 export const DEFAULT_PAYROLL_RULES: PayrollRules = {
   year: 2026,
@@ -41,6 +47,7 @@ export const DEFAULT_PAYROLL_RULES: PayrollRules = {
   leaveDays5: 20, leaveDays6: 24,
   weeklyHours: 40, overtimeMultiplier: 1.5,
   payDay: 0, thirteenthMonth: 12,
+  phoneTaxable: true, utilitiesTaxable: true,
 };
 /** Συμπλήρωση / καθάρισμα κανόνων από τις ρυθμίσεις. */
 export function mergeRules(x: unknown): PayrollRules {
@@ -60,6 +67,8 @@ export function mergeRules(x: unknown): PayrollRules {
     leaveDays5: num(o.leaveDays5, d.leaveDays5), leaveDays6: num(o.leaveDays6, d.leaveDays6),
     weeklyHours: num(o.weeklyHours, d.weeklyHours), overtimeMultiplier: num(o.overtimeMultiplier, d.overtimeMultiplier),
     payDay: num(o.payDay, d.payDay), thirteenthMonth: num(o.thirteenthMonth, d.thirteenthMonth),
+    phoneTaxable: typeof o.phoneTaxable === 'boolean' ? o.phoneTaxable : d.phoneTaxable,
+    utilitiesTaxable: typeof o.utilitiesTaxable === 'boolean' ? o.utilitiesTaxable : d.utilitiesTaxable,
   };
 }
 
@@ -95,7 +104,7 @@ export interface PayrollExtras {
   otherDeductions?: number;
   /** Ποσό 13ου μισθού που πληρώνεται αυτόν τον μήνα (συνήθως Δεκέμβριο). */
   thirteenthSalary?: number;
-  /** Μη ασφαλιστέα επιδόματα (π.χ. τηλέφωνο) — δεν έχουν κοινωνικές ασφαλίσεις / ΓεΣΥ. */
+  /** Επίδομα τηλεφώνου: χωρίς Κοινωνικές Ασφαλίσεις· φόρος + ΓεΣΥ αν το ορίζουν οι κανόνες (phoneTaxable). */
   allowances?: number;
   /** Ταμείο Προνοίας: % του βασικού (υπάλληλος / εργοδότης). */
   providentEmployeePct?: number;
@@ -107,7 +116,7 @@ export interface PayrollExtras {
   hasThirteenth?: boolean;
   /** Επιπλέον γραμμές εκκαθαριστικού (όπως στα κυπριακά συστήματα). */
   thirteenthAdjustment?: number; otherEarnings?: number; basicArrears?: number; annualHoliday?: number;
-  /** Μη ασφαλιστέα μετρητά (κοινωφελείς λογαριασμοί). */
+  /** Κοινωφελείς λογαριασμοί: χωρίς Κοινωνικές Ασφαλίσεις· φόρος + ΓεΣΥ αν το ορίζουν οι κανόνες (utilitiesTaxable). */
   utilities?: number;
   /** Επίδομα καυσίμων (μετρητά) — ασφαλιστέο και φορολογητέο. */
   fuelAllowance?: number;
@@ -170,7 +179,9 @@ export function computePayroll(baseGross: number, extras: PayrollExtras = {}, ru
   const variable = bonus + commission + thirteenthSalary + thirteenthAdjustment + otherEarnings + basicArrears + annualHoliday + fuelAllowance + overtimePay;
   const grossPay = baseGross + variable + allowances + utilities + bikCar;
   const insurableRaw = baseGross + variable;
-  const gesyBase = insurableRaw + bikCar;
+  // Τηλέφωνο / κοινωφελείς: ποτέ ΚΑ· φόρος και ΓεΣΥ όταν οι κανόνες τα ορίζουν φορολογητέα.
+  const taxableCash = (rules.phoneTaxable ? allowances : 0) + (rules.utilitiesTaxable ? utilities : 0);
+  const gesyBase = insurableRaw + bikCar + taxableCash;
   // Όπως στα κυπριακά συστήματα μισθοδοσίας: ασφαλιστέες αποδοχές σε ακέραια ευρώ,
   // εισφορές ΚΑ στρογγυλεμένες στο λεπτό, ΓεΣΥ / Ταμεία με αποκοπή (όχι στρογγύλεμα).
   const cut = (x: number) => Math.floor(x * 100 + 1e-6) / 100;
@@ -198,7 +209,7 @@ export function computePayroll(baseGross: number, extras: PayrollExtras = {}, ru
   const annualRelief = contribRelief + annualGesy + n(extras.annualReliefs);
   const annualTaxable = Math.max(0, annualGross - annualRelief);
   const payeBase = annualTax(annualTaxable, rules) / periods;
-  const computedPaye = payeBase + (bonus + commission + thirteenthAdjustment + otherEarnings + basicArrears + annualHoliday + fuelAllowance + overtimePay + bikCar) * marginalRate(annualTaxable, rules) + (thirteenthSalary > 0 ? payeBase * (thirteenthSalary / Math.max(baseGross, 1)) : 0);
+  const computedPaye = payeBase + (bonus + commission + thirteenthAdjustment + otherEarnings + basicArrears + annualHoliday + fuelAllowance + overtimePay + bikCar + taxableCash) * marginalRate(annualTaxable, rules) + (thirteenthSalary > 0 ? payeBase * (thirteenthSalary / Math.max(baseGross, 1)) : 0);
   const paye = extras.taxOverride != null && Number.isFinite(extras.taxOverride) ? Math.max(0, Number(extras.taxOverride)) : computedPaye;
 
   const socialCohesion = cut(insurableRaw * pct(rules.cohesion));
@@ -249,6 +260,66 @@ export function workingDays(period: string, days: 5 | 6 = 5): number {
   const [y, m] = period.split('-').map(Number); const last = new Date(Date.UTC(y, m, 0)).getUTCDate(); let c = 0;
   for (let d = 1; d <= last; d++) { const w = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); if (w !== 0 && (days === 6 || w !== 6)) c++; }
   return c;
+}
+
+/** Εργάσιμες μέρες στο [from, to] (συμπεριλαμβάνονται): χωρίς Κυριακές, Σάββατα (πενθήμερο) και κυπριακές αργίες. */
+export function workingDaysBetween(from: string, to: string, days: 5 | 6 = 5): number {
+  if (!from || !to || to < from) return 0;
+  return countLeaveDays(from, to, { sixDay: days === 6 }).total;
+}
+
+/** Ένας μισθός (μικτός, ήδη υπολογισμένος) που ισχύει από μια ημερομηνία. */
+export interface SalaryRate { from: string; gross: number }
+export interface BasicProration {
+  /** Βασικός του μήνα μετά την αναλογία. */
+  gross: number;
+  /** Εργάσιμες που δούλεψε / σύνολο εργάσιμων του μήνα (χωρίς αργίες). */
+  worked: number; total: number;
+  /** Υπάρχει αναλογία (πρόσληψη / αποχώρηση / αλλαγή μισθού μέσα στον μήνα). */
+  prorated: boolean;
+  /** Τμήματα του μήνα με διαφορετικό μισθό (για την εξήγηση στο εκκαθαριστικό). */
+  parts: { from: string; to: string; gross: number; days: number }[];
+}
+
+/**
+ * Βασικός μισθός του μήνα με αναλογία εργάσιμων ημερών: πρώτος / τελευταίος μήνας
+ * εργασίας και αλλαγή μισθού μέσα στον μήνα. Βασικός × εργάσιμες που δούλεψε /
+ * εργάσιμες του μήνα (πενθήμερο ή εξαήμερο, χωρίς κυπριακές αργίες).
+ * `rates`: οι μισθοί με ημερομηνία ισχύος (ο πιο πρόσφατος πριν τον μήνα + όσοι αλλάζουν μέσα του).
+ * Επιστρέφει null αν ο υπάλληλος δεν δούλεψε καθόλου μέσα στον μήνα.
+ */
+export function prorateBasic(period: string, days: 5 | 6, rates: SalaryRate[], employmentStart?: string | null, employmentEnd?: string | null): BasicProration | null {
+  const [y, m] = period.split('-').map(Number);
+  const mStart = `${period}-01`;
+  const mEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  const s = employmentStart && /^\d{4}-\d{2}-\d{2}$/.test(employmentStart) ? employmentStart : null;
+  const e = employmentEnd && /^\d{4}-\d{2}-\d{2}$/.test(employmentEnd) ? employmentEnd : null;
+  if ((s && s > mEnd) || (e && e < mStart)) return null;
+  const from = s && s > mStart ? s : mStart;
+  const to = e && e < mEnd ? e : mEnd;
+  const sorted = [...rates].filter((r) => r.gross > 0).sort((a, b) => a.from.localeCompare(b.from));
+  const total = workingDaysBetween(mStart, mEnd, days);
+  // Τμήματα: ο μισθός που ισχύει στην αρχή του μήνα, μετά κάθε αλλαγή μέσα στον μήνα.
+  const inMonth = sorted.filter((r) => r.from > mStart && r.from <= mEnd);
+  const before = sorted.filter((r) => r.from <= mStart).pop() ?? inMonth[0];
+  if (!before) return null;
+  const marks = [{ from: mStart, gross: before.gross }, ...inMonth.filter((r) => r !== before)];
+  const parts: BasicProration['parts'] = [];
+  for (let i = 0; i < marks.length; i++) {
+    const a = marks[i].from < from ? from : marks[i].from;
+    const nextFrom = marks[i + 1]?.from;
+    const endOfPart = nextFrom ? new Date(Date.UTC(Number(nextFrom.slice(0, 4)), Number(nextFrom.slice(5, 7)) - 1, Number(nextFrom.slice(8, 10)) - 1)).toISOString().slice(0, 10) : mEnd;
+    const b = endOfPart > to ? to : endOfPart;
+    if (b < a) continue;
+    parts.push({ from: a, to: b, gross: marks[i].gross, days: workingDaysBetween(a, b, days) });
+  }
+  const worked = parts.reduce((x, p) => x + p.days, 0);
+  if (!worked && total > 0) return null; // καμία εργάσιμη μέρα μέσα στον μήνα
+  const salaries = new Set(parts.map((p) => p.gross));
+  const prorated = worked !== total || salaries.size > 1;
+  const gross = !prorated ? parts[0]?.gross ?? before.gross
+    : total > 0 ? Math.round(parts.reduce((x, p) => x + p.gross * p.days / total, 0) * 100) / 100 : 0;
+  return { gross, worked, total, prorated, parts };
 }
 
 /** Ό,τι αλλάζει χειροκίνητα σε ένα εκκαθαριστικό (αποθηκεύεται στο breakdown.inputs). */

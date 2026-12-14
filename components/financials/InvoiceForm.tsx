@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Trash2, FileCheck2, Info } from 'lucide-react';
 import { issueDocument } from '@/app/actions/invoices';
+import { addDaysISO, nicosiaToday } from '@/lib/nicosia-time-shared';
 import type { InvoiceSettings } from '@/lib/org-settings-shared';
 import {
   computeTotals, previewNumber, money, KIND_LABEL, PAYMENT_METHODS,
@@ -18,8 +19,9 @@ interface Pickers {
 interface Line { description: string; qty: number; unit_price: number; vat_rate: number }
 
 const Lbl = ({ children }: { children: React.ReactNode }) => <span className="eyebrow mb-1 block">{children}</span>;
-const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const addDays = addDaysISO;
+/** Σημερινή ημερομηνία στην Κύπρο (όχι UTC): μετά τα μεσάνυχτα Κύπρου είναι ήδη η επόμενη μέρα. */
+const todayIso = nicosiaToday;
 
 export interface PresetDoc { leadId: string; contactId: string | null; name: string; email: string; address: string; vatNo: string; projectId: string | null; unitId: string | null; notes: string; lines: { description: string; qty: number; unit_price: number; vat_rate: number }[] }
 

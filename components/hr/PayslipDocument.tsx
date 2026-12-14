@@ -1,6 +1,6 @@
 import { Fragment, type CSSProperties } from 'react';
 import { EARNING_LINES, DEDUCTION_LINES, CONTRIBUTION_LINES, TRANSACTION_LINES, OPTIONAL_LINES, type SlipLine } from '@/lib/payroll';
-import type { PayslipData } from '@/lib/payslip-shared';
+import { prorationNotes, type PayslipData } from '@/lib/payslip-shared';
 import { formatDecimal } from '@/lib/format';
 
 const f = (n: number | undefined) => formatDecimal(Number(n ?? 0));
@@ -76,6 +76,7 @@ export function PayslipDocument({ d }: { d: PayslipData }) {
           <div className="flex items-center justify-center py-1.5 text-[14px] font-bold tabular-nums" style={shade(c.color, 0.3)}>{f(b.netPayable)}</div>
         </div>
       </div>
+      {prorationNotes(d.proration, f).map((n) => <p key={n} className="mt-2 text-[10.5px] font-semibold tabular-nums">{n}</p>)}
       {d.status === 'draft' && <p className="mt-3 text-center text-[11px] font-semibold uppercase tracking-wide text-signal-warning print:hidden">Draft — not approved</p>}
     </div>
   );

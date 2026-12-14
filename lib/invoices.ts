@@ -1,5 +1,5 @@
 import { createSupabaseServiceRoleClient } from '@/lib/supabase/server';
-import type { DocKind, DocSeries, InvoiceDoc } from '@/lib/invoices-shared';
+import { refundDue, type DocKind, type DocSeries, type InvoiceDoc } from '@/lib/invoices-shared';
 
 export * from '@/lib/invoices-shared';
 
@@ -47,11 +47,11 @@ export async function relatedDocuments(id: string): Promise<InvoiceDoc[]> {
 }
 
 /** Still to collect on an invoice: total − credits − receipts. */
-export function balanceOf(inv: InvoiceDoc, related: InvoiceDoc[]): { credited: number; paid: number; open: number } {
+export function balanceOf(inv: InvoiceDoc, related: InvoiceDoc[]): { credited: number; paid: number; open: number; refund: number } {
   const sum = (k: DocKind) => related.filter((d) => d.kind === k).reduce((s, d) => s + Number(d.total), 0);
   const credited = sum('credit_note');
   const paid = sum('receipt');
-  return { credited, paid, open: Math.max(0, Math.round((Number(inv.total) - credited - paid) * 100) / 100) };
+  return { credited, paid, open: Math.max(0, Math.round((Number(inv.total) - credited - paid) * 100) / 100), refund: refundDue(Number(inv.total), credited, paid) };
 }
 
 export async function listSeries(): Promise<{ series: DocSeries[]; missing: boolean }> {
