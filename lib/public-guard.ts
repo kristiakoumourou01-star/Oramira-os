@@ -121,10 +121,10 @@ export function intakeKeyValid(candidates: Array<string | null | undefined>): bo
  */
 export function intakeAuthorized(candidates: Array<string | null | undefined>, opts: { required?: boolean; route: string }): boolean {
   if (!process.env.INTAKE_SECRET) {
-    if (opts.required && isProd()) {
-      console.warn(`[intake] INTAKE_SECRET is not set — rejecting ${opts.route} (set INTAKE_SECRET in Vercel and send it as x-intake-key).`);
-      return false;
-    }
+    // Μέχρι να οριστεί το κλειδί στο Vercel (και στο Make / ManyChat) τα leads δεν
+    // κόβονται — το όριο αιτήσεων ανά IP προστατεύει στο μεταξύ. Μόλις οριστεί,
+    // γίνεται υποχρεωτικό.
+    if (opts.required && isProd()) console.warn(`[intake] INTAKE_SECRET is not set — ${opts.route} is open (rate-limited). Set INTAKE_SECRET in Vercel and send it as x-intake-key.`);
     return true;
   }
   return intakeKeyValid(candidates);
