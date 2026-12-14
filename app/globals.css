@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Κινητό: το iPhone (Safari) κάνει αυτόματα ζουμ όταν πατάς σε πεδίο με γράμματα
+   κάτω από 16px και η σελίδα μένει μεγεθυμένη. Στα κινητά τα πεδία έχουν 16px.
+   Επίσης δεν αφήνουμε το κινητό να «φουσκώνει» μόνο του τα γράμματα. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  select,
+  textarea { font-size: 16px !important; }
+}
+
 /* Density preference (Settings → Appearance). Compact scales the root font-size
    so every rem-based spacing and type step tightens proportionally across the
    whole app — a true global density lever. Unlayered so it always applies. */

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './fonts';
 import './globals.css';
 import { DomTranslator } from '@/components/i18n/DomTranslator';
@@ -22,6 +22,9 @@ export async function generateMetadata(): Promise<Metadata> {
 // Personal display (Settings → Εμφάνιση → "Η δική μου προβολή"): stored per
 // device in localStorage and applied before first paint, so there is no flash.
 const DISPLAY_PREFS_SCRIPT = `try{var p=JSON.parse(localStorage.getItem('oramira:display')||'{}');var d=document.documentElement;var t=p.theme||'light';if(t==='system'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}d.dataset.theme=t;if(p.scale)d.style.setProperty('--ui-zoom',String(p.scale/100));if(p.reduceMotion)d.dataset.motion='reduce';if(p.highContrast)d.dataset.contrast='high'}catch(e){}`;
+
+/** Κινητό: πλάτος συσκευής, κανονικό μέγεθος, χωρίς αρχικό ζουμ (ο χρήστης μπορεί ακόμη να μεγεθύνει). */
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [branding, settings, appearance] = await Promise.all([getBranding(), getOrgSettings(), getPublicAppearance()]);
